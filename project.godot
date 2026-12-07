@@ -1,0 +1,254 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Reino de Aethra"
+run/main_scene="res://scenes/world/MainWorld.tscn"
+config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.svg"
+
+[autoload]
+
+GameManager="res://scripts/core/GameManager.gd"
+PlayerData="res://scripts/data/PlayerData.gd"
+InventorySystem="res://scripts/systems/InventorySystem.gd"
+QuestSystem="res://scripts/systems/QuestSystem.gd"
+CombatSystem="res://scripts/systems/CombatSystem.gd"
+DialogueSystem="res://scripts/systems/DialogueSystem.gd"
+AudioManager="res://scripts/core/AudioManager.gd"
+UIManager="res://scripts/core/UIManager.gd"
+SaveSystem="res://scripts/core/SaveSystem.gd"
+EventBus="res://scripts/core/EventBus.gd"
+GameInitializer="res://scripts/core/GameInitializer.gd"
+WorldManager="res://scripts/world/WorldManager.gd"
+TerrainSystem="res://scripts/world/TerrainSystem.gd"
+ChunkStreamer="res://scripts/world/ChunkStreamer.gd"
+BiomeManager="res://scripts/world/BiomeManager.gd"
+VegetationSystem="res://scripts/world/VegetationSystem.gd"
+EntitySystem="res://scripts/world/EntitySystem.gd"
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/fullscreen_mode=2
+window/vsync_mode=1
+
+[editor]
+
+interface/editor/language="pt_BR"
+filesystem/import/default_image_import/preset="2d"
+filesystem/import/default_image_import/detect_3d=true
+
+[input]
+
+move_left={
+"deadzone": 0.5,
+"events": [{
+"keycode": 37,
+"label": "Left",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 14,
+"type": "JoypadButton"
+}]
+}
+move_right={
+"deadzone": 0.5,
+"events": [{
+"keycode": 39,
+"label": "Right",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 15,
+"type": "JoypadButton"
+}]
+}
+move_up={
+"deadzone": 0.5,
+"events": [{
+"keycode": 38,
+"label": "Up",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 12,
+"type": "JoypadButton"
+}]
+}
+move_down={
+"deadzone": 0.5,
+"events": [{
+"keycode": 40,
+"label": "Down",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 13,
+"type": "JoypadButton"
+}]
+}
+jump={
+"deadzone": 0.5,
+"events": [{
+"keycode": 32,
+"label": "Space",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 0,
+"type": "JoypadButton"
+}]
+}
+interact={
+"deadzone": 0.5,
+"events": [{
+"keycode": 69,
+"label": "E",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 2,
+"type": "JoypadButton"
+}]
+}
+attack={
+"deadzone": 0.5,
+"events": [{
+"keycode": 32,
+"label": "Space",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 0,
+"type": "JoypadButton"
+}]
+}
+dodge={
+"deadzone": 0.5,
+"events": [{
+"keycode": 16,
+"label": "Shift",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 1,
+"type": "JoypadButton"
+}]
+}
+pause={
+"deadzone": 0.5,
+"events": [{
+"keycode": 27,
+"label": "Escape",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 9,
+"type": "JoypadButton"
+}]
+}
+inventory={
+"deadzone": 0.5,
+"events": [{
+"keycode": 73,
+"label": "I",
+"physical_keycode": -1,
+"type": "Key"
+}, {
+"button": 6,
+"type": "JoypadButton"
+}]
+}
+skill_1={
+"deadzone": 0.5,
+"events": [{
+"keycode": 49,
+"label": "1",
+"physical_keycode": -1,
+"type": "Key"
+}]
+}
+skill_2={
+"deadzone": 0.5,
+"events": [{
+"keycode": 50,
+"label": "2",
+"physical_keycode": -1,
+"type": "Key"
+}]
+}
+skill_3={
+"deadzone": 0.5,
+"events": [{
+"keycode": 51,
+"label": "3",
+"physical_keycode": -1,
+"type": "Key"
+}]
+}
+skill_4={
+"deadzone": 0.5,
+"events": [{
+"keycode": 52,
+"label": "4",
+"physical_keycode": -1,
+"type": "Key"
+}]
+}
+
+[layer_names]
+
+2d_render/layer_1="background"
+3d_render/layer_1="world"
+2d_render/layer_2="terrain"
+3d_render/layer_2="characters"
+2d_render/layer_3="entities"
+3d_render/layer_3="effects"
+2d_render/layer_4="effects"
+3d_render/layer_4="ui"
+2d_render/layer_5="ui"
+2d_physics/layer_1="player"
+3d_physics/layer_1="player"
+2d_physics/layer_2="enemies"
+3d_physics/layer_2="enemies"
+2d_physics/layer_3="npcs"
+3d_physics/layer_3="npcs"
+2d_physics/layer_4="projectiles"
+3d_physics/layer_4="projectiles"
+2d_physics/layer_5="interactables"
+3d_physics/layer_5="interactables"
+2d_physics/layer_6="environment"
+3d_physics/layer_6="environment"
+
+[locale]
+
+locale/test="pt_BR"
+locale/fallback="en"
+
+[physics]
+
+2d/default_gravity=980
+3d/physics_engine="GodotPhysics"
+
+[plugins]
+
+enabled_pool=["res://addons/godot-rpg-dialogue/plugin.cfg", "res://addons/godot-inventory-system/plugin.cfg"]
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.1, 0.1, 0.15, 1)
+rendering_3d/default_environment="res://environments/default_env.tres"
+rendering_3d/sdfgi/enabled=true
+canvas_rendering/batching/use_batching=true
+canvas_rendering/batching/use_batching_in_editor=true

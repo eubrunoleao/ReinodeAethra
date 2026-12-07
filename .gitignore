@@ -1,0 +1,99 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+/builds/
+/exports/
+/.web-exports/
+
+# Godot import files (generated)
+*.import
+*.translation
+
+# OS/Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+*.vs/
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Backup files
+*.backup
+*.orig
+
+# Godot specific
+*.uid
+*.cfg.bak
+
+# Asset source files (tracked via Git LFS)
+*.blend
+*.psd
+*.spsm
+*.kra
+*.ora
+*.ase
+*.aseprite
+
+# Large binary assets (tracked via Git LFS)
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.mtl
+*.exr
+*.hdr
+*.ktx2
+*.dds
+*.png
+*.jpg
+*.jpeg
+*.tga
+*.bmp
+*.webp
+*.ogg
+*.wav
+*.mp3
+*.flac
+*.mp4
+*.webm
+*.mov
+*.avi
+*.mkv
+*.tres
+*.res
+*.font
+*.mesh
+*.shader
+
+# Shader cache
+shader_cache/
+
+# Godot 4 project cache
+.godot/imported/
+.godot/editor/
+.godot/exports/
+.godot/imported/
+
+# Build artifacts
+*.pck
+*.exe
+*.app
+*.apk
+*.aab
+*.ipa
+*.xcodeproj
+*.vs
+*.sln
+*.vcxproj

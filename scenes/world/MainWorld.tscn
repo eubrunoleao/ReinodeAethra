@@ -1,0 +1,68 @@
+[gd_scene load_steps=5 format=3 uid="//uid=bfh9k2m8n4p7"]
+
+[ext_resource type="Script" path="res://scripts/world/WorldManager.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/world/TerrainSystem.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/world/ChunkStreamer.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/world/BiomeManager.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/world/VegetationSystem.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/world/EntitySystem.gd" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/entities/Player.tscn" id="7"]
+
+[sub_resource type="WorldConfig" id="WorldConfig_1"]
+chunk_size_m = 512
+chunk_resolution = 512
+load_radius_chunks = 2
+unload_radius_chunks = 3
+max_chunks_loaded = 25
+terrain_height_scale = 2000.0
+terrain_uv_scale = 50.0
+world_seed = 12345
+continent_scale = 0.0001
+mountain_scale = 0.001
+erosion_iterations = 4
+
+[node name="MainWorld" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+light_energy = 2.0
+light_color = Color(1, 0.95, 0.85)
+light_size = 0.53
+shadow_enabled = true
+shadow_max_distance = 1000.0
+shadow_split_1 = 0.05
+shadow_split_2 = 0.2
+shadow_split_3 = 0.5
+shadow_normal_bias = 0.3
+shadow_bias = 0.005
+light_projector = ExtResource("7")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = ExtResource("8")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 10, 5)
+fov = 75.0
+near = 0.1
+far = 2000.0
+current = true
+environment = ExtResource("8")
+
+[node name="TerrainSystem" type="Node" parent="."]
+script = ExtResource("2")
+
+[node name="ChunkStreamer" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="BiomeManager" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="VegetationSystem" type="Node" parent="."]
+script = ExtResource("5")
+
+[node name="EntitySystem" type="Node" parent="."]
+script = ExtResource("6")
+
+[ext_resource type="WorldEnvironment" path="res://environments/default_env.tres" id="8"]
+[ext_resource type="CameraAttributesPractical" path="res://camera_attributes.tres" id="7"]

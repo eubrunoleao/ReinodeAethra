@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://7dqlb8s2yk8h"]
+
+[ext_resource type="PackedScene" uid="uid://dqgoppe838h6y" path="res://Ultimate Stylized Nature - May 2022/AllModels.blend" id="1_2v8wp"]
+
+[node name="Node2D" type="Node2D" unique_id=803806764]
+position = Vector2(139, 149)
+
+[node name="Node2D" type="Node2D" parent="." unique_id=393524019]
+position = Vector2(4, 0)
+
+[node name="AllModels" parent="." unique_id=2054792649 instance=ExtResource("1_2v8wp")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -19.725737, 2.422039, 9.268478)
