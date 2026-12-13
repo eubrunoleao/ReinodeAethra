@@ -20,6 +20,7 @@ var map_texture: ImageTexture
 var _root: Control
 var _map_rect: TextureRect
 var _arrow: Arrow
+var _mount_marker: Button
 var _origin: Vector2 = Vector2.ZERO
 var _extent: Vector2 = Vector2.ONE
 var _letter_items: Array[Dictionary] = []
@@ -102,8 +103,20 @@ func _build_ui() -> void:
 	_arrow.custom_minimum_size = Vector2.ZERO
 	_map_rect.add_child(_arrow)
 
+	_mount_marker = Button.new()
+	_mount_marker.text = "♞"
+	_mount_marker.custom_minimum_size = Vector2(20, 20)
+	_mount_marker.size = Vector2(20, 20)
+	_mount_marker.flat = true
+	_mount_marker.focus_mode = Control.FOCUS_NONE
+	_mount_marker.tooltip_text = "Seu Cavalo e Carroça (estacionado)\nPressione [E] perto ou [H]/[G] para chamar"
+	_mount_marker.add_theme_font_size_override("font_size", 15)
+	_mount_marker.add_theme_color_override("font_color", Color(1.0, 0.86, 0.35))
+	_mount_marker.visible = false
+	_map_rect.add_child(_mount_marker)
+
 	var legend := Label.new()
-	legend.text = "★ Capital  ·  • Vila / ◦ Aldeia  ·  ◆ Guardas  ·  ✕ Monstros  ·  ═ Ponte  ·  ▲ Marco  ·  ☠ Brejo tóxico  ·  %s: fechar" % Settings.key_label(&"map")
+	legend.text = "★ Capital  ·  • Vila / ◦ Aldeia  ·  ♞ Cavalo/Carroça  ·  ◆ Guardas  ·  ✕ Monstros  ·  ═ Ponte  ·  ▲ Marco  ·  ☠ Brejo  ·  %s: fechar" % Settings.key_label(&"map")
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	legend.add_theme_font_size_override("font_size", 12)
 	legend.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
@@ -271,3 +284,14 @@ func _process(_delta: float) -> void:
 	if dir is Vector3 and (dir as Vector3).length_squared() > 0.01:
 		var d: Vector3 = dir
 		_arrow.set_heading(atan2(d.x, -d.z))
+	if _mount_marker != null:
+		if player.has_method("get_parked_mount_pos"):
+			var mpos: Vector3 = player.call("get_parked_mount_pos")
+			if mpos != Vector3.INF:
+				var mnorm := Vector2((mpos.x - _origin.x) / _extent.x, (mpos.z - _origin.y) / _extent.y).clamp(Vector2.ZERO, Vector2.ONE)
+				_mount_marker.position = mnorm * _map_rect.size - _mount_marker.size * 0.5
+				_mount_marker.visible = true
+			else:
+				_mount_marker.visible = false
+		else:
+			_mount_marker.visible = false

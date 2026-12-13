@@ -15,12 +15,17 @@ const CRATE_PATH := "res://assets/packs/medieval_village/glTF/Prop_Crate.gltf"
 var world_map: WorldMap
 var active := false
 var wagon_attached := false
+var parked := false
+var parked_with_wagon := false
+var _park_pos := Vector3.ZERO
+var _park_yaw := 0.0
 
 var _horse_root: Node3D
 var _body_pivot: Node3D
 var _neck_pivot: Node3D
 var _tail_pivot: Node3D
 var _saddle_seat: Node3D
+var _park_label: Label3D
 var _legs: Dictionary = {}   # key -> {hip: Node3D, knee: Node3D}
 var _harness_bars: Node3D
 
@@ -52,14 +57,101 @@ func set_mounted(p_mounted: bool, p_wagon: bool) -> void:
 	var was_wagon := wagon_attached
 	active = p_mounted
 	wagon_attached = p_mounted and p_wagon
+	if active:
+		parked = false
 	if _horse_root != null:
-		_horse_root.visible = active
+		if active:
+			_horse_root.top_level = false
+			_horse_root.position = Vector3.ZERO
+			_horse_root.rotation = Vector3.ZERO
+			_horse_root.visible = true
+		elif not parked:
+			_horse_root.visible = false
+	if _park_label != null:
+		_park_label.visible = parked and not active
 	if _harness_bars != null:
-		_harness_bars.visible = wagon_attached
+		_harness_bars.visible = wagon_attached or (parked and parked_with_wagon)
 	if _wagon_root != null:
-		_wagon_root.visible = wagon_attached
+		_wagon_root.visible = wagon_attached or (parked and parked_with_wagon)
 		if wagon_attached and not was_wagon:
 			_snap_wagon_behind_horse()
+
+## Estaciona o cavalo (e opcionalmente a carroça) fisicamente no mundo, visível e interativo.
+func park_at(world_pos: Vector3, yaw: float, with_wagon: bool) -> void:
+	active = false
+	wagon_attached = false
+	parked = true
+	parked_with_wagon = with_wagon
+	_park_pos = world_pos
+	_park_yaw = yaw
+	_horse_pitch = 0.0
+	if _horse_root != null:
+		_horse_root.top_level = true
+		_horse_root.global_position = world_pos
+		_horse_root.global_rotation = Vector3(0.0, yaw, 0.0)
+		_horse_root.visible = true
+	if _harness_bars != null:
+		_harness_bars.visible = with_wagon
+	if _wagon_root != null:
+		_wagon_root.visible = with_wagon
+		if with_wagon:
+			_snap_wagon_to_pose(world_pos, yaw)
+	if _park_label != null:
+		_refresh_park_label()
+		_park_label.visible = true
+
+## Oculta a montaria estacionada (ex.: se o jogador desmontou na água funda).
+func hide_parked() -> void:
+	parked = false
+	if not active:
+		if _horse_root != null:
+			_horse_root.visible = false
+		if _wagon_root != null:
+			_wagon_root.visible = false
+		if _park_label != null:
+			_park_label.visible = false
+
+func parked_position() -> Vector3:
+	return _park_pos
+
+func parked_yaw() -> float:
+	return _park_yaw
+
+func distance_to_parked(world_pos: Vector3) -> float:
+	if not parked:
+		return INF
+	var d := world_pos.distance_to(_park_pos)
+	if parked_with_wagon and _wagon_root != null:
+		d = minf(d, world_pos.distance_to(_wagon_pos))
+	return d
+
+func _refresh_park_label() -> void:
+	if _park_label == null:
+		return
+	var k_m := Settings.key_label(&"toggle_mount")
+	var k_w := Settings.key_label(&"toggle_wagon")
+	if parked_with_wagon:
+		_park_label.text = "Cavalo e Carroça\n[E] ou [%s] Dirigir com Carroça  ·  [%s] Só Cavalo" % [k_w, k_m]
+	else:
+		_park_label.text = "Cavalo de Montaria\n[E] ou [%s] Montar  ·  [%s] Engatar Carroça" % [k_m, k_w]
+
+## Animação suave de respiração e cauda enquanto o cavalo aguarda estacionado na cidade.
+func update_parked(delta: float) -> void:
+	if not parked or active or _body_pivot == null:
+		return
+	_idle_t += delta
+	var damp := clampf(delta * 8.0, 0.0, 1.0)
+	for key in _legs:
+		var l: Dictionary = _legs[key]
+		(l["hip"] as Node3D).rotation.x = lerpf((l["hip"] as Node3D).rotation.x, 0.0, damp)
+		(l["knee"] as Node3D).rotation.x = lerpf((l["knee"] as Node3D).rotation.x, 0.0, damp)
+	_body_pivot.position.y = 1.24 + sin(_idle_t * 2.0) * 0.015
+	_body_pivot.rotation.x = 0.0
+	if _neck_pivot != null:
+		_neck_pivot.rotation.x = lerpf(_neck_pivot.rotation.x, sin(_idle_t * 1.1) * 0.08, damp)
+	if _tail_pivot != null:
+		_tail_pivot.rotation.x = -0.18 + sin(_idle_t * 2.3) * 0.10
+		_tail_pivot.rotation.z = sin(_idle_t * 1.7) * 0.14
 
 func _snap_wagon_behind_horse() -> void:
 	var parent_3d := get_parent() as Node3D
@@ -71,13 +163,19 @@ func _snap_wagon_behind_horse() -> void:
 		fwd = Vector3.BACK
 	else:
 		fwd = fwd.normalized()
-	_wagon_yaw = atan2(fwd.x, fwd.z)
-	var hitch := parent_3d.global_position - fwd * HITCH_BACK_OFFSET
+	_snap_wagon_to_pose(parent_3d.global_position, atan2(fwd.x, fwd.z))
+
+func _snap_wagon_to_pose(horse_pos: Vector3, horse_yaw: float) -> void:
+	if _wagon_root == null:
+		return
+	var fwd := Vector3(sin(horse_yaw), 0.0, cos(horse_yaw))
+	_wagon_yaw = horse_yaw
+	var hitch := horse_pos - fwd * HITCH_BACK_OFFSET
 	var wp := hitch - fwd * WAGON_TRAIL_LEN
 	if world_map != null:
-		wp.y = world_map.get_height(wp.x, wp.z)
+		wp.y = maxf(world_map.get_height(wp.x, wp.z), horse_pos.y - 0.15)
 	else:
-		wp.y = parent_3d.global_position.y
+		wp.y = horse_pos.y
 	_wagon_pos = wp
 	_wagon_pitch = 0.0
 	_wagon_roll = 0.0
@@ -249,6 +347,17 @@ func _build_horse() -> void:
 	_body_pivot = Node3D.new()
 	_body_pivot.position = Vector3(0.0, 1.24, 0.0)
 	_horse_root.add_child(_body_pivot)
+
+	# Placa flutuante visível enquanto o cavalo/carroça está estacionado na cidade ou estrada.
+	_park_label = Label3D.new()
+	_park_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_park_label.font_size = 26
+	_park_label.pixel_size = 0.0085
+	_park_label.outline_size = 6
+	_park_label.modulate = Color(1.0, 0.90, 0.45)
+	_park_label.position = Vector3(0.0, 2.75, 0.0)
+	_park_label.visible = false
+	_horse_root.add_child(_park_label)
 
 	# Tronco, peito musculoso e garupa.
 	_box(_body_pivot, Vector3(0.68, 0.64, 1.58), coat_mat, Vector3(0.0, 0.0, 0.0), true)

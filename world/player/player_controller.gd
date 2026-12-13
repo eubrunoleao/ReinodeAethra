@@ -103,14 +103,55 @@ func setup_mount() -> void:
 	add_child(_mount_rig)
 	_mount_rig.setup(world_map)
 
+## Estaciona o cavalo e a carroça fisicamente no mundo (usado no spawn da cidade inicial).
+func park_mount_at(world_pos: Vector3, yaw: float, with_wagon: bool = true) -> void:
+	if _mount_rig == null:
+		setup_mount()
+	if _mount_rig != null:
+		_mount_rig.park_at(world_pos, yaw, with_wagon)
+
+## Posição global do cavalo estacionado (ou Vector3.INF se estiver montado/oculto).
+func get_parked_mount_pos() -> Vector3:
+	if _mount_rig != null and not mounted and _mount_rig.parked:
+		return _mount_rig.parked_position()
+	return Vector3.INF
+
+func interact_nearby_mount() -> bool:
+	if _mount_rig == null or mounted or not _mount_rig.parked:
+		return false
+	if _mount_rig.distance_to_parked(global_position) > 8.5:
+		return false
+	if _swimming:
+		mount_status_changed.emit("Saia da água funda para montar")
+		return true
+	var use_wagon: bool = bool(_mount_rig.parked_with_wagon)
+	_mount_from_parked(use_wagon)
+	return true
+
+func _mount_from_parked(use_wagon: bool) -> void:
+	var ppos: Vector3 = _mount_rig.parked_position()
+	var pyaw: float = _mount_rig.parked_yaw()
+	global_position = ppos + Vector3(0.0, 0.08, 0.0)
+	rotation.y = pyaw
+	velocity = Vector3.ZERO
+	var msg := "Dirigindo Cavalo com Carroça (%s tirar carroça · %s desmontar)" % [
+		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"toggle_mount")
+	] if use_wagon else "Montado no Cavalo (%s engatar carroça · %s desmontar)" % [
+		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"toggle_mount")
+	]
+	_set_mount_state(true, use_wagon, msg)
+
 func toggle_mount() -> void:
 	if _mount_rig == null:
 		setup_mount()
 	if mounted:
-		_set_mount_state(false, false, "Você desmontou")
+		_dismount_and_park("Você desmontou — cavalo estacionado ao lado", not _swimming)
 	else:
 		if _swimming:
 			mount_status_changed.emit("Saia da água funda para montar")
+			return
+		if _mount_rig.parked and _mount_rig.distance_to_parked(global_position) <= 8.5:
+			_mount_from_parked(false)
 			return
 		_set_mount_state(true, false, "Montaria: Cavalo (%s carroça · %s desmontar)" % [
 			Settings.key_label(&"toggle_wagon"), Settings.key_label(&"toggle_mount")])
@@ -122,11 +163,30 @@ func toggle_wagon() -> void:
 		if _swimming:
 			mount_status_changed.emit("Saia da água funda para chamar a carroça")
 			return
+		if _mount_rig.parked and _mount_rig.distance_to_parked(global_position) <= 8.5:
+			_mount_from_parked(true)
+			return
 		_set_mount_state(true, true, "Cavalo com carroça engatada (%s soltar carroça)" % Settings.key_label(&"toggle_wagon"))
 	elif wagon_attached:
 		_set_mount_state(true, false, "Carroça guardada — montando apenas o cavalo")
 	else:
 		_set_mount_state(true, true, "Carroça engatada ao cavalo")
+
+func _dismount_and_park(toast_msg: String, keep_parked: bool) -> void:
+	var was_wagon := wagon_attached
+	var park_pos := global_position
+	var park_yaw := rotation.y
+	if world_map != null:
+		park_pos.y = maxf(world_map.get_height(park_pos.x, park_pos.z) + 0.04, park_pos.y - 0.15)
+	_set_mount_state(false, false, toast_msg)
+	if _mount_rig != null:
+		if keep_parked:
+			_mount_rig.park_at(park_pos, park_yaw, was_wagon)
+			# Desloca o jogador 1,8 m para o lado esquerdo do cavalo ao descer.
+			var left := Vector3(cos(park_yaw), 0.0, -sin(park_yaw))
+			global_position = park_pos + left * 1.85 + Vector3(0.0, 0.25, 0.0)
+		else:
+			_mount_rig.hide_parked()
 
 func _set_mount_state(p_mounted: bool, p_wagon: bool, toast_msg: String) -> void:
 	mounted = p_mounted
@@ -164,6 +224,8 @@ func _process(delta: float) -> void:
 		if _model_node != null:
 			var sxf: Transform3D = _mount_rig.seat_global_transform()
 			_model_node.global_transform = Transform3D(sxf.basis.scaled_local(_model_rest_scale), sxf.origin)
+	elif _mount_rig != null and _mount_rig.parked:
+		_mount_rig.update_parked(delta)
 	# Como a câmera é independente (top_level), acompanha a posição do corpo
 	# sem herdar sua rotação, com suavização para não tremer.
 	if _spring != null:
@@ -224,7 +286,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.25, 0.48)
 		_spring.rotation = Vector3(_pitch, _yaw, 0.0)
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
-		if event.is_action_pressed("toggle_mount"):
+		if (event as InputEventKey).keycode == KEY_E:
+			if interact_nearby_mount():
+				get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_mount"):
 			toggle_mount()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_wagon"):
@@ -250,7 +315,7 @@ func _physics_process(delta: float) -> void:
 	_update_target_lock(delta)
 	_swimming = _in_water()
 	if _swimming and mounted:
-		_set_mount_state(false, false, "Desmontado ao entrar em água funda")
+		_dismount_and_park("Desmontado ao entrar em água funda", false)
 	if _swimming:
 		# Flutua na superfície; sobe ao segurar Espaço. O alvo é proporcional
 		# à distância, então nunca afunda no leito.

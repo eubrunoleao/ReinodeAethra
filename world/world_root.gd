@@ -236,6 +236,11 @@ func _build_camera() -> void:
 		add_child(player)
 		player.world_map = world_map
 		player.setup_mount()
+		# Estaciona o Cavalo e a Carroça logo à frente do spawn, na praça de Asmeridios!
+		var park_x := start_position.x - 5.5
+		var park_z := start_position.z - 8.0
+		var park_y := world_map.get_height(park_x, park_z) + 0.04
+		player.park_mount_at(Vector3(park_x, park_y, park_z), 0.55, true)
 		camera_rig = player
 	else:
 		camera_rig = Node3D.new()
@@ -516,6 +521,8 @@ func _build_hud() -> void:
 		player.mount_status_changed.connect(_show_toast)
 	if world_landmarks != null and world_landmarks.has_signal("bridge_event"):
 		world_landmarks.bridge_event.connect(_show_toast)
+	if player != null:
+		_show_toast("Seu Cavalo e Carroça estão na praça de Asmeridios à frente! ([E]/[G] Carroça · [H] Cavalo)")
 
 func _show_toast(message: String) -> void:
 	if _toast == null:
