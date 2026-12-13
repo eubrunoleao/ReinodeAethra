@@ -1,0 +1,14 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+Embedded window can't be resized.
+[MCPTools] execute.code: var out = []
+for c in get_children():
+    if c is MonsterAnimator:
+        var p = c._weapon_pivot
+        var s = c.skeleton
+        var hand = s.global_transform * s.get_bone_global_pose(s.find_bone("hand_r"))
+        var model = p.get_child(0) if p != n...[+1004 chars]

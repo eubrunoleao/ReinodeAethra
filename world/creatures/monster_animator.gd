@@ -121,7 +121,6 @@ func play_idle() -> void:
 	_dead = false
 	_one_shot_time = 0.0
 	if animation_player != null:
-		animation_player.paused = false
 		play_state("idle", 0.1)
 
 ## Diagnóstico/teste: o modelo da arma foi preso à mão?
@@ -204,15 +203,15 @@ func _attack_spec() -> Array:
 		return [UAL1, "Spell_Simple_Shoot"]
 	match family:
 		"distancia":
-			return [UAL1, "OverhandThrow"]
+			return [UAL2, "OverhandThrow"]
 		"punho":
 			return [UAL1, "Punch_Jab"]
 		"lamina_dupla":
-			return [UAL1, "Sword_Regular_B"]
+			return [UAL2, "Sword_Regular_B"]
 		"impacto", "impacto_pesado", "lamina_pesada", "haste":
-			return [UAL1, "Sword_Heavy_Combo"]
+			return [UAL2, "Sword_Heavy_Combo"]
 		_:
-			return [UAL1, "Sword_Regular_A"]
+			return [UAL2, "Sword_Regular_A"]
 
 func _weapon_family() -> String:
 	if weapon_id == "":
