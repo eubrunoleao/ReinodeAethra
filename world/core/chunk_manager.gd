@@ -6,9 +6,9 @@ extends Node3D
 
 signal chunk_loaded(coord: Vector2i)
 
-const LOD_BANDS := [180.0, 420.0, 820.0]
-const SCATTER_DISTANCE := 500.0
-const SCATTER_LOD_COUNTS := [1.0, 0.45, 0.20]
+const LOD_BANDS := [220.0, 440.0, 840.0]
+const SCATTER_DISTANCE := 520.0
+const SCATTER_LOD_COUNTS := [1.0, 0.48, 0.22]
 
 var world_map: WorldMap
 var config: WorldConfig
@@ -155,12 +155,13 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 				continue
 			if dist > float(entry.get("max_dist", SCATTER_DISTANCE)) * lod_scale:
 				continue
-			var part: Dictionary = _mesh_cache.get(entry["path"], {})
+			var cache_key := String(entry["path"]) + "|" + String(biome_id)
+			var part: Dictionary = _mesh_cache.get(cache_key, {})
 			if part.is_empty():
-				part = _load_mesh_part(String(entry["path"]))
+				part = _load_mesh_part(String(entry["path"]), biome_id)
 				if part.is_empty():
 					continue
-				_mesh_cache[entry["path"]] = part
+				_mesh_cache[cache_key] = part
 			var mesh: Mesh = part["mesh"]
 			var local_xf: Transform3D = part["xf"]
 			var count := int(float(entry["density"]) * count_mult * scatter_density)
@@ -173,9 +174,12 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 			var max_s: float = float(entry.get("max_scale", 1.3))
 			var cast_sh := bool(entry.get("shadow", true)) and vegetation_shadows and lod == 0
 			var do_col := bool(entry.get("collide", false)) and lod == 0
-			var col_r: float = float(entry.get("collider_radius", 0.35))
-			var col_h: float = float(entry.get("collider_height", 3.0))
-			var vis_end: float = float(entry.get("vis_end", 680.0)) * lod_scale
+			var col_type: String = String(entry.get("collider_type", "cylinder"))
+			var col_r: float = float(entry.get("collider_radius", 0.50))
+			var col_h: float = float(entry.get("collider_height", 3.5))
+			var col_size: Vector3 = entry.get("collider_size", Vector3(2.8, 2.0, 2.6))
+			var col_offset: Vector3 = entry.get("collider_offset", Vector3.ZERO)
+			var vis_end: float = float(entry.get("vis_end", 520.0)) * lod_scale
 			for i in count:
 				var lx := rng.randf() * config.chunk_size
 				var lz := rng.randf() * config.chunk_size
@@ -198,15 +202,20 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 				if slope > max_slope:
 					continue
 				var s := rng.randf_range(min_s, max_s)
-				var xf_basis := Basis(Vector3.UP, rng.randf() * TAU).scaled_local(Vector3(s, s, s))
+				var yaw := rng.randf() * TAU
+				var xf_basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(s, s, s))
 				var xf := Transform3D(xf_basis, Vector3(lx, h, lz)) * local_xf
 				placed.append({
 					"mesh": mesh, "transform": xf,
 					"shadow": cast_sh,
 					"vis_end": vis_end,
 					"collide": do_col,
+					"collider_type": col_type,
 					"collider_radius": col_r * s,
 					"collider_height": col_h * s,
+					"collider_size": col_size * s,
+					"collider_offset": col_offset * s,
+					"yaw": yaw,
 				})
 	if placed.is_empty():
 		chunk.clear_scatter()
@@ -220,12 +229,41 @@ func _slope_at(x: float, z: float) -> float:
 	var hz := world_map.get_height_fast(x, z + d) - world_map.get_height_fast(x, z - d)
 	return clampf(sqrt(hx * hx + hz * hz) / (2.0 * d), 0.0, 1.0)
 
-func _load_mesh_part(path: String) -> Dictionary:
+func _load_mesh_part(path: String, biome_id: StringName = &"humano") -> Dictionary:
 	var part := AssetLoader.load_mesh_part(path)
 	if not part.is_empty():
-		var is_grass := path.get_file().begins_with("Grass")
-		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass)
+		var fname := path.get_file()
+		var is_grass := fname.begins_with("Grass")
+		var is_windy := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") \
+			or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var tint := _biome_flora_tint(biome_id, fname)
+		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint)
 	return part
+
+func _biome_flora_tint(biome_id: StringName, fname: String) -> Color:
+	match biome_id:
+		&"sombrio":
+			# Floresta morta acinzentada e roxa: desatura árvores/mato e tinge fungos de violeta.
+			if fname.begins_with("Mushroom"):
+				return Color(0.88, 0.52, 1.0)
+			if fname.begins_with("Grass") or fname.begins_with("Plant"):
+				return Color(0.62, 0.50, 0.78)
+			return Color(0.68, 0.64, 0.76)
+		&"draconiano":
+			# Cinzas vulcânicas e vegetação tostada/avermelhada.
+			if fname.begins_with("Rock") or fname.begins_with("Pebble"):
+				return Color(0.42, 0.36, 0.38)
+			return Color(0.76, 0.56, 0.44)
+		&"orc":
+			# Pântano musgoso escuro e carregado.
+			if fname.begins_with("Mushroom"):
+				return Color(0.75, 0.98, 0.52)
+			return Color(0.78, 0.88, 0.62)
+		&"elfo":
+			# Floresta mágica verde-esmeralda luminosa.
+			return Color(0.88, 1.06, 0.96)
+		_:
+			return Color.WHITE
 
 ## Aplica distância de visão, densidade de vegetação e sombras de vegetação
 ## vindas do sistema de qualidade. Reprocessa o streaming no próximo frame.

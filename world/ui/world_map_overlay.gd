@@ -8,6 +8,7 @@ signal fast_travel_requested(world_pos: Vector2, settlement_name: String)
 signal map_toggled(open: bool)
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
+const WORLD_POIS := preload("res://world/core/world_pois.gd")
 
 const TERRITORY_LETTERS := {
 	&"humano": "H", &"draconiano": "D", &"elfo": "E",
@@ -95,15 +96,18 @@ func _build_ui() -> void:
 
 	_add_territory_letters()
 	_add_settlement_markers()
+	_add_camp_markers()
+	_add_bridge_markers()
+	_add_landmark_markers()
 
 	_arrow = Arrow.new()
 	_arrow.custom_minimum_size = Vector2.ZERO
 	_map_rect.add_child(_arrow)
 
 	var legend := Label.new()
-	legend.text = "Seta azul: você  ·  Clique numa Capital (estrela dourada) para Viagem Rápida  ·  %s: fechar" % Settings.key_label(&"map")
+	legend.text = "★ Capital  ·  • Vila / ◦ Aldeia  ·  ◆ Guardas  ·  ✕ Monstros  ·  ═ Ponte  ·  ▲ Marco  ·  ☠ Brejo tóxico  ·  %s: fechar" % Settings.key_label(&"map")
 	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	legend.add_theme_font_size_override("font_size", 13)
+	legend.add_theme_font_size_override("font_size", 12)
 	legend.add_theme_color_override("font_color", Color(0.84, 0.88, 0.94))
 	vb.add_child(legend)
 	_add_territory_legend(vb)
@@ -130,41 +134,87 @@ func _add_territory_letters() -> void:
 func _add_settlement_markers() -> void:
 	for def in SETTLEMENTS.settlements():
 		var pos: Vector2 = def["pos"]
-		var is_cap: bool = String(def["tipo"]) == "capital"
+		var tipo: String = String(def["tipo"])
+		var is_cap: bool = tipo == "capital"
+		var is_hamlet: bool = tipo == "aldeia"
 		var nome: String = String(def["nome"])
 		var norm := Vector2((pos.x - _origin.x) / _extent.x, (pos.y - _origin.y) / _extent.y)
 
 		var btn := Button.new()
-		btn.text = "★" if is_cap else "•"
-		btn.custom_minimum_size = Vector2(24, 24) if is_cap else Vector2(16, 16)
+		btn.text = "★" if is_cap else ("◦" if is_hamlet else "•")
+		btn.custom_minimum_size = Vector2(24, 24) if is_cap else (Vector2(14, 14) if is_hamlet else Vector2(16, 16))
 		btn.size = btn.custom_minimum_size
 		btn.flat = true
 		btn.focus_mode = Control.FOCUS_NONE
+		var tipo_lbl := "Capital" if is_cap else ("Aldeia" if is_hamlet else "Vilarejo")
 		btn.tooltip_text = "%s (%s)%s" % [
-			nome,
-			"Capital" if is_cap else "Vilarejo",
+			nome, tipo_lbl,
 			"\nClique para viagem rápida (Waystone)" if is_cap else "",
 		]
-		btn.add_theme_font_size_override("font_size", 16 if is_cap else 13)
-		btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.32) if is_cap else Color(0.95, 0.90, 0.72))
+		btn.add_theme_font_size_override("font_size", 16 if is_cap else (11 if is_hamlet else 13))
+		btn.add_theme_color_override("font_color",
+			Color(1.0, 0.88, 0.32) if is_cap else (Color(0.92, 0.86, 0.68, 0.90) if is_hamlet else Color(0.98, 0.92, 0.74)))
 		btn.add_theme_color_override("font_hover_color", Color(0.45, 0.92, 1.0))
 		if is_cap:
 			btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			btn.pressed.connect(_on_fast_travel.bind(pos, nome))
 		_map_rect.add_child(btn)
 
-		var lbl := Label.new()
-		lbl.text = nome
-		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		lbl.size = Vector2(120, 18)
-		lbl.add_theme_font_size_override("font_size", 11 if is_cap else 9)
-		lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84) if is_cap else Color(0.84, 0.86, 0.90, 0.85))
-		lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.95))
-		lbl.add_theme_constant_override("outline_size", 4)
-		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_map_rect.add_child(lbl)
+		var lbl: Label = null
+		if not is_hamlet:
+			lbl = Label.new()
+			lbl.text = nome
+			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lbl.size = Vector2(120, 18)
+			lbl.add_theme_font_size_override("font_size", 11 if is_cap else 9)
+			lbl.add_theme_color_override("font_color", Color(1.0, 0.96, 0.84) if is_cap else Color(0.84, 0.86, 0.90, 0.85))
+			lbl.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.95))
+			lbl.add_theme_constant_override("outline_size", 4)
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_map_rect.add_child(lbl)
 
 		_marker_items.append({"btn": btn, "lbl": lbl, "norm": norm})
+
+func _add_camp_markers() -> void:
+	for gc in WORLD_POIS.guard_camps():
+		_make_camp_marker(gc["pos"], String(gc["nome"]), "Acampamento de Guardas", "◆", Color(0.45, 0.82, 1.0))
+	for mc in WORLD_POIS.monster_camps():
+		_make_camp_marker(mc["pos"], String(mc["nome"]), "Acampamento de Monstros", "✕", Color(1.0, 0.40, 0.32))
+
+func _add_bridge_markers() -> void:
+	if world_map == null or not world_map.has_method("continental_bridges"):
+		return
+	for br in world_map.continental_bridges():
+		var is_mag := bool(br.get("is_magma", false))
+		var col := Color(1.0, 0.65, 0.30) if is_mag else Color(0.95, 0.82, 0.45)
+		var warn := " · Lava abaixo!" if is_mag else " · Cânion com crocodilos abaixo!"
+		_make_camp_marker(br["pos"], String(br["nome"]),
+			"Ponte Destrutível (%s)%s" % [String(br["river_name"]), warn], "═", col)
+
+func _add_landmark_markers() -> void:
+	_make_camp_marker(Vector2(3400.0, 2300.0), "Vulcão de Ragnar",
+		"Cratera de Lava Ativa · Reino Dracônico", "▲", Color(1.0, 0.40, 0.12))
+	_make_camp_marker(Vector2(1900.0, -2520.0), "Monte Eldros",
+		"Pico Mais Alto de Aethra · Caverna Subterrânea dos Anões", "▲", Color(0.84, 0.90, 1.0))
+	if world_map != null and world_map.has_method("swamp_hazards"):
+		for h in world_map.swamp_hazards():
+			_make_camp_marker(h["pos"], "Poço Tóxico",
+				"Pântano Perigoso (lama + veneno)", "☠", Color(0.55, 0.96, 0.28))
+
+func _make_camp_marker(pos: Vector2, nome: String, categoria: String, glyph: String, col: Color) -> void:
+	var norm := Vector2((pos.x - _origin.x) / _extent.x, (pos.y - _origin.y) / _extent.y)
+	var btn := Button.new()
+	btn.text = glyph
+	btn.custom_minimum_size = Vector2(14, 14)
+	btn.size = btn.custom_minimum_size
+	btn.flat = true
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.tooltip_text = "%s\n%s" % [nome, categoria]
+	btn.add_theme_font_size_override("font_size", 10)
+	btn.add_theme_color_override("font_color", col)
+	btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	_map_rect.add_child(btn)
+	_marker_items.append({"btn": btn, "lbl": null, "norm": norm})
 
 func _layout_markers() -> void:
 	if _map_rect == null:
@@ -178,11 +228,12 @@ func _layout_markers() -> void:
 		l.position = norm * sz - l.size * 0.5
 	for m in _marker_items:
 		var btn: Button = m["btn"]
-		var lbl: Label = m["lbl"]
+		var lbl = m["lbl"]
 		var norm: Vector2 = m["norm"]
 		var p := norm * sz
 		btn.position = p - btn.size * 0.5
-		lbl.position = Vector2(p.x - lbl.size.x * 0.5, p.y + btn.size.y * 0.35)
+		if lbl != null:
+			(lbl as Label).position = Vector2(p.x - (lbl as Label).size.x * 0.5, p.y + btn.size.y * 0.35)
 
 func _on_fast_travel(pos: Vector2, settlement_name: String) -> void:
 	_root.visible = false

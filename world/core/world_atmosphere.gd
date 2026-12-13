@@ -41,9 +41,9 @@ const BIOME_SKY := {
 		"particle": Color(1.0, 0.95, 0.72, 0.75), "gravity": Vector3(0.4, -0.35, 0.2), "clouds": 0.36,
 	},
 	&"elfo": {
-		"top": Color("#1d6d7a"), "horizon": Color("#9ce0cc"), "fog": Color("#b3dfd0"),
-		"fog_density": 0.00018, "sun": Color("#e8ffe8"),
-		"particle": Color(0.45, 1.0, 0.82, 0.9), "gravity": Vector3(0.0, 0.35, 0.0), "clouds": 0.30,
+		"top": Color("#1b747d"), "horizon": Color("#99e3c6"), "fog": Color("#ace0c8"),
+		"fog_density": 0.00017, "sun": Color("#e8ffe6"),
+		"particle": Color(0.45, 1.0, 0.80, 0.90), "gravity": Vector3(0.0, 0.35, 0.0), "clouds": 0.28,
 	},
 	&"anao": {
 		"top": Color("#2e517a"), "horizon": Color("#b6c6d9"), "fog": Color("#c2ccd8"),
@@ -51,19 +51,19 @@ const BIOME_SKY := {
 		"particle": Color(0.92, 0.96, 1.0, 0.85), "gravity": Vector3(0.8, -1.6, 0.3), "clouds": 0.52,
 	},
 	&"orc": {
-		"top": Color("#3f5938"), "horizon": Color("#95a87a"), "fog": Color("#8fa078"),
-		"fog_density": 0.00038, "sun": Color("#dce6b0"),
-		"particle": Color(0.70, 0.95, 0.45, 0.75), "gravity": Vector3(0.15, 0.15, 0.1), "clouds": 0.60,
+		"top": Color("#344d2e"), "horizon": Color("#7e9664"), "fog": Color("#758c5d"),
+		"fog_density": 0.00046, "sun": Color("#d2e39a"),
+		"particle": Color(0.62, 0.98, 0.32, 0.82), "gravity": Vector3(0.15, 0.22, 0.1), "clouds": 0.68,
 	},
 	&"draconiano": {
-		"top": Color("#4d2219"), "horizon": Color("#c96b38"), "fog": Color("#b86b49"),
-		"fog_density": 0.00028, "sun": Color("#ffc294"),
-		"particle": Color(1.0, 0.48, 0.12, 0.95), "gravity": Vector3(0.5, 1.25, 0.2), "clouds": 0.55,
+		"top": Color("#451812"), "horizon": Color("#d45c2a"), "fog": Color("#bd5c38"),
+		"fog_density": 0.00032, "sun": Color("#ffb67a"),
+		"particle": Color(1.0, 0.44, 0.10, 0.96), "gravity": Vector3(0.55, 1.45, 0.2), "clouds": 0.58,
 	},
 	&"sombrio": {
-		"top": Color("#1e1233"), "horizon": Color("#5d3e7a"), "fog": Color("#4b3563"),
-		"fog_density": 0.00032, "sun": Color("#c9b0f2"),
-		"particle": Color(0.75, 0.42, 1.0, 0.90), "gravity": Vector3(0.0, 0.45, 0.0), "clouds": 0.48,
+		"top": Color("#1b1329"), "horizon": Color("#5c4875"), "fog": Color("#4d3f5e"),
+		"fog_density": 0.00040, "sun": Color("#c4b2e6"),
+		"particle": Color(0.76, 0.42, 1.0, 0.92), "gravity": Vector3(0.0, 0.48, 0.0), "clouds": 0.56,
 	},
 }
 

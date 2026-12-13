@@ -64,7 +64,7 @@ func _ready() -> void:
 	_build_materials()
 	_build_environment()
 	world_map = WorldMap.new(config)
-	# Platôs sob cada assentamento: raio cobre toda a cidade + margem de grade (16 m)
+	# Platôs sob cada assentamento (capitais, vilas e aldeias): raio cobre toda a área + margem de grade (16 m)
 	# para interpolação bilinear 100% plana em ruas, casas, praças e muralhas.
 	for def in SettlementData.settlements():
 		var r: float = float(def["raio"])
@@ -72,6 +72,19 @@ func _ready() -> void:
 			"center": def["pos"],
 			"radius": r * 1.15 + 24.0,
 			"clear_radius": r + 6.0,
+		})
+	# Clareiras niveladas para acampamentos de guardas e de monstros (evita árvores atravessando tendas/torres).
+	for gc in WorldPOIScript.guard_camps():
+		world_map.flat_zones.append({
+			"center": gc["pos"],
+			"radius": 18.0,
+			"clear_radius": 14.0,
+		})
+	for mc in WorldPOIScript.monster_camps():
+		world_map.flat_zones.append({
+			"center": mc["pos"],
+			"radius": 16.0,
+			"clear_radius": 13.0,
 		})
 	var t0 := Time.get_ticks_msec()
 	if world_map.load_cache():
@@ -109,17 +122,17 @@ func _build_config() -> void:
 	config.world_seed = 20261213
 	var defs := [
 		_make_biome(&"humano", "Humanos", 10.0, Vector2(-3200, 1400), 1750.0, 26.0, 24.0, 0.08, 0.0,
-			"#7cc445", "#d9b958", "#807058", "#5c9a45", "#bfd4e6", "#cfd8e3"),
+			"#5eb838", "#c8a44a", "#786850", "#4da338", "#bfd4e6", "#cfd8e3"),
 		_make_biome(&"draconiano", "Dracônicos", 12.0, Vector2(2900, 1900), 1850.0, 48.0, 34.0, 0.65, 0.0,
-			"#3b2b2b", "#8a5a4a", "#e86e28", "#6b5a3a", "#ffb08a", "#e8c0a8"),
-		_make_biome(&"orc", "Orcs", 11.0, Vector2(-3000, -1200), 1750.0, 11.0, 13.0, 0.0, 6.0,
-			"#588536", "#2c4a3a", "#5a4a2e", "#4e7a3a", "#a8b884", "#9fb08a"),
+			"#281f22", "#522d26", "#f06820", "#5a4234", "#ffb08a", "#c97a58"),
+		_make_biome(&"orc", "Orcs", 11.0, Vector2(-3000, -1200), 1750.0, 11.0, 13.0, 0.0, 6.5,
+			"#3c5c26", "#1f3322", "#473b22", "#3a6128", "#8fa372", "#788a64"),
 		_make_biome(&"elfo", "Elfos", 13.0, Vector2(-600, -2200), 1900.0, 62.0, 28.0, 0.25, 0.0,
-			"#44b35f", "#6a5a3e", "#5bc4ad", "#3f8f5a", "#b8e6d0", "#c8e0d4"),
-		_make_biome(&"anao", "Anões", 12.0, Vector2(1900, -2300), 1800.0, 135.0, 42.0, 0.95, 0.0,
-			"#6b6f78", "#4a4e57", "#7d7669", "#5a6b52", "#b8c4d4", "#c4cad4"),
+			"#2fa85e", "#3d7a58", "#48c9ae", "#2c8c58", "#b2ebd6", "#bce3d6"),
+		_make_biome(&"anao", "Anões", 12.0, Vector2(1900, -2300), 1800.0, 135.0, 42.0, 0.98, 0.0,
+			"#5c6470", "#3d4450", "#7c7365", "#4c634a", "#b8c4d4", "#c0cad8"),
 		_make_biome(&"sombrio", "Sombrios", 12.0, Vector2(3300, -1200), 1800.0, 44.0, 26.0, 0.32, 0.0,
-			"#4a2f5e", "#3a3340", "#9c5ed1", "#5a3a6b", "#d0b8e8", "#c8b8d8"),
+			"#443e4c", "#2b2533", "#884cc7", "#523d68", "#baa4d6", "#7a668f"),
 	]
 	config.biomes.assign(defs)
 
@@ -148,7 +161,7 @@ func _build_materials() -> void:
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://world/shaders/toon_terrain.gdshader")
 	_terrain_mat.set_shader_parameter("detail_tex", _make_detail_texture())
-	_terrain_mat.set_shader_parameter("detail_strength", 0.28)
+	_terrain_mat.set_shader_parameter("detail_strength", 0.50)
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://world/shaders/water_stylized.gdshader")
 	# Água do pântano de Oritio: escura, esverdeada e quase parada.
@@ -228,6 +241,7 @@ func _build_camera() -> void:
 		player.position = Vector3(start_position.x, ground + 2.0, start_position.z)
 		add_child(player)
 		player.world_map = world_map
+		player.setup_mount()
 		camera_rig = player
 	else:
 		camera_rig = Node3D.new()
@@ -255,74 +269,74 @@ func _register_scatter() -> void:
 	# - Grama curta/alta: 0,30 a 0,68 m (tornozelo/joelho)
 	# - Flores/trevos/samambaias: 0,25 a 0,75 m (nunca maiores que o jogador!)
 
-	# Humanos: bosques densos de carvalhos/bétulas altos, rochas e campos floridos baixos.
-	# Espécies consolidadas (10 camadas em vez de 15 -> ~35% menos draw calls por chunk).
+	# Humanos: bosques densos + árvores esparsas nos campos, rochas, arbustos floridos e tapete rico de grama/flores.
+	# Mesmas 10 camadas consolidadas (zero draw calls extras, mas muito mais vida sem vazios).
 	_add_scatter(&"humano", [
-		_entry(nature + "CommonTree_1.gltf", 22, 2.1, 3.1, true, 0.42, 1.0),
-		_entry(nature + "CommonTree_2.gltf", 16, 2.0, 3.0, true, 0.42, 1.0),
-		_entry(ult + "BirchTree_1.gltf", 14, 2.4, 3.5, true, 0.44, 1.0),
-		_entry(nature + "Rock_Medium_1.gltf", 10, 1.1, 2.3, true, 0.0, 0.48),
-		_entry(nature + "Bush_Common.gltf", 16, 0.52, 0.82, false, 0.32, 1.0),
-		_entry(nature + "Bush_Common_Flowers.gltf", 12, 0.50, 0.78, false, 0.0, 0.68),
-		_entry(nature + "Grass_Common_Short.gltf", 115, 0.24, 0.38, false),
-		_entry(nature + "Grass_Common_Tall.gltf", 45, 0.26, 0.40, false, 0.0, 0.62),
-		_entry(nature + "Flower_3_Group.gltf", 30, 0.16, 0.28, false, 0.0, 0.60),
-		_entry(ult + "Flower_1_Clump.gltf", 18, 0.48, 0.80, false, 0.0, 0.58),
+		_entry(nature + "CommonTree_1.gltf", 24, 2.1, 3.1, true, 0.30, 1.0),
+		_entry(nature + "CommonTree_2.gltf", 16, 1.9, 2.9, true, 0.0, 1.0),
+		_entry(ult + "BirchTree_1.gltf", 16, 2.3, 3.4, true, 0.20, 1.0),
+		_entry(nature + "Rock_Medium_1.gltf", 14, 1.1, 2.3, true),
+		_entry(nature + "Bush_Common.gltf", 28, 0.52, 0.84, false),
+		_entry(nature + "Bush_Common_Flowers.gltf", 22, 0.50, 0.80, false),
+		_entry(nature + "Grass_Common_Short.gltf", 175, 0.25, 0.40, false),
+		_entry(nature + "Grass_Common_Tall.gltf", 75, 0.28, 0.42, false),
+		_entry(nature + "Flower_3_Group.gltf", 48, 0.16, 0.28, false),
+		_entry(ult + "Flower_1_Clump.gltf", 28, 0.48, 0.80, false),
 	])
-	# Dracônicos: encostas vulcânicas com árvores mortas imponentes, grandes rochas basálticas e mato baixo.
+	# Dracônicos: encostas vulcânicas com árvores mortas imponentes, grandes rochas basálticas e vegetação seca.
 	_add_scatter(&"draconiano", [
-		_entry(nature + "DeadTree_1.gltf", 16, 1.8, 2.7, true, 0.38, 1.0),
-		_entry(ult + "DeadTree_6.gltf", 12, 2.3, 3.3, true, 0.42, 1.0),
-		_entry(nature + "Rock_Medium_1.gltf", 22, 1.3, 2.9, true),
-		_entry(nature + "Rock_Medium_3.gltf", 16, 1.3, 2.8, true),
-		_entry(nature + "Pebble_Square_1.gltf", 32, 0.9, 1.9, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 32, 0.26, 0.44, false),
-		_entry(nature + "Plant_1.gltf", 16, 0.32, 0.52, false),
+		_entry(nature + "DeadTree_1.gltf", 20, 1.8, 2.7, true, 0.18, 1.0),
+		_entry(ult + "DeadTree_6.gltf", 14, 2.3, 3.3, true),
+		_entry(nature + "Rock_Medium_1.gltf", 26, 1.3, 2.9, true),
+		_entry(nature + "Rock_Medium_3.gltf", 20, 1.3, 2.8, true),
+		_entry(nature + "Pebble_Square_1.gltf", 44, 0.9, 1.9, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 52, 0.26, 0.44, false),
+		_entry(nature + "Plant_1.gltf", 28, 0.32, 0.52, false),
 	])
 	# Orcs: pântano denso com árvores retorcidas colossais, samambaias/fungos em escala natural e junco.
 	_add_scatter(&"orc", [
-		_entry(nature + "TwistedTree_1.gltf", 19, 1.35, 2.05, true, 0.34, 1.0),
-		_entry(nature + "TwistedTree_3.gltf", 15, 1.35, 2.00, true, 0.34, 1.0),
-		_entry(nature + "DeadTree_2.gltf", 10, 1.65, 2.40, true),
-		_entry(nature + "Rock_Medium_2.gltf", 9, 1.0, 2.0, true),
-		_entry(nature + "Bush_Common.gltf", 22, 0.55, 0.88, false),
-		_entry(nature + "Fern_1.gltf", 38, 0.20, 0.34, false),
-		_entry(nature + "Mushroom_Common.gltf", 30, 0.45, 0.80, false),
-		_entry(nature + "Plant_7_Big.gltf", 18, 0.85, 1.35, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 80, 0.28, 0.45, false),
+		_entry(nature + "TwistedTree_1.gltf", 22, 1.35, 2.05, true, 0.22, 1.0),
+		_entry(nature + "TwistedTree_3.gltf", 18, 1.35, 2.00, true),
+		_entry(nature + "DeadTree_2.gltf", 12, 1.65, 2.40, true),
+		_entry(nature + "Rock_Medium_2.gltf", 13, 1.0, 2.0, true),
+		_entry(nature + "Bush_Common.gltf", 32, 0.55, 0.88, false),
+		_entry(nature + "Fern_1.gltf", 58, 0.20, 0.34, false),
+		_entry(nature + "Mushroom_Common.gltf", 42, 0.45, 0.80, false),
+		_entry(nature + "Plant_7_Big.gltf", 26, 0.85, 1.35, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 120, 0.28, 0.45, false),
 	])
-	# Elfos: floresta sagrada colossal (24 a 40 m), tapete baixo de samambaias e flores silvestres.
+	# Elfos: floresta sagrada monumental (32 a 52 m), tapete denso de samambaias e flores silvestres.
 	_add_scatter(&"elfo", [
-		_entry(nature + "CommonTree_3.gltf", 20, 2.6, 3.9, true, 0.28, 1.0),
-		_entry(ult + "MapleTree_1.gltf", 16, 2.6, 3.8, true, 0.32, 1.0),
-		_entry(ult + "BirchTree_4.gltf", 14, 3.0, 4.4, true, 0.36, 1.0),
-		_entry(nature + "Rock_Medium_2.gltf", 8, 1.1, 2.2, true),
-		_entry(nature + "Bush_Common_Flowers.gltf", 22, 0.52, 0.84, false),
-		_entry(nature + "Fern_1.gltf", 42, 0.20, 0.35, false),
-		_entry(nature + "Flower_4_Group.gltf", 28, 0.14, 0.24, false),
-		_entry(ult + "Flower_2_Clump.gltf", 18, 0.55, 0.90, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 75, 0.25, 0.42, false),
+		_entry(nature + "CommonTree_3.gltf", 22, 3.4, 5.2, true, 0.14, 1.0),
+		_entry(ult + "MapleTree_1.gltf", 18, 3.3, 4.8, true),
+		_entry(ult + "BirchTree_4.gltf", 16, 3.8, 5.4, true, 0.20, 1.0),
+		_entry(nature + "Rock_Medium_2.gltf", 12, 1.1, 2.2, true),
+		_entry(nature + "Bush_Common_Flowers.gltf", 34, 0.52, 0.84, false),
+		_entry(nature + "Fern_1.gltf", 65, 0.20, 0.35, false),
+		_entry(nature + "Flower_4_Group.gltf", 46, 0.14, 0.24, false),
+		_entry(ult + "Flower_2_Clump.gltf", 30, 0.55, 0.90, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 125, 0.25, 0.42, false),
 	])
 	# Anões: pinheiros alpinos altíssimos (18 a 32 m) e grandes blocos de granito.
 	_add_scatter(&"anao", [
-		_entry(nature + "Pine_1.gltf", 22, 2.2, 3.3, true, 0.30, 1.0, 200.0),
-		_entry(nature + "Pine_3.gltf", 18, 2.2, 3.3, true, 0.34, 1.0, 200.0),
-		_entry(nature + "Pine_4.gltf", 14, 1.9, 2.8, true, 0.34, 1.0, 200.0),
-		_entry(nature + "Rock_Medium_1.gltf", 20, 1.3, 2.8, true),
-		_entry(nature + "Rock_Medium_2.gltf", 16, 1.3, 2.6, true),
-		_entry(nature + "Pebble_Square_1.gltf", 24, 0.9, 1.8, false),
-		_entry(nature + "Grass_Common_Short.gltf", 48, 0.22, 0.35, false, 0.0, 1.0, 190.0),
+		_entry(nature + "Pine_1.gltf", 26, 2.2, 3.3, true, 0.18, 1.0, 200.0),
+		_entry(nature + "Pine_3.gltf", 22, 2.2, 3.3, true, 0.0, 1.0, 200.0),
+		_entry(nature + "Pine_4.gltf", 16, 1.9, 2.8, true, 0.22, 1.0, 200.0),
+		_entry(nature + "Rock_Medium_1.gltf", 24, 1.3, 2.8, true),
+		_entry(nature + "Rock_Medium_2.gltf", 20, 1.3, 2.6, true),
+		_entry(nature + "Pebble_Square_1.gltf", 36, 0.9, 1.8, false),
+		_entry(nature + "Grass_Common_Short.gltf", 80, 0.22, 0.35, false, 0.0, 1.0, 190.0),
 	])
-	# Sombrios: floresta corrompida colossal, troncos mortos altos, rochas escuras e cogumelos.
+	# Sombrios: floresta morta acinzentada e roxa, troncos retorcidos/secos altos e fungos violeta.
 	_add_scatter(&"sombrio", [
-		_entry(nature + "TwistedTree_2.gltf", 20, 1.35, 2.1, true, 0.30, 1.0),
-		_entry(nature + "DeadTree_2.gltf", 16, 1.7, 2.5, true, 0.34, 1.0),
-		_entry(ult + "DeadTree_8.gltf", 12, 2.4, 3.4, true),
-		_entry(nature + "Rock_Medium_1.gltf", 16, 1.2, 2.6, true),
-		_entry(nature + "Mushroom_Common.gltf", 32, 0.45, 0.85, false),
-		_entry(nature + "Plant_7_Big.gltf", 18, 0.85, 1.35, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 55, 0.24, 0.40, false),
-		_entry(nature + "Pebble_Square_3.gltf", 18, 0.9, 1.6, false),
+		_entry(nature + "DeadTree_2.gltf", 26, 2.0, 3.1, true),
+		_entry(ult + "DeadTree_8.gltf", 22, 2.6, 3.8, true),
+		_entry(nature + "TwistedTree_2.gltf", 18, 1.45, 2.25, true, 0.20, 1.0),
+		_entry(nature + "Rock_Medium_1.gltf", 20, 1.2, 2.6, true),
+		_entry(nature + "Mushroom_Common.gltf", 52, 0.48, 0.90, false),
+		_entry(nature + "Plant_7_Big.gltf", 26, 0.85, 1.35, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 85, 0.24, 0.40, false),
+		_entry(nature + "Pebble_Square_3.gltf", 28, 0.9, 1.6, false),
 	])
 
 func _entry(path: String, density: int, min_s: float, max_s: float, shadow: bool = true,
@@ -333,18 +347,23 @@ func _entry(path: String, density: int, min_s: float, max_s: float, shadow: bool
 		"cluster_min": cluster_min, "cluster_max": cluster_max, "max_height": max_height,
 	}
 
-## Espécies sólidas: tronco/rocha com raio e altura de colisão.
-## Arbustos, grama, flores, samambaias e fungos ficam de fora (atravessáveis).
-const SOLID_SPECIES := {
-	"CommonTree": [0.34, 5.5], "Pine": [0.36, 5.5], "TwistedTree": [0.42, 6.0],
-	"DeadTree": [0.36, 5.0], "MapleTree": [0.34, 5.5], "BirchTree": [0.28, 5.0],
-	"Rock_Medium": [0.85, 1.6],
+## Espécies sólidas medidas diretamente nos glTFs:
+## - Árvores: cilindro calibrado ao raio real do tronco (y = 0,1..2,0 m).
+## - Rochas: caixa rotacionada calibrada ao AABB real (com centro deslocado).
+const SOLID_TREES := {
+	"CommonTree": [0.56, 6.0], "Pine": [0.58, 6.0], "TwistedTree": [1.28, 6.5],
+	"DeadTree": [0.64, 5.5], "MapleTree": [0.42, 5.5], "BirchTree": [0.34, 5.5],
+}
+const SOLID_ROCKS := {
+	"Rock_Medium_1": {"size": Vector3(2.85, 2.00, 2.65), "offset": Vector3(-0.11, 0.90, 0.34)},
+	"Rock_Medium_2": {"size": Vector3(2.70, 1.75, 2.20), "offset": Vector3(-0.19, 0.86, 0.08)},
+	"Rock_Medium_3": {"size": Vector3(3.05, 2.05, 3.10), "offset": Vector3(-0.11, 0.86, 0.85)},
 }
 
 ## Camadas de distância otimizadas:
-## - Rasteiras (grama/flores/pedrinhas/fungos): só LOD 0 (<= 288 m), fade em 145 m -> 0 draw calls longe!
-## - Médias (arbustos/rochas): LOD 0..1 (<= 420 m), fade em 360 m.
-## - Árvores: LOD 0..2 (<= 680 m), fade em 680 m, sombras só no LOD 0.
+## - Rasteiras (grama/flores/pedrinhas/fungos): só LOD 0 (<= 230 m), visível até 135 m.
+## - Médias (arbustos/rochas): LOD 0..1 (<= 380 m), visível até 310 m.
+## - Árvores: LOD 0..2 (<= 540 m), visível até 500 m, sombras só no LOD 0.
 const SHORT_RANGE := ["Grass", "Flower", "Clover", "Fern", "Mushroom", "Plant", "Petal", "Pebble"]
 const MID_RANGE := ["Bush", "Rock_Medium"]
 
@@ -353,12 +372,20 @@ func _add_scatter(biome: StringName, entries: Array) -> void:
 	for e in entries:
 		if AssetLoader.exists(e["path"]):
 			var base := String(e["path"]).get_file().get_basename()
-			for key in SOLID_SPECIES:
-				if base.begins_with(key):
-					e["collide"] = true
-					e["collider_radius"] = SOLID_SPECIES[key][0]
-					e["collider_height"] = SOLID_SPECIES[key][1]
-					break
+			if SOLID_ROCKS.has(base):
+				var rk: Dictionary = SOLID_ROCKS[base]
+				e["collide"] = true
+				e["collider_type"] = "box"
+				e["collider_size"] = rk["size"]
+				e["collider_offset"] = rk["offset"]
+			else:
+				for key in SOLID_TREES:
+					if base.begins_with(key):
+						e["collide"] = true
+						e["collider_type"] = "cylinder"
+						e["collider_radius"] = SOLID_TREES[key][0]
+						e["collider_height"] = SOLID_TREES[key][1]
+						break
 			var is_short := false
 			for key in SHORT_RANGE:
 				if base.begins_with(key):
@@ -372,17 +399,17 @@ func _add_scatter(biome: StringName, entries: Array) -> void:
 						break
 			if is_short:
 				e["max_lod"] = 0
-				e["max_dist"] = 200.0
-				e["vis_end"] = 95.0
+				e["max_dist"] = 230.0
+				e["vis_end"] = 135.0
 				e["shadow"] = false
 			elif is_mid:
 				e["max_lod"] = 1
-				e["max_dist"] = 340.0
-				e["vis_end"] = 260.0
+				e["max_dist"] = 380.0
+				e["vis_end"] = 310.0
 			else:
 				e["max_lod"] = 2
-				e["max_dist"] = 520.0
-				e["vis_end"] = 480.0
+				e["max_dist"] = 540.0
+				e["vis_end"] = 500.0
 			valid.append(e)
 	chunk_manager.register_scatter(biome, valid)
 
@@ -416,7 +443,7 @@ func _build_landmarks() -> void:
 	world_landmarks = WorldLandmarksScript.new()
 	world_landmarks.name = "Marcos"
 	add_child(world_landmarks)
-	world_landmarks.setup(world_map)
+	world_landmarks.setup(world_map, _magma_mat)
 
 func _build_pois() -> void:
 	world_pois = WorldPOIScript.new()
@@ -451,7 +478,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 540
+	hud_panel.offset_right = 680
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -491,6 +518,10 @@ func _build_hud() -> void:
 	_toast.modulate.a = 0.0
 	layer.add_child(_toast)
 	Graphics.auto_quality_changed.connect(_show_toast)
+	if player != null and player.has_signal("mount_status_changed"):
+		player.mount_status_changed.connect(_show_toast)
+	if world_landmarks != null and world_landmarks.has_signal("bridge_event"):
+		world_landmarks.bridge_event.connect(_show_toast)
 
 func _show_toast(message: String) -> void:
 	if _toast == null:
@@ -511,14 +542,16 @@ func _process(delta: float) -> void:
 	if hud == null or world_map == null or camera_rig == null:
 		return
 	var p := camera_rig.global_position
+	AssetLoader.update_wind_actor(p)
 	var biome := world_map.get_biome_id(p.x, p.z)
 	var biome_nome := "?"
 	for b in config.biomes:
 		if b.id == biome:
 			biome_nome = b.display_name
-	hud.text = "%s  ·  x %.0f  z %.0f  ·  %s mapa  ·  %s perfil  ·  ESC pausa" % [
+	hud.text = "%s  ·  x %.0f  z %.0f  ·  %s mapa  ·  %s cavalo  ·  %s carroça  ·  %s perfil" % [
 		biome_nome, p.x, p.z,
-		Settings.key_label(&"map"), Settings.key_label(&"profile")]
+		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
+		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"profile")]
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())

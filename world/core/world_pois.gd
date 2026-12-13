@@ -1,6 +1,8 @@
 class_name WorldPOIStreamer
 extends Node3D
 ## Dá vida ao mundo aberto fora das cidades com streaming otimizado por distância:
+## - 12 Acampamentos de Guardas (2 por reino) com torre de vigia, abrigo, tochas e patrulha
+## - 18 Acampamentos de Monstros (3 por reino) com paliçada, abrigo, fogueira e Chefe + saqueadores
 ## - Acampamentos de viajantes com fogueiras animadas e carroças
 ## - Torres de vigia em ruínas em colinas estratégicas
 ## - Santuários antigos com efeitos arcanos 3D
@@ -12,14 +14,56 @@ const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 
 var world_map: WorldMap
 var target: Node3D
-var load_radius := 500.0
-var unload_radius := 640.0
-var max_active := 8
+## Mantido abaixo do raio de colisão do terreno (420 m) para guardas/monstros nunca caírem no vazio.
+var load_radius := 360.0
+var unload_radius := 460.0
+var max_active := 10
 
 var _pois: Array[Dictionary] = []
 var _active: Dictionary = {}   # id -> Node3D
 var _parts_cache: Dictionary = {}
+var _npc_queue: Array[Dictionary] = []
 var _check_t := 0.0
+
+## Catálogo estático dos 12 Acampamentos de Guardas (2 por reino).
+static func guard_camps() -> Array[Dictionary]:
+	return [
+		{"id": "guarda_real_1",    "nome": "Posto da Guarda Real",   "raca": &"humano",     "pos": Vector2(-2340, 260)},
+		{"id": "guarda_sul_1",     "nome": "Guarnição da Ponte Sul", "raca": &"humano",     "pos": Vector2(-760, 1500)},
+		{"id": "guarda_orc_1",     "nome": "Vigília do Pântano",     "raca": &"orc",        "pos": Vector2(-2540, -120)},
+		{"id": "guarda_orc_2",     "nome": "Guarda das Palafitas",   "raca": &"orc",        "pos": Vector2(-3340, -760)},
+		{"id": "guarda_elfo_1",    "nome": "Posto dos Arqueiros",    "raca": &"elfo",       "pos": Vector2(-540, -1760)},
+		{"id": "guarda_elfo_2",    "nome": "Vigília das Folhas",     "raca": &"elfo",       "pos": Vector2(-1180, -2420)},
+		{"id": "guarda_anao_1",    "nome": "Posto da Serra",         "raca": &"anao",       "pos": Vector2(1580, -1820)},
+		{"id": "guarda_anao_2",    "nome": "Guarnição de Ferro",     "raca": &"anao",       "pos": Vector2(820, -640)},
+		{"id": "guarda_sombrio_1", "nome": "Sentinela do Véu",       "raca": &"sombrio",    "pos": Vector2(3060, -1580)},
+		{"id": "guarda_sombrio_2", "nome": "Posto do Crepúsculo",    "raca": &"sombrio",    "pos": Vector2(2520, -760)},
+		{"id": "guarda_draco_1",   "nome": "Guarnição das Cinzas",   "raca": &"draconiano", "pos": Vector2(1920, 2240)},
+		{"id": "guarda_draco_2",   "nome": "Posto da Chama",         "raca": &"draconiano", "pos": Vector2(2820, 1520)},
+	]
+
+## Catálogo estático dos 18 Acampamentos de Monstros (3 por reino).
+static func monster_camps() -> Array[Dictionary]:
+	return [
+		{"id": "mcamp_hum_1",   "nome": "Covil dos Saqueadores",     "raca": &"humano",     "pos": Vector2(-2840, 1880)},
+		{"id": "mcamp_hum_2",   "nome": "Acampamento Puglin Norte",  "raca": &"humano",     "pos": Vector2(-1940, 560)},
+		{"id": "mcamp_hum_3",   "nome": "Toca da Colina Verde",      "raca": &"humano",     "pos": Vector2(-1120, 880)},
+		{"id": "mcamp_orc_1",   "nome": "Acampamento Brejo Negro",   "raca": &"orc",        "pos": Vector2(-1880, -1480)},
+		{"id": "mcamp_orc_2",   "nome": "Covil dos Brutos",          "raca": &"orc",        "pos": Vector2(-3480, -340)},
+		{"id": "mcamp_orc_3",   "nome": "Clã do Lodo",               "raca": &"orc",        "pos": Vector2(-2280, -1980)},
+		{"id": "mcamp_elfo_1",  "nome": "Covil dos Diabretes",       "raca": &"elfo",       "pos": Vector2(-1620, -1980)},
+		{"id": "mcamp_elfo_2",  "nome": "Acampamento Corrompido",    "raca": &"elfo",       "pos": Vector2(240, -2180)},
+		{"id": "mcamp_elfo_3",  "nome": "Bosque Sombreado",          "raca": &"elfo",       "pos": Vector2(-860, -1040)},
+		{"id": "mcamp_anao_1",  "nome": "Covil da Pedreira",         "raca": &"anao",       "pos": Vector2(780, -2160)},
+		{"id": "mcamp_anao_2",  "nome": "Acampamento da Serra",      "raca": &"anao",       "pos": Vector2(1660, -1120)},
+		{"id": "mcamp_anao_3",  "nome": "Fenda dos Brutos",          "raca": &"anao",       "pos": Vector2(2220, -2140)},
+		{"id": "mcamp_somb_1",  "nome": "Acampamento do Eclipse",    "raca": &"sombrio",    "pos": Vector2(3320, -780)},
+		{"id": "mcamp_somb_2",  "nome": "Altar dos Espectros",       "raca": &"sombrio",    "pos": Vector2(2420, -240)},
+		{"id": "mcamp_somb_3",  "nome": "Covil da Sombra",           "raca": &"sombrio",    "pos": Vector2(3280, 120)},
+		{"id": "mcamp_draco_1", "nome": "Acampamento de Brasas",     "raca": &"draconiano", "pos": Vector2(1340, 2320)},
+		{"id": "mcamp_draco_2", "nome": "Covil Vulcânico",           "raca": &"draconiano", "pos": Vector2(2040, 1340)},
+		{"id": "mcamp_draco_3", "nome": "Fornalha dos Diabretes",    "raca": &"draconiano", "pos": Vector2(3460, 1180)},
+	]
 
 ## Bando de pássaros em 1 único MultiMeshInstance3D.
 var _birds_mmi: MultiMeshInstance3D
@@ -34,6 +78,14 @@ func setup(p_map: WorldMap, p_target: Node3D) -> void:
 	_build_sky_birds()
 
 func _build_poi_catalog() -> void:
+	# 12 Acampamentos de Guardas (2 por reino, guardando estradas e fronteiras).
+	for gc in guard_camps():
+		_add_poi(String(gc["id"]), "acampamento_guardas", gc["pos"], gc["raca"], String(gc["nome"]))
+
+	# 18 Acampamentos de Monstros (3 por reino, com paliçada, saqueadores e Chefe).
+	for mc in monster_camps():
+		_add_poi(String(mc["id"]), "acampamento_monstros", mc["pos"], mc["raca"], String(mc["nome"]))
+
 	# 6 Acampamentos de viajantes ao longo das estradas continentais.
 	_add_poi("camp_real_1", "acampamento", Vector2(-2850, 820), &"humano", "Acampamento da Estrada Real")
 	_add_poi("camp_real_2", "acampamento", Vector2(-1480, 20), &"humano", "Pouso dos Mercadores")
@@ -128,6 +180,7 @@ func _process(delta: float) -> void:
 	if target == null or world_map == null:
 		return
 	_update_birds(delta)
+	_process_npc_queue()
 	_check_t += delta
 	if _check_t < 0.45:
 		return
@@ -182,6 +235,10 @@ func _spawn_poi(poi: Dictionary) -> void:
 	match tipo:
 		"acampamento":
 			_build_camp(root, placements, colliders, gfn, poi)
+		"acampamento_guardas":
+			_build_guard_camp(root, placements, colliders, gfn, poi)
+		"acampamento_monstros":
+			_build_monster_camp(root, placements, colliders, gfn, poi)
 		"torre_ruina":
 			_build_ruin_tower(root, placements, colliders, gfn, poi)
 		"santuario":
@@ -209,6 +266,190 @@ func _build_camp(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dict
 		cols.append({"pos": Vector3(off.x, gy + 0.55, off.y), "size": Vector3(1.1, 1.1, 1.1), "rot": off.x * 0.4})
 	HouseFactory.build_fence(out, Vector3(-5.5, 0.0, -4.5), Vector3(1.5, 0.0, -5.5), cols, gfn)
 	_poi_label(root, String(poi["nome"]), Vector3(0.0, g0 + 3.2, 0.0), Color(1.0, 0.92, 0.72))
+
+## Abrigo de madeira 4×2 m com teto apoiado nos 4 postes (usado em acampamentos).
+func _build_shelter(out: Array, cols: Array, gfn: Callable, center: Vector2, rot: float) -> void:
+	var basis := Basis(Vector3.UP, rot)
+	var gy := float(gfn.call(center.x, center.y))
+	for sx in [-1.0, 1.0]:
+		var fp := Vector3(center.x, gy + 0.05, center.y) + basis * Vector3(sx, 0.0, 0.0)
+		HouseFactory.place(out, "Floor_WoodDark", fp, rot)
+		# Roof_Wooden_2x1_Middle tem y nativo +0,92..+1,06 -> colocado em gy + 1,55 apoia exatamente nos postes (gy + 2,55).
+		var rp := Vector3(center.x, gy + 1.55, center.y) + basis * Vector3(sx, 0.0, 0.0)
+		HouseFactory.place(out, "Roof_Wooden_2x1_Middle", rp, rot)
+	for px in [-1.85, 1.85]:
+		for pz in [-0.85, 0.85]:
+			var pp := Vector3(center.x, gy - 0.15, center.y) + basis * Vector3(px, 0.0, pz)
+			HouseFactory.place_scaled_xyz(out, "Corner_Exterior_Wood", pp, rot, Vector3(0.9, 0.90, 0.9))
+	# Parede traseira de apoio ao abrigo.
+	var bp1 := Vector3(center.x, gy, center.y) + basis * Vector3(-1.8, 0.0, -0.95)
+	var bp2 := Vector3(center.x, gy, center.y) + basis * Vector3(1.8, 0.0, -0.95)
+	HouseFactory.build_fence(out, bp1, bp2, cols, gfn)
+	cols.append({"pos": Vector3(center.x, gy + 1.3, center.y), "size": Vector3(4.0, 2.6, 2.0), "rot": rot})
+
+func _camp_torch(root: Node3D, out: Array, x: float, z: float, gy: float, color: Color) -> void:
+	HouseFactory.place_scaled_xyz(out, "Corner_Exterior_Wood",
+		Vector3(x, gy - 0.20, z), 0.0, Vector3(0.75, 0.80, 0.75))
+	var orb := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.16
+	sp.height = 0.32
+	orb.mesh = sp
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = 2.6
+	orb.material_override = mat
+	orb.position = Vector3(x, gy + 2.26, z)
+	orb.visibility_range_end = 180.0
+	root.add_child(orb)
+	_make_light(root, Vector3(x, gy + 2.4, z), color, 1.2, 14.0)
+
+## Acampamento de Guardas: guarita de vigia, abrigo, carroça de suprimentos, tochas e esquadrão vivo.
+func _build_guard_camp(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	var raca: StringName = poi["raca"]
+	var style := "sombrio" if raca == &"sombrio" else ("rustico" if raca == &"orc" else "medieval")
+	var g0: float = float(gfn.call(0.0, 0.0))
+	var torch_col := Color(0.55, 0.92, 0.82) if raca == &"elfo" else (
+		Color(0.72, 0.45, 1.0) if raca == &"sombrio" else Color(1.0, 0.78, 0.38))
+
+	# Fogueira central + 2 tochas flanqueando a entrada do posto.
+	_campfire(root, Vector3(0.0, g0, 0.0), Color(1.0, 0.60, 0.22))
+	_camp_torch(root, out, -4.2, 5.2, float(gfn.call(-4.2, 5.2)), torch_col)
+	_camp_torch(root, out, 4.2, 5.2, float(gfn.call(4.2, 5.2)), torch_col)
+
+	# Torre de vigia compacta (1 andar) + abrigo de madeira da guarnição.
+	HouseFactory._tower(out, Vector3(-5.2, 0.0, -4.8), style, gfn, 1, cols, 0.0)
+	_build_shelter(out, cols, gfn, Vector2(4.4, -4.6), -0.25)
+
+	# Carroça de suprimentos e caixas empilhadas.
+	var wy: float = float(gfn.call(5.6, 1.8))
+	HouseFactory.place_grounded(out, "Prop_Wagon", Vector3(5.6, wy, 1.8), 1.15)
+	cols.append({"pos": Vector3(5.6, wy + 0.75, 1.8), "size": Vector3(2.0, 1.5, 3.8), "rot": 1.15})
+	for off in [Vector2(-4.4, 1.4), Vector2(-5.4, 0.6), Vector2(2.8, -1.6)]:
+		var gy: float = float(gfn.call(off.x, off.y))
+		HouseFactory.place_grounded(out, "Prop_Crate", Vector3(off.x, gy, off.y), off.x * 0.35)
+		cols.append({"pos": Vector3(off.x, gy + 0.55, off.y), "size": Vector3(1.1, 1.1, 1.1), "rot": off.x * 0.35})
+
+	# Barricadas laterais de madeira deixando a entrada aberta à frente (+Z).
+	HouseFactory.build_fence(out, Vector3(-7.5, 0.0, -1.5), Vector3(-5.2, 0.0, 4.8), cols, gfn)
+	HouseFactory.build_fence(out, Vector3(7.5, 0.0, -1.5), Vector3(5.2, 0.0, 4.8), cols, gfn)
+	HouseFactory.build_fence(out, Vector3(-2.6, 0.0, -7.2), Vector3(2.6, 0.0, -7.2), cols, gfn)
+
+	_poi_label(root, String(poi["nome"]), Vector3(0.0, g0 + 4.4, 0.0), Color(0.68, 0.88, 1.0))
+
+	# Esquadrão de 3 guardas da raça do reino (2 sentinelas na entrada + 1 oficial em ronda).
+	var raca_str := String(raca)
+	var guard_specs := [
+		{"pos": Vector2(-3.0, 5.2), "guard": true,  "wander": 0.0, "facing": 0.0,  "genero": "masculino"},
+		{"pos": Vector2(3.0, 5.2),  "guard": true,  "wander": 0.0, "facing": 0.0,  "genero": "feminino"},
+		{"pos": Vector2(0.4, 2.2),  "guard": false, "wander": 5.5, "facing": 0.4,  "genero": "masculino"},
+	]
+	for gs in guard_specs:
+		var path := SettlementData.character_path(raca_str, String(gs["genero"]))
+		if not ResourceLoader.exists(path):
+			path = SettlementData.character_path(raca_str, "masculino")
+		if not ResourceLoader.exists(path):
+			continue
+		var gp: Vector2 = gs["pos"]
+		_npc_queue.append({
+			"root": root, "path": path,
+			"pos": Vector3(gp.x, float(gfn.call(gp.x, gp.y)) + 1.0, gp.y),
+			"wander": float(gs["wander"]), "raca": raca_str,
+			"guard": bool(gs["guard"]), "facing": float(gs["facing"]),
+		})
+
+## Arquétipos dos acampamentos de monstros por reino.
+const MONSTER_CAMP_ARCHETYPES := {
+	&"humano":     {"species": "Puglin", "raider": "Puglin Saqueador",   "boss": "Chefe Saqueador",    "variant": 1, "lv": 4,  "xp": 45,  "fire": Color(1.0, 0.45, 0.14)},
+	&"orc":        {"species": "Puglin", "raider": "Bruto do Brejo",     "boss": "Chefe do Pântano",   "variant": 2, "lv": 8,  "xp": 65,  "fire": Color(0.55, 0.95, 0.25)},
+	&"elfo":       {"species": "Imp",    "raider": "Diabrete Silvestre", "boss": "Ancião Corrompido",  "variant": 2, "lv": 12, "xp": 85,  "fire": Color(0.35, 0.95, 0.65)},
+	&"anao":       {"species": "Puglin", "raider": "Saqueador da Serra", "boss": "Titã das Pedras",    "variant": 3, "lv": 16, "xp": 105, "fire": Color(1.0, 0.52, 0.16)},
+	&"sombrio":    {"species": "Imp",    "raider": "Espectro do Véu",    "boss": "Arauto do Eclipse",  "variant": 1, "lv": 20, "xp": 130, "fire": Color(0.75, 0.35, 1.0)},
+	&"draconiano": {"species": "Imp",    "raider": "Diabrete de Magma",  "boss": "Senhor das Brasas",  "variant": 3, "lv": 24, "xp": 155, "fire": Color(1.0, 0.32, 0.10)},
+}
+
+## Acampamento de Monstros: fogueira ritual, paliçada rústica, abrigo improvisado, saque e Chefe + bando.
+func _build_monster_camp(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	var raca: StringName = poi["raca"]
+	var arch: Dictionary = MONSTER_CAMP_ARCHETYPES.get(raca, MONSTER_CAMP_ARCHETYPES[&"humano"])
+	var fire_col: Color = arch["fire"]
+	var g0: float = float(gfn.call(0.0, 0.0))
+
+	# Fogueira central cercada por pedras + totem de chaminé rústica atrás.
+	_campfire(root, Vector3(0.0, g0, 0.0), fire_col)
+	for i in 5:
+		var a := TAU * float(i) / 5.0
+		var rx := cos(a) * 1.15
+		var rz := sin(a) * 1.15
+		HouseFactory.place_grounded(out, "Prop_Brick1" if i % 2 == 0 else "Prop_Brick2",
+			Vector3(rx, float(gfn.call(rx, rz)), rz), a)
+	var ty := float(gfn.call(0.0, -3.6))
+	HouseFactory.place_grounded(out, "Prop_Chimney", Vector3(0.0, ty, -3.6), 0.2)
+	cols.append({"pos": Vector3(0.0, ty + 1.2, -3.6), "size": Vector3(1.1, 2.4, 1.1), "rot": 0.2})
+
+	# Abrigo improvisado + carroça saqueada e caixotes espalhados.
+	_build_shelter(out, cols, gfn, Vector2(-4.8, -3.4), 0.45)
+	var wy := float(gfn.call(5.2, -2.0))
+	HouseFactory.place_grounded(out, "Prop_Wagon", Vector3(5.2, wy, -2.0), -0.85)
+	cols.append({"pos": Vector3(5.2, wy + 0.75, -2.0), "size": Vector3(2.0, 1.5, 3.8), "rot": -0.85})
+	for off in [Vector2(-3.2, 2.8), Vector2(3.4, 2.6), Vector2(4.4, 1.8), Vector2(-1.8, -4.6)]:
+		var gy: float = float(gfn.call(off.x, off.y))
+		HouseFactory.place_grounded(out, "Prop_Crate", Vector3(off.x, gy, off.y), off.x * 0.7)
+		cols.append({"pos": Vector3(off.x, gy + 0.55, off.y), "size": Vector3(1.1, 1.1, 1.1), "rot": off.x * 0.7})
+
+	# Paliçada semicircular e estacas rústicas fechando a retaguarda do acampamento.
+	HouseFactory.build_fence(out, Vector3(-7.6, 0.0, 1.5), Vector3(-6.2, 0.0, -5.8), cols, gfn)
+	HouseFactory.build_fence(out, Vector3(-6.2, 0.0, -5.8), Vector3(0.0, 0.0, -7.8), cols, gfn)
+	HouseFactory.build_fence(out, Vector3(0.0, 0.0, -7.8), Vector3(6.4, 0.0, -5.6), cols, gfn)
+	HouseFactory.build_fence(out, Vector3(6.4, 0.0, -5.6), Vector3(7.6, 0.0, 1.5), cols, gfn)
+	for i in 7:
+		var a := lerpf(-PI * 0.88, -PI * 0.12, float(i) / 6.0)
+		var sx := cos(a) * 8.4
+		var sz := sin(a) * 8.4
+		HouseFactory.place_scaled_xyz(out, "Corner_Exterior_Wood",
+			Vector3(sx, float(gfn.call(sx, sz)) - 0.35, sz), a, Vector3(0.85, 0.95, 0.85))
+
+	_poi_label(root, String(poi["nome"]), Vector3(0.0, g0 + 3.8, 0.0), Color(1.0, 0.56, 0.42))
+
+	# Guarnição de monstros: 1 Chefe maior ao lado da fogueira + 3 saqueadores ao redor.
+	var species := String(arch["species"])
+	var variant := int(arch["variant"])
+	var base_lv := int(arch["lv"])
+	var base_xp := int(arch["xp"])
+	var boss := WorldMonsterScript.new()
+	boss.position = Vector3(0.0, float(gfn.call(0.0, 2.2)) + 0.3, 2.2)
+	boss.setup_monster(species, String(arch["boss"]), variant, base_lv + 3, world_map, base_xp + 45, 1.32)
+	root.add_child(boss)
+
+	var raider_offs := [Vector2(-4.2, 4.2), Vector2(4.2, 4.2), Vector2(-3.4, -0.6)]
+	var alt_species := "Imp" if species == "Puglin" else "Puglin"
+	for i in raider_offs.size():
+		var ro: Vector2 = raider_offs[i]
+		var m := WorldMonsterScript.new()
+		m.position = Vector3(ro.x, float(gfn.call(ro.x, ro.y)) + 0.3, ro.y)
+		var sp_i := alt_species if i == 2 else species
+		m.setup_monster(sp_i, String(arch["raider"]), variant, base_lv + (i % 2), world_map, base_xp, 1.0 + 0.06 * float(i))
+		root.add_child(m)
+
+func _process_npc_queue() -> void:
+	if _npc_queue.is_empty():
+		return
+	var task: Dictionary = _npc_queue.pop_front()
+	var root_ref = task["root"]
+	if not is_instance_valid(root_ref):
+		return
+	var root: Node3D = root_ref
+	var npc: CharacterBody3D = load(task["path"]).instantiate()
+	npc.position = task["pos"]
+	npc.set_script(load("res://world/npc/wanderer.gd"))
+	npc.wander_radius = float(task["wander"])
+	npc.race_id = String(task["raca"])
+	npc.is_guard = bool(task.get("guard", false))
+	npc.guard_facing = float(task.get("facing", 0.0))
+	root.add_child(npc)
 
 func _build_ruin_tower(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
 	var raca: StringName = poi["raca"]
@@ -367,7 +608,7 @@ func _build_sky_birds() -> void:
 	var mesh := st.commit()
 	mesh.surface_set_material(0, mat)
 
-	var count := 18
+	var count := 30
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
@@ -437,7 +678,8 @@ func _batch(root: Node3D, placements: Array) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = 460.0
+		mmi.visibility_range_end = 420.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		root.add_child(mmi)
 
 func _piece_parts(path: String) -> Array:
@@ -449,6 +691,10 @@ func _piece_parts(path: String) -> Array:
 		var inst := scene.instantiate()
 		_collect_parts(inst, Transform3D.IDENTITY, parts)
 		inst.free()
+	if path.contains("/nature_"):
+		var is_grass := path.get_file().begins_with("Grass")
+		for part in parts:
+			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass)
 	_parts_cache[path] = parts
 	return parts
 
