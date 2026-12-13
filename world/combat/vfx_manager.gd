@@ -15,90 +15,90 @@ extends Node
 
 signal effect_spawned(kind: String, element: String, node: Node3D)
 
-const BASE := "res://assets/packs/efeitos/stylized/effects_glow/"
-const EXTRA := "res://assets/packs/efeitos/"
+const TIDE := "res://tidebone/effects/"
+const ARCANE := "res://addons/pd_arcane_vfx/effects/"
 
-## kind -> elemento oficial -> cena.
+## kind -> elemento oficial -> cena. Todas as cenas são Node3D e autocontidas.
 const LIBRARY := {
 	"slash": {
-		"fogo": BASE + "slash/slash_arc_fire.tscn",
-		"agua": BASE + "slash/slash_arc_ice.tscn",
-		"vento": BASE + "slash/slash_arc_shock.tscn",
-		"terra": BASE + "slash/slash_arc_poison.tscn",
-		"sombrio": BASE + "slash/slash_arc_void.tscn",
-		"luz": BASE + "slash/slash_arc_shock.tscn",
+		"luz": ARCANE + "Arcane_Sparkles.tscn",
+		"fogo": TIDE + "AttackUp_Ember.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": TIDE + "Shield_Verdant.tscn",
+		"sombrio": TIDE + "HandCircle_Rose.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 	"impact": {
-		"fogo": BASE + "impact/hit_spark_fire.tscn",
-		"agua": BASE + "impact/hit_spark_ice.tscn",
-		"vento": BASE + "impact/hit_spark_shock.tscn",
-		"terra": BASE + "impact/hit_spark_poison.tscn",
-		"sombrio": BASE + "impact/hit_spark_void.tscn",
-		"luz": EXTRA + "healing/effects/HealPulse_Holy.tscn",
+		"luz": TIDE + "HealPulse_Holy.tscn",
+		"fogo": TIDE + "AttackUp_Ember.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": TIDE + "Shield_Verdant.tscn",
+		"sombrio": TIDE + "HandCircle_Rose.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 	"projectile": {
-		"fogo": BASE + "projectile/orb_fire.tscn",
-		"agua": BASE + "projectile/orb_ice.tscn",
-		"vento": BASE + "projectile/orb_shock.tscn",
-		"terra": BASE + "projectile/orb_poison.tscn",
-		"sombrio": BASE + "projectile/orb_void.tscn",
-		"luz": EXTRA + "arcane/effects/Energy_Orb.tscn",
+		"luz": ARCANE + "Energy_Orb.tscn",
+		"fogo": ARCANE + "Energy_Orb.tscn",
+		"vento": ARCANE + "Energy_Orb.tscn",
+		"terra": ARCANE + "Energy_Orb.tscn",
+		"sombrio": ARCANE + "Energy_Orb.tscn",
+		"agua": ARCANE + "Energy_Orb.tscn",
 	},
 	"rune": {
-		"fogo": BASE + "ground/rune_circle_fire.tscn",
-		"agua": BASE + "ground/rune_circle_ice.tscn",
-		"vento": BASE + "ground/rune_circle_shock.tscn",
-		"terra": BASE + "ground/rune_circle_poison.tscn",
-		"sombrio": BASE + "ground/rune_circle_void.tscn",
-		"luz": EXTRA + "arcane/effects/Magic_Circle.tscn",
+		"luz": ARCANE + "Magic_Circle.tscn",
+		"fogo": ARCANE + "Magic_Circle.tscn",
+		"vento": ARCANE + "Magic_Circle.tscn",
+		"terra": ARCANE + "Magic_Circle.tscn",
+		"sombrio": ARCANE + "Magic_Circle.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 	"nova": {
-		"fogo": BASE + "impact/burst_nova_fire.tscn",
-		"agua": BASE + "impact/burst_nova_ice.tscn",
-		"vento": BASE + "impact/burst_nova_shock.tscn",
-		"terra": BASE + "impact/burst_nova_poison.tscn",
-		"sombrio": BASE + "impact/burst_nova_void.tscn",
-		"luz": EXTRA + "buff_shield/effects/LevelUp_Gold.tscn",
+		"luz": TIDE + "LevelUp_Gold.tscn",
+		"fogo": TIDE + "AttackUp_Ember.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": TIDE + "Shield_Verdant.tscn",
+		"sombrio": TIDE + "HandCircle_Rose.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 	"aura": {
-		"fogo": BASE + "buff/aura_buff_fire.tscn",
-		"agua": BASE + "buff/aura_buff_ice.tscn",
-		"vento": BASE + "buff/aura_buff_shock.tscn",
-		"terra": BASE + "buff/aura_buff_poison.tscn",
-		"sombrio": BASE + "buff/aura_buff_void.tscn",
-		"luz": EXTRA + "buff_shield/effects/LevelUp_Gold.tscn",
+		"luz": TIDE + "LevelUp_Gold.tscn",
+		"fogo": TIDE + "AttackUp_Ember.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": TIDE + "Shield_Verdant.tscn",
+		"sombrio": TIDE + "HandCircle_Rose.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 	"heal": {
-		"fogo": BASE + "heal/heal_pulse_fire.tscn",
-		"agua": BASE + "heal/heal_pulse_ice.tscn",
-		"vento": BASE + "heal/heal_pulse_shock.tscn",
-		"terra": BASE + "heal/heal_pulse_poison.tscn",
-		"sombrio": BASE + "heal/heal_pulse_void.tscn",
-		"luz": EXTRA + "healing/effects/HealPulse_Holy.tscn",
+		"luz": TIDE + "HealPulse_Holy.tscn",
+		"fogo": TIDE + "HealPulse_Holy.tscn",
+		"vento": TIDE + "HealPulse_Holy.tscn",
+		"terra": TIDE + "HealPulse_Holy.tscn",
+		"sombrio": TIDE + "HealPulse_Holy.tscn",
+		"agua": TIDE + "HealPulse_Holy.tscn",
 	},
 	"shield": {
-		"fogo": BASE + "shield/shield_bubble_fire.tscn",
-		"agua": BASE + "shield/shield_bubble_ice.tscn",
-		"vento": BASE + "shield/shield_bubble_shock.tscn",
-		"terra": BASE + "shield/shield_bubble_poison.tscn",
-		"sombrio": BASE + "shield/shield_bubble_void.tscn",
-		"luz": EXTRA + "buff_shield/effects/ShieldBubble_Azure.tscn",
+		"luz": TIDE + "ShieldBubble_Azure.tscn",
+		"fogo": TIDE + "ShieldBubble_Azure.tscn",
+		"vento": TIDE + "ShieldBubble_Azure.tscn",
+		"terra": TIDE + "ShieldBubble_Azure.tscn",
+		"sombrio": TIDE + "ShieldBubble_Azure.tscn",
+		"agua": TIDE + "ShieldBubble_Azure.tscn",
 	},
 	"dash": {
-		"fogo": BASE + "motion/dash_burst_fire.tscn",
-		"agua": BASE + "motion/dash_burst_ice.tscn",
-		"vento": BASE + "motion/dash_burst_shock.tscn",
-		"terra": BASE + "motion/dash_burst_poison.tscn",
-		"sombrio": BASE + "motion/dash_burst_void.tscn",
-		"luz": BASE + "motion/dash_burst_shock.tscn",
+		"luz": ARCANE + "Arcane_Sparkles.tscn",
+		"fogo": ARCANE + "Arcane_Sparkles.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": ARCANE + "Arcane_Sparkles.tscn",
+		"sombrio": ARCANE + "Arcane_Sparkles.tscn",
+		"agua": ARCANE + "Arcane_Sparkles.tscn",
 	},
 	"ground": {
-		"fogo": BASE + "impact/ground_shock_fire.tscn",
-		"agua": BASE + "impact/ground_shock_ice.tscn",
-		"vento": BASE + "impact/ground_shock_shock.tscn",
-		"terra": BASE + "impact/ground_shock_poison.tscn",
-		"sombrio": BASE + "impact/ground_shock_void.tscn",
-		"luz": EXTRA + "buff_shield/effects/LevelUp_Gold.tscn",
+		"luz": TIDE + "LevelUp_Gold.tscn",
+		"fogo": TIDE + "AttackUp_Ember.tscn",
+		"vento": ARCANE + "Arcane_Sparkles.tscn",
+		"terra": TIDE + "Shield_Verdant.tscn",
+		"sombrio": TIDE + "HandCircle_Rose.tscn",
+		"agua": ARCANE + "Magic_Circle.tscn",
 	},
 }
 
@@ -109,20 +109,24 @@ const QUALITY_LIGHT := {"minimo": 0.0, "baixo": 0.3, "medio": 0.7, "alto": 1.0, 
 var world: Node3D
 var _active: Array = []
 var _scene_cache: Dictionary = {}
+## path -> instâncias reaproveitáveis (ocultas e desativadas).
+var _pool: Dictionary = {}
 
 func setup(p_world: Node3D) -> void:
 	world = p_world
 	add_to_group("vfx_manager")
 
-func _process(_delta: float) -> void:
-	var now := Time.get_ticks_msec()
+func _process(delta: float) -> void:
+	if _active.is_empty():
+		return
 	var kept: Array = []
 	for entry in _active:
 		var node: Node3D = entry["node"]
 		if not is_instance_valid(node):
 			continue
-		if int(entry["expires"]) <= now:
-			node.queue_free()
+		entry["remaining"] = float(entry["remaining"]) - delta
+		if float(entry["remaining"]) <= 0.0:
+			_recycle(entry)
 		else:
 			kept.append(entry)
 	_active = kept
@@ -136,7 +140,11 @@ func play(kind: String, element: String, at: Vector3, direction := Vector3.FORWA
 	var scene: PackedScene = _scene(path)
 	if scene == null:
 		return null
-	var node := scene.instantiate()
+	var reused := _take_from_pool(path)
+	var node: Node = reused
+	var is_new := node == null
+	if is_new:
+		node = scene.instantiate()
 	if not (node is Node3D):
 		node.queue_free()
 		return null
@@ -148,16 +156,24 @@ func play(kind: String, element: String, at: Vector3, direction := Vector3.FORWA
 	if host == null:
 		node.queue_free()
 		return null
-	host.add_child(node)
+	if node.get_parent() != host:
+		if node.get_parent() != null:
+			node.reparent(host, false)
+		else:
+			host.add_child(node)
+	node.visible = true
+	node.process_mode = Node.PROCESS_MODE_INHERIT
 	var effect := node as Node3D
 	effect.global_position = at
 	var flat := Vector3(direction.x, 0.0, direction.z)
 	if flat.length_squared() > 0.001:
 		effect.rotation.y = atan2(flat.x, flat.z)
 	effect.scale = Vector3.ONE * maxf(effect_scale, 0.05)
-	_apply_quality(effect)
+	if is_new:
+		_apply_quality(effect)
+	_restart(effect)
 	var life := lifetime if lifetime > 0.0 else _estimate_lifetime(effect)
-	_active.append({"node": effect, "expires": Time.get_ticks_msec() + int(life * 1000.0), "kind": kind})
+	_active.append({"node": effect, "remaining": life, "kind": kind, "path": path})
 	_trim()
 	effect_spawned.emit(kind, element, effect)
 	return effect
@@ -237,6 +253,43 @@ func _trim() -> void:
 	var limit := max_effects()
 	while _active.size() > limit:
 		var oldest: Dictionary = _active.pop_front()
-		var node: Node3D = oldest["node"]
-		if is_instance_valid(node):
-			node.queue_free()
+		_recycle(oldest)
+
+func _take_from_pool(path: String) -> Node3D:
+	var list: Array = _pool.get(path, [])
+	while not list.is_empty():
+		var node = list.pop_back()
+		if is_instance_valid(node) and node is Node3D:
+			return node as Node3D
+	return null
+
+## Guarda a instância para reuso em vez de destruir. Se o pool do caminho
+## estiver cheio, libera de verdade.
+func _recycle(entry: Dictionary) -> void:
+	var node: Node3D = entry.get("node")
+	if not is_instance_valid(node):
+		return
+	node.visible = false
+	node.process_mode = Node.PROCESS_MODE_DISABLED
+	var path := str(entry.get("path", ""))
+	var list: Array = _pool.get(path, [])
+	if list.size() < 4:
+		list.append(node)
+		_pool[path] = list
+	else:
+		node.queue_free()
+
+## Reinicia emissores ou o script do efeito ao reaproveitar.
+func _restart(effect: Node3D) -> void:
+	if effect.has_method("play"):
+		effect.play()
+		return
+	var stack: Array = [effect]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is GPUParticles3D:
+			(node as GPUParticles3D).restart()
+		elif node is CPUParticles3D:
+			(node as CPUParticles3D).restart()
+		for child in node.get_children():
+			stack.append(child)

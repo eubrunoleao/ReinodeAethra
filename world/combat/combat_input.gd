@@ -88,14 +88,21 @@ func _dodge() -> void:
 		direction = player.aim_direction()
 	if fighter.start_dodge(direction):
 		player.combat_dash(direction, 4.0)
+		player.play_oneshot_animation("Roll", 0.45)
 
 ## O modificador configurado para as habilidades está pressionado?
 func _ability_modifier_held() -> bool:
-	var mask := Settings.modifier_for(&"ability_1")
-	if (mask & Settings.MODIFIER_ALT) != 0 and Input.is_key_pressed(KEY_ALT):
-		return true
-	if (mask & Settings.MODIFIER_CTRL) != 0 and Input.is_key_pressed(KEY_CTRL):
-		return true
-	if (mask & Settings.MODIFIER_SHIFT) != 0 and Input.is_key_pressed(KEY_SHIFT):
-		return true
-	return false
+	return not should_switch_weapon(Settings.modifier_for(&"ability_1"),
+		Input.is_key_pressed(KEY_ALT), Input.is_key_pressed(KEY_CTRL), Input.is_key_pressed(KEY_SHIFT))
+
+## Regra pura do conflito 1/2: se o modificador de habilidade está pressionado,
+## a tecla pertence à habilidade; senão, à troca de arma.
+static func should_switch_weapon(modifier_mask: int, alt_pressed: bool,
+		ctrl_pressed: bool, shift_pressed: bool) -> bool:
+	if (modifier_mask & Settings.MODIFIER_ALT) != 0 and alt_pressed:
+		return false
+	if (modifier_mask & Settings.MODIFIER_CTRL) != 0 and ctrl_pressed:
+		return false
+	if (modifier_mask & Settings.MODIFIER_SHIFT) != 0 and shift_pressed:
+		return false
+	return true

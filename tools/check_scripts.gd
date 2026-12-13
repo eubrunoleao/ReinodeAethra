@@ -33,9 +33,14 @@ const FILES := [
 	"res://world/combat/target_lock.gd",
 	"res://world/combat/combat_input.gd",
 	"res://world/combat/pvp_session.gd",
+	"res://world/combat/weapon_manager.gd",
+	"res://world/combat/skill_manager.gd",
+	"res://world/combat/vfx_manager.gd",
 	"res://world/ui/combat_hud.gd",
+	"res://world/ui/combat_arc_gauge.gd",
 	"res://tools/test_combat.gd",
 	"res://tools/test_pvp.gd",
+	"res://tools/animation_inventory.gd",
 ]
 
 func _ready() -> void:

@@ -18,11 +18,11 @@ config/icon="res://icon.svg"
 [autoload]
 
 MCPRuntimeServer="*res://addons/godot_mcp_toolkit/runtime/mcp_runtime_server.gd"
-Settings="*res://scripts/settings.gd"
-Graphics="*res://scripts/graphics_quality.gd"
-Account="*res://scripts/account/account_manager.gd"
 VFX="*res://addons/vfx_library/vfx.gd"
 EnvVFX="*res://addons/vfx_library/env_vfx.gd"
+Settings="*res://scripts/settings.gd"
+Graphics="*uid://by1erbn308c4v"
+Account="*uid://yh4v8yu16yoh"
 
 [debug]
 

@@ -87,8 +87,8 @@ func _spawn(def: Dictionary) -> void:
 		var light_color := _race_light(ctx["raca"])
 		for i in 4:
 			var a := TAU * i / 4.0
-			var tr := float(ctx["radius"]) * 0.88
-			_torch(ctx, cos(a) * tr, sin(a) * tr, light_color)
+			var torch_r := float(ctx["radius"]) * 0.88
+			_torch(ctx, cos(a) * torch_r, sin(a) * torch_r, light_color)
 		_torch(ctx, 0.0, -float(ctx["radius"]) * 0.5, light_color)
 		if ctx["raca"] != &"humano":
 			_market(ctx, 18.0)

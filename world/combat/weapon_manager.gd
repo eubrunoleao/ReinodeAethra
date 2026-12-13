@@ -81,6 +81,9 @@ func select_slot(index: int, force := false) -> bool:
 	if not force and fighter != null and not fighter.can_act():
 		switch_blocked.emit("estado de combate")
 		return false
+	if not force and controller != null and controller.has_method("is_busy") and controller.is_busy():
+		switch_blocked.emit("executando ação")
+		return false
 	if not force and not allow_switch_in_combat and fighter != null and fighter.blocking:
 		switch_blocked.emit("bloqueando")
 		return false
@@ -102,6 +105,12 @@ func request_or_select(index: int) -> bool:
 
 func active_weapon() -> String:
 	return str(slots[active_index])
+
+## Ficha da arma ativa (inclui modificadores de instância e afinidade).
+func weapon() -> Dictionary:
+	if controller != null:
+		return controller.weapon()
+	return CombatData.WEAPONS.get(CombatData.resolve_weapon_id(active_weapon()), {})
 
 func weapon_at(index: int) -> String:
 	return str(slots[index]) if index >= 0 and index < slots.size() else ""
@@ -147,13 +156,26 @@ func _play_sheathe() -> void:
 	if visual != null and visual.has_method("play_sheathe"):
 		visual.play_sheathe()
 	else:
-		_play_actor_animation("Sword_Regular_A_Rec", 0.26)
+		_play_actor_animation(_weapon_animation(false), 0.26)
 
 func _play_draw() -> void:
 	if visual != null and visual.has_method("play_draw"):
 		visual.play_draw()
 	else:
-		_play_actor_animation("Sword_Regular_A", 0.28)
+		_play_actor_animation(_weapon_animation(true), 0.28)
+
+## Animação UAL coerente com a família da arma.
+func _weapon_animation(draw: bool) -> String:
+	var family := str(weapon().get("familia", ""))
+	if family.begins_with("magia"):
+		return "Spell_Simple_Enter" if draw else "Spell_Simple_Exit"
+	if family == "distancia":
+		return "OverhandThrow" if draw else "Sword_Regular_A_Rec"
+	if family == "punho":
+		return "Punch_Jab" if draw else "Punch_Cross"
+	if family == "impacto" or family == "impacto_pesado":
+		return "Sword_Heavy_Combo" if draw else "Sword_Regular_A_Rec"
+	return "Sword_Regular_A" if draw else "Sword_Regular_A_Rec"
 
 func _play_actor_animation(animation: String, duration: float) -> void:
 	if fighter == null or fighter.actor == null:
@@ -164,10 +186,18 @@ func _play_actor_animation(animation: String, duration: float) -> void:
 func _weapon_in_slot(slot: String) -> String:
 	if profile == null:
 		return ""
-	var value = profile.equipment.get(slot, "")
-	if value is ItemData:
-		return (value as ItemData).weapon_id
-	return str(value)
+	return profile.equipped_weapon_id(slot)
+
+## Relê as duas armas da ficha depois de equipar/desequipar no inventário.
+func reload_from_profile() -> void:
+	if profile == null:
+		return
+	slots[0] = _weapon_in_slot("arma_1")
+	slots[1] = _weapon_in_slot("arma_2")
+	if slots[active_index] == "":
+		active_index = 1 if slots[1] != "" else 0
+	_apply_weapon(active_index, true)
+	slots_changed.emit(slots.duplicate(), active_index)
 
 func _networked() -> bool:
 	return multiplayer != null and multiplayer.has_multiplayer_peer()

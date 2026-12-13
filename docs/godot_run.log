@@ -1,21 +1,23 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
 
-WARNING: The local variable "tr" is shadowing an already-declared method in the base class "Object".
-   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:90)
-WARNING: The local variable "ability" is shadowing an already-declared function at line 757 in the current class.
-   at: GDScript::reload (res://world/combat/combat_data.gd:784)
-WARNING: The local variable "ability" is shadowing an already-declared function at line 757 in the current class.
-   at: GDScript::reload (res://world/combat/combat_data.gd:796)
+WARNING: The local variable "total" is shadowing an already-declared function at line 191 in the current class.
+   at: GDScript::reload (res://world/items/book_data.gd:217)
+WARNING: The local variable "ability" is shadowing an already-declared function at line 773 in the current class.
+   at: GDScript::reload (res://world/combat/combat_data.gd:800)
+WARNING: The local variable "ability" is shadowing an already-declared function at line 773 in the current class.
+   at: GDScript::reload (res://world/combat/combat_data.gd:812)
 WARNING: Values of the ternary operator are not mutually compatible.
    at: GDScript::reload (res://world/player/player_save.gd:24)
+WARNING: The local function parameter "actor" is shadowing an already-declared variable at line 12 in the current class.
+   at: GDScript::reload (res://world/combat/hurtbox.gd:57)
+WARNING: The local variable "rating" is shadowing an already-declared function at line 56 in the current class.
+   at: GDScript::reload (res://world/combat/equipment_power.gd:50)
+WARNING: The local variable "reference" is shadowing an already-declared method in the base class "RefCounted".
+   at: GDScript::reload (res://world/combat/equipment_power.gd:94)
+WARNING: The parameter "attacker" is never used in the function "receive_hit()". If this is intended, prefix it with an underscore: "_attacker".
+   at: GDScript::reload (res://world/combat/fighter.gd:178)
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
-[MCPRuntimeServer] listening on 127.0.0.1:6570
-[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
-CHECK res://world/settlements/settlement_streamer.gd -> OK
-CHECK res://world/settlements/house_factory.gd -> OK
-
-Debugger Break, Reason: 'Parser Error: Could not preload resource script "res://world/ui/combat_hud.gd".'
-*Frame 0 - res://world/world_root.gd:9 in function ''
-Enter "help" for assistance.
-debug> 
+[MCPRuntimeServer] listening on 127.0.0.1:6571
+[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
+GRIP_AUDIT_DONE falhas=0 verificacoes=456

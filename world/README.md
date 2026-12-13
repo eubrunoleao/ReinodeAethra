@@ -26,6 +26,7 @@ world/
     pause_menu.gd            Menu de pausa (ESC): continuar, configurações, sair
     settings_menu.gd         Configurações: gráficos, controles, áudio e conta
     combat_hud.gd            HUD de PvP: vida, mana, postura, alvo e recargas
+    combat_arc_gauge.gd      Arcos semicirculares de vida e mana do retrato
   terrain/
     terrain_chunk.gd         Malha por LOD + HeightMapShape3D + MultiMesh
   settlements/
@@ -50,6 +51,9 @@ world/
     equipment_power.gd       Nota de equipamentos e compensação
     pvp_rules.gd             Regras por modo e normalização temporária
     pvp_session.gd           Autoridade do servidor, RPCs e latência
+    weapon_manager.gd        Dois slots, troca com estados e RPC
+    skill_manager.gd         Quatro habilidades ativas por arma
+    vfx_manager.gd           VFX 3D por elemento, qualidade e pool
     target_lock.gd           Travamento de alvo opcional
     combat_input.gd          Teclas de combate do jogador
   shaders/
@@ -123,7 +127,19 @@ world/
   recarga, carimbo de tempo e compensação de latência.
 - `docs/COMBAT_DESIGN.md` lista armas, habilidades e fórmulas;
   `docs/PVP_IMPLEMENTATION.md` detalha a arquitetura PvP, os testes e as
-  pendências.
+  pendências; `docs/COMBAT_ACTION_IMPLEMENTATION.md` cobre troca de armas,
+  quatro habilidades, VFX, HUD e conflito de teclas.
+
+## Ações de combate
+
+- `WeaponManager`: dois slots equipados, troca com animação de guardar/sacar,
+  bloqueio de trocas simultâneas, RPC e atualização automática das skills.
+- `SkillManager`: exatamente quatro slots, recarga, mana e validação da arma.
+- `CombatInput`: scroll escolhe slot 1/2; `1` e `2` trocam armas quando o
+  modificador não está pressionado; `Alt+1..4` (configurável) usa habilidades.
+- `VFXManager`: efeitos 3D reais, qualidade por preset e pool de instâncias.
+- `CombatHUD`: retrato circular, arcos de vida/mana sem percentuais, dois slots
+  de arma, quatro de habilidade, alvo travado e números de dano.
 
 ## Como executar
 

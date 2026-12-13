@@ -501,6 +501,11 @@ func _build_player_combat() -> void:
 	combat_hud = CombatHUDUI.new()
 	add_child(combat_hud)
 	combat_hud.setup(player_profile, fighter, combat_controller, target_lock, weapon_manager, skill_manager)
+	combat_hud.set_aim_provider(_player_aim)
+
+## Direção de mira usada pelos cliques nos slots da HUD.
+func _player_aim() -> Vector3:
+	return player.aim_direction() if player != null else Vector3.FORWARD
 	Account.progress_restored.connect(_on_progress_restored)
 
 func _on_progress_restored(data: Dictionary) -> void:
@@ -513,6 +518,8 @@ func _on_progress_restored(data: Dictionary) -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
+	if weapon_manager != null:
+		weapon_manager.reload_from_profile()
 
 ## Arma equipada mudou: o combate acompanha e o progresso é salvo.
 func _on_equipment_changed() -> void:
@@ -520,6 +527,8 @@ func _on_equipment_changed() -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
+	if weapon_manager != null:
+		weapon_manager.reload_from_profile()
 	_save_profile()
 
 func _on_inventory_changed() -> void:

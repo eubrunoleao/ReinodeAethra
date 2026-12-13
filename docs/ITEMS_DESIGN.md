@@ -1,101 +1,113 @@
 # Aethra — Sistema de Itens
 
 Implementação do sistema de itens do Reino de Aethra (Godot 4.7.2):
-armas, Livros de Adição, inventário, equipamentos, drops, combate e
-persistência.
+armas, Livros de Adição, ícones, modelos 3D, inventário, equipamentos,
+drops, combate, PvP e persistência.
 
-## 1. Fontes oficiais e o que elas realmente contêm
+Catálogo completo de nomes e bônus: [`CATALOGO_ITENS.md`](CATALOGO_ITENS.md).
 
-| Documento | Conteúdo extraído |
+## 1. Fontes oficiais
+
+| Documento | Conteúdo |
 |---|---|
-| `Aethra_9_Armas_Conceito_Visual.pdf` | Prancha conceitual das **9 famílias** de armas. Só arte e identidade visual: **não traz nomes individuais, atributos, dano nem animações**. |
-| `Aethra_40_Livros_Conceito_Visual.pdf` | Prancha dos **40 Livros de Adição**: **20 comuns, 16 épicos, 4 lendários**. Só arte de capa: **não traz nomes, efeitos nem atributos**. |
+| `Aethra_9_Armas_Conceito_Visual.pdf` | Prancha das **9 famílias** de armas (arte/identidade). |
+| `Aethra_40_Livros_Conceito_Visual.pdf` | Prancha dos **40 Livros**: **20 comuns, 16 épicos, 4 lendários**. |
 
-Consequência obrigatória: a quantidade oficial (40 livros, 9 famílias) foi
-preservada, mas todo dado individual que não existe no documento está marcado
-`pendente_aprovacao = true` e nenhum nome foi inventado como se fosse
-canônico.
+As pranchas trazem **arte e emblemas**, não nomes, efeitos ou números.
+Nomes e descrições dos livros foram derivados do emblema de cada capa, como
+solicitado. Os **valores** de bônus são uma proposta de balanceamento e estão
+marcados como pendentes de aprovação.
 
-## 2. Arquitetura
+## 2. Ícones individuais (49 arquivos)
+
+Extraídos das pranchas em resolução real (1536×1024), recortados por linha,
+com o fundo removido por distância de cor (brilho preservado como
+transparência) e exportados em **PNG 1024×1024**:
+
+- `assets/icons/items/livros/livro_<raridade>_<n>.png` — 40 ícones.
+- `assets/icons/items/armas/arma_<família>.png` — 9 ícones.
+
+As pranchas são regulares; cada ícone foi recortado da sua célula, com
+validação de tamanho consistente dentro de cada linha. O script de extração
+fica em `tools/` do fluxo de trabalho (fora do runtime do jogo).
+
+## 3. Arquitetura
 
 ```
 ItemDef        definição imutável do tipo (ItemCatalog)
-ItemData       instância de um jogador: uid, quantidade, nível, bônus
+ItemData       instância do jogador: uid, quantidade, nível, bônus, ícone
 ItemCatalog    fonte central: registra e cria instâncias
-Inventory      mochila (espaços, pilhas, mover, separar, remover)
-PlayerProfile  ficha: equipamento, livros aplicados, bônus permanentes
-PlayerSave     serialização completa (usada por ProfileStore/Account/CloudSave)
+Inventory      mochila: pilhas, mover, separar, remover
+PlayerProfile  equipamento, livros aplicados, bônus permanentes
+PlayerSave     serialização completa (ProfileStore/Account/CloudSave)
 DropTable      probabilidades oficiais
-RewardService  entrega itens e impede recompensa duplicada
+RewardService  entrega idempotente de recompensas
+WeaponAttachment  modelo 3D preso ao osso da mão
 ```
 
-- **Definição × instância**: dois jogadores podem ter a mesma arma com
-  `instance_id`, nível, bônus e modificadores diferentes.
-- **Fonte única**: inventário, equipamento, drops, interface e salvamento
-  consultam `ItemCatalog`. Nada de listas duplicadas.
-- **Expansão**: novo item = `ItemCatalog.register(def)`; nenhuma reconstrução.
+- **Definição × instância**: duas armas do mesmo tipo têm `instance_id`,
+  nível, bônus e modificadores independentes.
+- **Fonte única**: inventário, ficha, drops, interface e salvamento usam
+  `ItemCatalog`. Novo item = `ItemCatalog.register(def)`.
 
-### Armadilha evitada
+## 4. As nove famílias de armas
 
-`CombatData.WEAPONS` cuida de parâmetros de combate (dano, alcance, combo) e
-`WeaponData.WEAPONS` cuida de identidade, visual e afinidade. Não são duas
-fontes do mesmo dado: um é balanceamento, o outro é identidade. `ItemCatalog`
-liga os dois ao criar as armas.
+Todas as seis raças usam todas as nove famílias; a afinidade racial é só
+eficiência, nunca bloqueio.
 
-## 3. As nove famílias de armas
-
-Todas as seis raças podem usar todas as nove famílias. A afinidade é apenas
-eficiência (`WeaponData.efficiency_multiplier`), nunca bloqueio.
-
-| Família | Afinidade | Estilo |
+| Família | Afinidade | Modelo 3D |
 |---|---|---|
-| Espadas | Humano | combos de corte, estocada e aparo |
-| Arcos | Elfo | tiro carregado e mobilidade |
-| Manoplas | Dracônico | socos, cargas e agarres |
-| Foices | Sombrio | golpes amplos e dreno |
-| Martelos Gigantes | Anão | impacto pesado e quebra de guarda |
-| Clavas | Orc | pressão bruta e espinhos |
-| Duas Adagas | uso geral | golpes duplos e furtividade |
-| Varinha Mágica | uso geral | conjuração, buffs e controle |
-| Tridente | uso geral | estocadas de alcance e área |
+| Espada | Humano | `sword_B` |
+| Arco | Elfo | `bow_A_withString` |
+| Manoplas | Dracônico | `fistweapon_A_stacked` |
+| Foice | Sombrio | alabarde (adaptação documentada) |
+| Martelo Gigante | Anão | `hammer_C` |
+| Clava | Orc | `hammer_A` (adaptação) |
+| Duas Adagas | uso geral | `dagger_A` (uma em cada mão) |
+| Varinha Mágica | uso geral | `wand_A` |
+| Tridente | uso geral | `spear_A` (haste da lança) |
 
-**Armas individuais**: cada família tem 3 modelos cadastrados
-(comum/épica/lendária): **27 armas**. Nomes individuais são provisórios
-(“Espada Épica”), porque a prancha oficial define a família, não a arma.
-Modificadores por raridade: dano, velocidade e alcance.
+Cada família tem **três modelos de item** (comum/épica/lendária) = **27 armas**,
+com bônus de atributo e modificadores de dano/velocidade/alcance distintos.
 
-> `CombatData.WEAPONS` também mantém um “Cajado”, que **não** é uma das nove
-> famílias oficiais. Foi preservado por já ter habilidades próprias.
-> PENDENTE DE APROVAÇÃO: manter como arma extra, fundir com a Varinha ou remover.
+### Modelos 3D
 
-## 4. Os 40 Livros de Adição
+- Fonte: **KayKit Fantasy Weapons Bits** (Kay Lousberg, **CC0**), copiado
+  para `assets/weapons/kaykit/` em GLTF.
+- Fixação: `BoneAttachment3D` nos ossos reais **`hand_r` / `hand_l`** do
+  esqueleto (65 ossos), portanto a arma acompanha as animações.
+- Duas adagas: uma lâmina em cada mão.
+- O modelo acompanha a troca de arma em combate (slots I/II).
+- Escala, rotação e posição por família ficam em `WeaponAttachment.MODELS`
+  para ajuste fino visual.
+- O pack não tem foice/tridente/clava exatos; as adaptações estão anotadas no
+  código e devem ser substituídas quando houver modelos oficiais.
 
-- 40 registros individuais: `livro_comum_01..20`, `livro_epica_01..16`,
-  `livro_lendaria_01..04`.
-- Cada um tem id, número, raridade, nome provisório, descrição, visual da
-  prancha e efeito.
-- **Efeito provisório**: como a prancha não define efeitos, cada livro recebe
-  um bônus provisório em um atributo (ciclo Força → Magia → Mana → Defesa →
-  Agilidade → Roubo de Vida), com magnitude por raridade. Está marcado
-  `efeito_provisorio = true` e deve ser substituído pela especificação oficial.
+## 5. Os 40 Livros de Adição
+
+- 40 registros individuais, com nome, emblema, raridade, descrição e efeito.
 - **Consumo permanente**: `PlayerProfile.apply_book()` valida existência,
-  duplicidade e presença na mochila, retira o item e só então grava o bônus e
-  o registro em `applied_books`. Um livro nunca é aplicado duas vezes.
-- Um livro já aplicado não conta de novo se estiver equipado em slot.
-- Interface: aba Inventário → “Usar permanentemente” com confirmação;
-  aba Personagem → slots de livro mostram os aplicados e a consulta dos bônus.
+  duplicidade e presença na mochila; retira o item; grava bônus e registro.
+  Um livro nunca é aplicado duas vezes e não pode ser removido depois.
+- Livro já aplicado não conta de novo se estiver equipado.
+- Interface: Inventário → “Usar permanentemente” com confirmação; aba
+  Personagem → slots de livro mostram os aplicados e o total de bônus.
 
-## 5. Raridade
+### Balanceamento
 
-Hierarquia existente do projeto (não foi criada outra):
-Comum → Incomum → Raro → Épico → Lendário (`ItemData.Rarity`).
+Soma dos 40 bônus (proposta): Força 35 · Magia 63 · Mana 600 · Defesa 56 ·
+Agilidade 34 · Roubo de Vida 19. Nenhum atributo passa do limite visual de
+100 da ficha (exceto mana, que tem escala própria de 1000), e nenhum livro é
+obrigatório: cada raridade distribui ganhos entre atributos diferentes.
+Valores finais dependem de aprovação.
 
-Os livros usam apenas Comum, Épico e Lendário, conforme a prancha. A
-raridade define moldura/cor, filtro e critério de obtenção.
+## 6. Raridade
 
-## 6. Drops e obtenção
+Hierarquia existente do projeto: Comum → Incomum → Raro → Épico → Lendário
+(`ItemData.Rarity`). Os livros usam Comum, Épico e Lendário conforme a
+prancha. A raridade define moldura/cor, filtro e tabela de obtenção.
 
-Probabilidades oficiais preservadas (`DropTable.CHANCE`):
+## 7. Drops
 
 | Fonte | Comum | Épico | Lendário |
 |---|---|---|---|
@@ -103,83 +115,75 @@ Probabilidades oficiais preservadas (`DropTable.CHANCE`):
 | PvP | — | — | 0,001% |
 | Monstro Antigo | — | — | 60% |
 
-**PREMISSA PENDENTE DE APROVAÇÃO**: o documento não diz se as rolagens são
-independentes, exclusivas ou condicionadas a uma tabela. A implementação
-padrão usa **rolagens independentes** (cada raridade tem a própria chance).
-A política é um parâmetro (`DropTable.Policy.EXCLUSIVA`), então mudar a
-decisão não exige reescrever o código.
+**Premissa pendente**: o documento não define se as rolagens são
+independentes ou exclusivas. O padrão é independente; a política é um
+parâmetro (`DropTable.Policy.EXCLUSIVA`). `RewardService.grant_once()` impede
+recompensa duplicada por evento. Os 4 Monstros Antigos estão preparados com a
+tabela lendária de 60%; nomes e associação chefe→item seguem pendentes.
 
-- `RewardService.grant_once(event_id, ...)` impede a mesma recompensa duas
-  vezes; o servidor deve persistir os ids de evento.
-- Os **4 Monstros Antigos** estão preparados (`ANCIENT_MONSTERS`) com a tabela
-  lendária de 60%. Nomes e associação chefe→item continuam pendentes.
-- O gancho de morte de monstro ainda não existe no mundo: `RewardService` é a
-  API pronta para ser chamada quando o sistema de monstros chegar.
+## 8. Combate e PvP
 
-## 7. Combate e PvP
+- `CombatController.weapon()` aplica modificadores da instância equipada e o
+  multiplicador de afinidade racial.
+- `CombatInput` liga teclas, Fighter, alvo, habilidades e troca de arma.
+- `EquipmentPower` (PvP) considera raridade, nível, bônus, afinidade e livros
+  permanentes.
+- `PlayerProfile.stats()` é a única fonte de atributos: base + raça + classe +
+  subclasse + nível + equipamentos + livros permanentes.
 
-- `CombatController.weapon()` aplica os modificadores da instância equipada
-  (dano, velocidade e alcance) e o multiplicador de afinidade racial.
-- `CombatInput` já liga teclas, Fighter, alvo e troca de arma; a arma trocada
-  é lida do `PlayerProfile` (aceita `ItemData` ou id de família).
-- `EquipmentPower` (PvP) considera raridade, nível, bônus, afinidade e agora
-  também os **livros permanentes**.
-- Nenhum atributo paralelo: armas e livros entram em `PlayerProfile.stats()`,
-  que alimenta a ficha, o combate e o PvP.
+## 9. Interface
 
-## 8. Interface
+- Aba **Personagem**: atributos, slots de arma, cinco slots de livros
+  permanentes, consulta e aplicação de livros com confirmação.
+- Aba **Inventário**: grade expansível, filtros, ícones individuais, raridade,
+  comparação com o equipado, equipar, usar livro, separar pilha, mover e
+  organizar.
+- Atalho do inventário: `I` (configurável em Controles).
 
-- **Aba Personagem** (`character_tab.gd`): atributos, slots de arma, cinco
-  slots de livros (mostram os permanentes aplicados), consulta de bônus e
-  aplicação com confirmação.
-- **Aba Inventário** (`inventory_tab.gd`): grade expansível, filtros por
-  categoria, detalhes, raridade, comparação com o item equipado, equipar,
-  usar livro permanente, separar pilha, mover entre espaços e organizar.
-- Tecla de atalho do inventário: `I` (configurável em Controles).
+## 10. Persistência e multiplayer
 
-## 9. Persistência e multiplayer
+- Caminho único: `Account` → `CloudSave` → `ProfileStore` → `PlayerSave`.
+- Guarda identidade, nível/XP, classe, equipamentos com instâncias, mochila,
+  livros aplicados e bônus permanentes, com backup atômico e autosave.
+- Não há servidor de jogo neste projeto. `apply_book` e `RewardService` são
+  transações únicas destinadas a rodar **somente no servidor** quando houver
+  multiplayer; sem backend autenticado, um cliente modificado ainda poderia
+  editar o save local.
 
-- O progresso é gravado por `Account` → `CloudSave` → `ProfileStore` →
-  `PlayerSave`. Um único caminho, local versionado e sincronização opcional.
-- O snapshot guarda: identidade, nível/XP, classe, equipamentos (com
-  instâncias), mochila com quantidades, livros aplicados e bônus permanentes.
-- Salvamento automático a cada 30 s, ao fechar a ficha e ao sair do mundo.
-- **Autoridade do servidor**: não há servidor de jogo neste projeto. As APIs
-  (`apply_book`, `RewardService`) foram escritas como transações únicas que
-  devem rodar apenas no servidor quando houver multiplayer. O cliente nunca
-  deve ser a autoridade sobre itens ou recompensas.
-- Riscos assumidos: sem validação server-side real, um cliente modificado
-  ainda poderia editar o save local. Isso exige backend autenticado, fora do
-  escopo deste repositório.
+## 11. Assets externos usados e recomendados
 
-## 10. Testes
+| Asset | Licença | Uso |
+|---|---|---|
+| KayKit Fantasy Weapons Bits (Kay Lousberg) | **CC0** | modelos 3D das armas (já integrado) |
+| Low Poly Weapon Pack (Kickin' It Studios) | uso em jogos, **proibida revenda como modelo 3D** | alternativa; está em FBX, exigiria conversão |
 
-`tools/test_items.gd` / `tools/test_items.tscn` cobrem:
+Links: `https://kaylousberg.itch.io/` (KayKit) e a página do pack da Kickin' It
+Studios no itch.io. Nenhuma dependência foi baixada: os packs já estavam na
+máquina do usuário.
 
-- 9 famílias, 27 armas, 40 livros (20/16/4), ids únicos;
-- nenhuma exclusividade racial em nenhuma combinação raça × família;
-- empilhamento, separação, movimentação e remoção transacional;
-- equipar arma com instância própria e mods de combate;
-- aplicação de livro, bônus único, recusa de duplicata/ausente/desconhecido;
-- probabilidades oficiais e 60% lendário medido em 10 mil rolagens;
-- recompensa idempotente por evento;
-- ida e volta completa por JSON preservando instâncias, livros e bônus.
+## 12. Testes
 
-Execução real (Godot 4.7.2, headless): **283 verificações, todas aprovadas**.
+`tools/test_items.tscn` verifica catálogo (9 famílias, 27 armas, 40 livros
+20/16/4, nomes e ícones únicos), nenhuma exclusividade racial, inventário,
+equipamento, fixação 3D nos ossos, livros permanentes, drops oficiais,
+idempotência de recompensa e ida-e-volta JSON.
+
+Resultado real em Godot 4.7.2 headless: **345 verificações aprovadas**.
+O projeto completo também passou por diagnóstico LSP (**110 arquivos, 0 erros**)
+e a cena principal rodou 240 frames headless sem erros.
 
 ```sh
 godot --headless --path . res://tools/test_items.tscn
 ```
 
-## 11. Pendências de aprovação
+## 13. Pendências de aprovação
 
-1. Nomes e efeitos oficiais dos 40 livros.
+1. Valores finais dos bônus dos livros.
 2. Nomes oficiais das armas individuais e quantidade por família.
-3. Valor final do bônus de afinidade racial (hoje 10% provisório).
+3. Bônus final de afinidade racial (hoje 10% provisório).
 4. Política de rolagem dos drops (independente × exclusiva).
-5. Nomes dos 4 Monstros Antigos e associação com recompensas.
-6. Destino do “Cajado” legado.
-7. Modelos 3D e animações de cada família (a prancha é arte conceitual).
-8. Regras de proficiência por classe/subclasse.
-9. Se `arma_1` e `arma_2` podem repetir a mesma família.
-10. Balanceamento numérico das armas e dos livros provisórios.
+5. Nomes dos 4 Monstros Antigos e suas recompensas.
+6. Modelos 3D oficiais das armas (os atuais são adaptações de pack).
+7. Ajuste fino visual das transformações de cada arma na mão.
+8. Destino do “Cajado” legado (fora das nove famílias oficiais).
+9. Regras de proficiência por classe/subclasse.

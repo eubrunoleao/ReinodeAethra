@@ -31,6 +31,7 @@ var _cooldowns: Dictionary = {}
 var _combo_index := 0
 var _combo_timer := 0.0
 var _attack_lock := 0.0
+var _cast_lock := 0.0
 
 func _ready() -> void:
 	weapon_id = CombatData.resolve_weapon_id(weapon_id)
@@ -55,6 +56,7 @@ func _process(delta: float) -> void:
 		else:
 			_cooldowns[id] = left
 	_attack_lock = maxf(_attack_lock - delta, 0.0)
+	_cast_lock = maxf(_cast_lock - delta, 0.0)
 	_combo_timer = maxf(_combo_timer - delta, 0.0)
 	if _combo_timer <= 0.0 and _combo_index != 0:
 		_combo_index = 0
@@ -167,9 +169,14 @@ func use_ability(id: String, aim_dir: Vector3) -> bool:
 		mana_atual -= float(cost)
 	mana_changed.emit(mana_atual, max_mana())
 	_cooldowns[id] = CombatCalculator.ability_cooldown(ability, weapon())
+	_cast_lock = maxf(float(ability.get("preparo", 0.1)) + 0.20, 0.20)
 	_spawn_cast(ability, aim_dir)
 	ability_used.emit(id)
 	return true
+
+## O personagem está no meio de um ataque ou conjuração?
+func is_busy() -> bool:
+	return _attack_lock > 0.0 or _cast_lock > 0.0
 
 ## Ataque básico do combo da arma. Não custa mana.
 func use_basic_attack(aim_dir: Vector3) -> bool:
@@ -211,6 +218,7 @@ func _combo_ability(entry: Dictionary) -> Dictionary:
 	}
 
 func _spawn_cast(ability: Dictionary, aim_dir: Vector3) -> void:
+	_play_attack_animation(ability)
 	var cast := AbilityCast.new()
 	cast.setup(self, ability, weapon(), aim_dir)
 	var parent: Node = get_tree().current_scene
@@ -290,9 +298,42 @@ func move_by(direction: Vector3, distance: float) -> void:
 	var floor_hit := space.intersect_ray(floor_query)
 	if not floor_hit.is_empty():
 		target.y = (floor_hit.get("position", target) as Vector3).y + 0.1
-	node.global_position = target
+	# O jogador centraliza o teleporte (sincroniza câmera/interpolação);
+	# qualquer outro ator continua recebendo a posição diretamente.
+	if node.has_method("teleport_to"):
+		node.teleport_to(target)
+	else:
+		node.global_position = target
 
 ## --- Auxiliares ------------------------------------------------------------
+
+## Toca a animação UAL correspondente à família da arma. A hitbox continua
+## sendo a fonte do dano; a animação é resposta visual.
+func _play_attack_animation(ability: Dictionary) -> void:
+	if fighter == null or fighter.actor == null:
+		return
+	if not fighter.actor.has_method("play_oneshot_animation"):
+		return
+	var family := str(weapon().get("familia", ""))
+	var animation := "Sword_Regular_A"
+	if family.begins_with("magia"):
+		animation = "Spell_Simple_Shoot"
+	elif family == "distancia":
+		animation = "OverhandThrow"
+	elif family == "punho":
+		animation = "Punch_Jab"
+	elif family == "lamina_dupla":
+		animation = "Sword_Regular_B"
+	elif family == "impacto" or family == "impacto_pesado":
+		animation = "Sword_Heavy_Combo"
+	elif family == "haste":
+		animation = "Sword_Dash"
+	else:
+		match _combo_index % 3:
+			1: animation = "Sword_Regular_B"
+			2: animation = "Sword_Regular_C"
+	var duration := maxf(float(ability.get("preparo", 0.1)) + 0.18, 0.22)
+	fighter.actor.play_oneshot_animation(animation, duration)
 
 func _find_fighter() -> Fighter:
 	var parent := get_parent()

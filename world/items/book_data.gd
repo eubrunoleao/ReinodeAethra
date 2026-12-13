@@ -34,7 +34,7 @@ const VISUAL := {
 const ENTRIES := [
 	# --- 20 comuns ---------------------------------------------------------
 	{"id": "livro_comum_01", "nome": "Grimório da Gema Serena", "emblema": "gema azul",
-		"raridade": "comum", "efeito": {"magia": 3},
+		"raridade": "comum", "efeito": {"magia": 2, "mana": 10},
 		"descricao": "Uma gema azul pulsa na capa como um olho d'água. Ensina a ouvir a magia antes de pronunciá-la, afinando a mente de quem o estuda."},
 	{"id": "livro_comum_02", "nome": "Tomo do Sol Nascente", "emblema": "sol raiado",
 		"raridade": "comum", "efeito": {"magia": 2, "mana": 20},
@@ -58,7 +58,7 @@ const ENTRIES := [
 		"raridade": "comum", "efeito": {"mana": 30},
 		"descricao": "Receitas de um alquimista que media mana em gotas. O frasco na capa nunca esvazia."},
 	{"id": "livro_comum_09", "nome": "Tomo do Crânio Ritual", "emblema": "crânio",
-		"raridade": "comum", "efeito": {"roubo_de_vida": 1, "magia": 2},
+		"raridade": "comum", "efeito": {"roubo_de_vida": 2},
 		"descricao": "Um crânio rubro sussurra nomes esquecidos. Ensina a colher um fio de vida de cada ferida causada."},
 	{"id": "livro_comum_10", "nome": "Códice do Sol Menor", "emblema": "sol",
 		"raridade": "comum", "efeito": {"magia": 2, "defesa": 1},
@@ -70,7 +70,7 @@ const ENTRIES := [
 		"raridade": "comum", "efeito": {"defesa": 2, "magia": 1},
 		"descricao": "Um floco que não derrete. Ensina a respirar devagar e a deixar o frio endurecer a guarda sem congelar a mente."},
 	{"id": "livro_comum_13", "nome": "Tratado da Chama Viva", "emblema": "chama",
-		"raridade": "comum", "efeito": {"magia": 3},
+		"raridade": "comum", "efeito": {"magia": 2, "forca": 1},
 		"descricao": "A chama na capa se inclina para quem lê. Descreve o fogo como vontade, não como fúria."},
 	{"id": "livro_comum_14", "nome": "Compêndio da Árvore Anciã", "emblema": "árvore",
 		"raridade": "comum", "efeito": {"defesa": 2, "mana": 10},
@@ -96,25 +96,25 @@ const ENTRIES := [
 
 	# --- 16 épicos ---------------------------------------------------------
 	{"id": "livro_epica_01", "nome": "Grimório da Lasca Prismática", "emblema": "lasca de cristal",
-		"raridade": "epica", "efeito": {"magia": 6, "mana": 40},
+		"raridade": "epica", "efeito": {"magia": 4, "defesa": 2},
 		"descricao": "Uma lasca de cristal refrata a luz em seis cores. Cada faceta é um caminho de magia, e o leitor aprende a escolher qual seguir."},
 	{"id": "livro_epica_02", "nome": "Códice do Dragão Dourado", "emblema": "dragão dourado",
-		"raridade": "epica", "efeito": {"forca": 5, "magia": 3},
+		"raridade": "epica", "efeito": {"forca": 6, "defesa": 2},
 		"descricao": "O dragão da capa parece observar quem vira a página. Conta a linhagem dos primeiros draconianos e o pacto de fogo e carne."},
 	{"id": "livro_epica_03", "nome": "Tomo do Orbe Arcano", "emblema": "orbe violeta",
-		"raridade": "epica", "efeito": {"magia": 6, "mana": 60},
+		"raridade": "epica", "efeito": {"magia": 5, "mana": 60},
 		"descricao": "Um orbe flutua sobre o fecho, girando devagar. É a chave para reservas profundas de mana e para feitiços que exigem precisão."},
 	{"id": "livro_epica_04", "nome": "Livro da Estrela Flamejante", "emblema": "estrela de fogo",
-		"raridade": "epica", "efeito": {"magia": 5, "agilidade": 3},
+		"raridade": "epica", "efeito": {"magia": 4, "agilidade": 4},
 		"descricao": "A estrela da capa queima sem consumir o pergaminho. Ensina a lançar e a sair do lugar no mesmo movimento."},
 	{"id": "livro_epica_05", "nome": "Compêndio do Vórtice", "emblema": "vórtice",
-		"raridade": "epica", "efeito": {"magia": 5, "mana": 50},
+		"raridade": "epica", "efeito": {"magia": 4, "mana": 50},
 		"descricao": "Páginas em espiral sugam a atenção para o centro. Descreve como dobrar a mana em redemoinho em vez de gastá-la em linha reta."},
 	{"id": "livro_epica_06", "nome": "Pena de Cristal Azul", "emblema": "pena de cristal",
-		"raridade": "epica", "efeito": {"agilidade": 5, "magia": 2},
+		"raridade": "epica", "efeito": {"agilidade": 6},
 		"descricao": "Uma pena azul que corta o ar sem peso. Foi escrita para mensageiros que atravessavam campos de batalha sem serem vistos."},
 	{"id": "livro_epica_07", "nome": "Códice da Estrela Sombria", "emblema": "estrela escura",
-		"raridade": "epica", "efeito": {"magia": 3, "roubo_de_vida": 3},
+		"raridade": "epica", "efeito": {"roubo_de_vida": 4, "magia": 2},
 		"descricao": "A estrela negra não emite luz: recolhe. Ensina a drenar o que sobra de um inimigo derrotado sem se perder no processo."},
 	{"id": "livro_epica_08", "nome": "Tomo do Gelo Eterno", "emblema": "floco eterno",
 		"raridade": "epica", "efeito": {"defesa": 6, "mana": 30},
@@ -126,33 +126,33 @@ const ENTRIES := [
 		"raridade": "epica", "efeito": {"defesa": 4, "roubo_de_vida": 2},
 		"descricao": "A gema verde pulsa no ritmo de um coração lento. É um tratado sobre regenerar o corpo sem esquecer as feridas."},
 	{"id": "livro_epica_11", "nome": "Livro da Fênix Rubra", "emblema": "fênix",
-		"raridade": "epica", "efeito": {"magia": 3, "defesa": 3},
+		"raridade": "epica", "efeito": {"defesa": 4, "roubo_de_vida": 2},
 		"descricao": "A fênix renasce a cada página virada. Ensina que resistir não é suportar o golpe, é escolher levantar depois dele."},
 	{"id": "livro_epica_12", "nome": "Olho do Vidente", "emblema": "olho",
-		"raridade": "epica", "efeito": {"agilidade": 5, "magia": 2},
+		"raridade": "epica", "efeito": {"agilidade": 6, "forca": 1},
 		"descricao": "O olho da capa acompanha o leitor pela sala. Descreve a leitura do campo de batalha antes do primeiro movimento."},
 	{"id": "livro_epica_13", "nome": "Ametista do Véu", "emblema": "ametista",
-		"raridade": "epica", "efeito": {"magia": 7},
+		"raridade": "epica", "efeito": {"magia": 5, "agilidade": 2},
 		"descricao": "Um aglomerado de ametistas guarda o que foi dito em segredo. É o manual mais direto de magia bruta do acervo épico."},
 	{"id": "livro_epica_14", "nome": "Códice do Selo Dourado", "emblema": "cadeado dourado",
-		"raridade": "epica", "efeito": {"defesa": 7},
+		"raridade": "epica", "efeito": {"defesa": 6, "mana": 40},
 		"descricao": "O cadeado não protege o livro: protege o leitor do que está escrito. Trata de barreiras, contrafeitiços e paciência."},
 	{"id": "livro_epica_15", "nome": "Crescente de Prata", "emblema": "lua de prata",
-		"raridade": "epica", "efeito": {"magia": 4, "agilidade": 3},
+		"raridade": "epica", "efeito": {"agilidade": 5, "defesa": 2},
 		"descricao": "Uma lua prateada ilumina apenas o texto escolhido. Foi escrito por andarilhos que conjuravam enquanto fugiam."},
 	{"id": "livro_epica_16", "nome": "Tomo da Chama Alada", "emblema": "ave de fogo",
-		"raridade": "epica", "efeito": {"magia": 4, "forca": 4},
+		"raridade": "epica", "efeito": {"forca": 5, "magia": 2},
 		"descricao": "Uma ave de fogo atravessa a capa de ponta a ponta. Une o impulso do guerreiro à precisão do conjurador."},
 
 	# --- 4 lendários -------------------------------------------------------
 	{"id": "livro_lendaria_01", "nome": "Códice da Coroa Solar", "emblema": "sol dourado",
-		"raridade": "lendaria", "efeito": {"magia": 10, "defesa": 8, "mana": 120},
+		"raridade": "lendaria", "efeito": {"magia": 8, "defesa": 10, "mana": 120},
 		"descricao": "O sol da capa gira como uma coroa. Dizem que foi escrito por um rei que trocou o trono pela estrada e nunca se arrependeu. Reúne magia, proteção e mana em um único juramento."},
 	{"id": "livro_lendaria_02", "nome": "Orbe das Marés Eternas", "emblema": "orbe azul",
-		"raridade": "lendaria", "efeito": {"magia": 10, "mana": 200},
+		"raridade": "lendaria", "efeito": {"magia": 8, "mana": 150},
 		"descricao": "Um orbe azul flutua sobre a capa, cheio de marés que não obedecem à lua. É a maior reserva de mana já registrada e exige disciplina para não afogar o leitor."},
 	{"id": "livro_lendaria_03", "nome": "Gema do Vazio", "emblema": "gema violeta",
-		"raridade": "lendaria", "efeito": {"magia": 8, "roubo_de_vida": 4, "mana": 40},
+		"raridade": "lendaria", "efeito": {"magia": 6, "roubo_de_vida": 5, "mana": 60},
 		"descricao": "A gema violeta engole a luz ao redor. Ensina a tocar o vazio sem ser tocado de volta e a colher vida onde só deveria haver fim."},
 	{"id": "livro_lendaria_04", "nome": "Tomo do Dragão Primordial", "emblema": "dragão rubro",
 		"raridade": "lendaria", "efeito": {"forca": 14, "defesa": 6},
@@ -210,6 +210,16 @@ static func of_rarity(rarity_key: String) -> Array:
 
 static func effect_of(id: String) -> Dictionary:
 	return get_book(id).get("efeito", {})
+
+## Soma de todos os bônus do catálogo, por atributo (relatório de balanceamento).
+static func total_effect() -> Dictionary:
+	_ensure_built()
+	var total := {}
+	for id in _books:
+		var effect: Dictionary = _books[id].get("efeito", {})
+		for key in effect:
+			total[key] = int(total.get(key, 0)) + int(effect[key])
+	return total
 
 static func is_provisional(id: String) -> bool:
 	var book := get_book(id)

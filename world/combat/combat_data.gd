@@ -741,8 +741,24 @@ const WEAPON_ALIASES := {
 	"clavas": "clava",
 }
 
+## As nove famílias oficiais do design (o cajado é uma extensão opcional).
+const OFFICIAL_WEAPONS := [
+	"espada", "arco", "manoplas", "martelo", "foice",
+	"tridente", "adagas", "varinha", "clava",
+]
+
 static func weapon_ids() -> Array:
 	return WEAPONS.keys()
+
+static func official_weapon_ids() -> Array:
+	return OFFICIAL_WEAPONS.duplicate()
+
+## Total de habilidades das nove famílias oficiais (esperado: 36).
+static func official_ability_count() -> int:
+	var total := 0
+	for id in OFFICIAL_WEAPONS:
+		total += abilities_of(id).size()
+	return total
 
 ## Converte um apelido no id canônico (retorna o próprio id se já for válido).
 static func resolve_weapon_id(id: String) -> String:

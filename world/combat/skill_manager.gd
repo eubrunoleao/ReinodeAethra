@@ -40,6 +40,9 @@ func use_slot(index: int, aim_dir: Vector3) -> bool:
 	if weapon_manager != null and weapon_manager.switching:
 		skill_failed.emit(id, index, "troca de arma")
 		return false
+	if combat != null and combat.is_busy():
+		skill_failed.emit(id, index, "executando ação")
+		return false
 	if combat == null or not combat.can_use(id):
 		skill_failed.emit(id, index, _reason_for(id))
 		return false

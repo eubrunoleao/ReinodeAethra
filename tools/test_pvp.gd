@@ -20,6 +20,7 @@ func _ready() -> void:
 	_test_hitbox()
 	await _test_session()
 	print("PVP %s (%d falha(s))" % ["OK" if falhas == 0 else "FALHOU", falhas])
+	await get_tree().create_timer(1.0).timeout
 	get_tree().quit()
 
 func check(condition: bool, label: String) -> void:

@@ -6,12 +6,19 @@ extends Button
 ## a quantidade e o estado selecionado. O botão em si continua sendo um
 ## Button normal: quem usa conecta ao sinal `pressed`.
 
+## Fração da altura do slot ocupada pelo ícone; o restante fica para a
+## moldura, o nome e a raridade.
+const ICON_FRACTION := 0.38
+const ICON_MIN := 16.0
+const ICON_MAX := 40.0
+
 var item: ItemData
 var glyph_kind := "empty"
 var selected := false
 
 var _glyph: Glyph
 var _icon: TextureRect
+var _icon_holder: CenterContainer
 var _title: Label
 var _subtitle: Label
 var _quantity: Label
@@ -177,14 +184,17 @@ func _build() -> void:
 	_glyph.custom_minimum_size = Vector2(0, 22)
 	box.add_child(_glyph)
 
+	_icon_holder = CenterContainer.new()
+	_icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_icon_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_icon_holder)
+
 	_icon = TextureRect.new()
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_icon.custom_minimum_size = Vector2(0, 22)
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.visible = false
-	box.add_child(_icon)
+	_icon_holder.add_child(_icon)
 
 	_title = Label.new()
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -228,6 +238,8 @@ func _build() -> void:
 	add_child(_rarity_mark)
 
 	_update_style()
+	resized.connect(_layout_icon)
+	_layout_icon()
 
 func set_empty(kind: String, title: String) -> void:
 	item = null
@@ -314,7 +326,16 @@ func _show_icon(path: String) -> bool:
 		_icon.texture = load(path) as Texture2D
 	_icon.visible = has_icon
 	_glyph.visible = not has_icon
+	if has_icon:
+		_layout_icon()
 	return has_icon
+
+## Mantém o ícone pequeno o bastante para caber no slot com o texto.
+func _layout_icon() -> void:
+	if _icon == null:
+		return
+	var side := clampf(size.y * ICON_FRACTION, ICON_MIN, ICON_MAX)
+	_icon.custom_minimum_size = Vector2(side, side)
 
 func _update_style(border: Color = AethraTheme.GOLD_DIM) -> void:
 	var base := AethraTheme.BG_SLOT

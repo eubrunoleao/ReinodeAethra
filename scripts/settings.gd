@@ -295,8 +295,14 @@ func action_for_key(key: int, ignore: StringName = &"") -> StringName:
 
 ## Qual outra ação usa a mesma tecla E o mesmo modificador.
 func action_for_binding(key: int, modifier: int, ignore: StringName = &"") -> StringName:
-	for action in bindings:
-		if action != ignore and int(bindings[action]) == key and modifier_for(action) == modifier:
+	return resolve_action(bindings, binding_modifiers, key, modifier, ignore)
+
+## Regra pura de resolução de conflito (testável sem tocar nas preferências).
+static func resolve_action(p_bindings: Dictionary, p_modifiers: Dictionary,
+		key: int, modifier: int, ignore: StringName = &"") -> StringName:
+	for action in p_bindings:
+		if action != ignore and int(p_bindings[action]) == key \
+				and int(p_modifiers.get(action, MODIFIER_NONE)) == modifier:
 			return action
 	return &""
 

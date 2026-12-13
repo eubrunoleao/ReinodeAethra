@@ -28,7 +28,8 @@ A galeria de personagens continua disponível em `scenes/character_gallery.tscn`
   varinha, tridente, adagas, clava e martelo) com afinidade por raça e
   seletor na ficha do jogador (ver `docs/WEAPONS_DESIGN.md`).
 - Combate PvP de ação em terceira pessoa: hitboxes por arma, hurtboxes por
-  raça, bloqueio, esquiva, postura, curva de níveis e autoridade do servidor
+  raça, bloqueio, esquiva, postura, troca entre duas armas, quatro habilidades
+  ativas, curva de níveis e autoridade do servidor
   (ver `docs/PVP_IMPLEMENTATION.md`).
 - Cache do mapa em `user://` para inicialização instantânea após a primeira execução.
 
@@ -47,6 +48,7 @@ tools/            utilitários de build/preparo
 - `docs/WORLD_DESIGN.md` — geografia, biomas, paletas e arquitetura.
 - `docs/COMBAT_DESIGN.md` — armas, ataques, magias, fórmulas e integração.
 - `docs/PVP_IMPLEMENTATION.md` — arquitetura PvP, hitboxes, balanceamento e testes.
+- `docs/COMBAT_ACTION_IMPLEMENTATION.md` — troca de armas, quatro habilidades, VFX e HUD.
 - `docs/ASSET_CATALOG.md` — catálogo integral dos packs e do que foi usado.
 - `docs/SETTINGS_SYSTEM.md` — configurações (gráficos, áudio, conta Google e salvamento).
 - `world/README.md` e `characters/README.md` — módulos.

@@ -18,6 +18,7 @@ func check(condition: bool, message: String) -> void:
 
 func _ready() -> void:
 	_test_catalog()
+	_test_icon_slot()
 	_test_no_racial_lock()
 	_test_inventory()
 	_test_equipment()
@@ -76,6 +77,26 @@ func _test_catalog() -> void:
 	check(book_def != null and book_def.permanent and book_def.consumable, "livro é consumível permanente")
 	check(book_def != null and book_def.equip_slot == "", "livro não é equipável")
 	check(ItemCatalog.definition("nao_existe") == null, "id desconhecido devolve null")
+
+# --- Ícones nos slots -------------------------------------------------------
+
+func _test_icon_slot() -> void:
+	print("== Ícones nos slots ==")
+	var slot := ItemSlot.new()
+	add_child(slot)
+	slot.size = Vector2(80, 80)
+	var book := ItemCatalog.create_instance("livro_comum_01")
+	slot.set_item(book)
+	check(slot._icon.visible and slot._icon.texture != null, "slot usa o ícone PNG do livro")
+	var expected := clampf(80.0 * ItemSlot.ICON_FRACTION, ItemSlot.ICON_MIN, ItemSlot.ICON_MAX)
+	check(is_equal_approx(slot._icon.custom_minimum_size.y, expected),
+		"ícone do inventário (80 px) reduzido para %.1f px" % expected)
+	check(slot._icon.custom_minimum_size.y < 80.0 * 0.5, "ícone ocupa menos da metade do slot")
+	slot.size = Vector2(100, 56)
+	expected = clampf(56.0 * ItemSlot.ICON_FRACTION, ItemSlot.ICON_MIN, ItemSlot.ICON_MAX)
+	check(is_equal_approx(slot._icon.custom_minimum_size.y, expected),
+		"ícone de arma/livro (56 px) reduzido para %.1f px" % expected)
+	slot.queue_free()
 
 # --- Nenhuma exclusividade racial -------------------------------------------
 

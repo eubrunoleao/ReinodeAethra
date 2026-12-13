@@ -1,0 +1,93 @@
+extends CharacterBody3D
+## Monstro ambientado no território: persegue o jogador, ataca por contato
+## e concede XP ao ser derrotado. Visual vem de um GLB do Bestiário.
+
+@export var monster_name := "Criatura"
+@export var max_health := 30
+@export var attack_damage := 7
+@export var xp_reward := 12
+@export var aggro_radius := 16.0
+@export var move_speed := 3.2
+@export var model_yaw_offset := 0.0
+
+var health := 30
+var _home := Vector3.ZERO
+var _attack_cd := 0.0
+var _bob := 0.0
+var _visual: Node3D
+var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+
+func _ready() -> void:
+	health = max_health
+	_home = global_position
+	add_to_group("monster")
+	for c in get_children():
+		if c is Node3D and not (c is CollisionShape3D):
+			_visual = c
+			break
+	if not _has_collision():
+		var cs := CollisionShape3D.new()
+		var cap := CapsuleShape3D.new()
+		cap.radius = 0.4
+		cap.height = 1.4
+		cs.shape = cap
+		cs.position.y = 0.7
+		add_child(cs)
+
+func _has_collision() -> bool:
+	for c in get_children():
+		if c is CollisionShape3D:
+			return true
+	return false
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= _gravity * delta
+	else:
+		velocity.y = 0.0
+	_attack_cd = maxf(_attack_cd - delta, 0.0)
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if player != null and global_position.distance_to(player.global_position) < aggro_radius:
+		var to := player.global_position - global_position
+		to.y = 0.0
+		if to.length() > 1.5:
+			var dir := to.normalized()
+			velocity.x = dir.x * move_speed
+			velocity.z = dir.z * move_speed
+		else:
+			velocity.x = 0.0
+			velocity.z = 0.0
+			if _attack_cd <= 0.0 and player.has_method("take_damage"):
+				player.take_damage(attack_damage)
+				_attack_cd = 1.1
+		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z) + model_yaw_offset, delta * 8.0)
+	else:
+		var to_home := _home - global_position
+		to_home.y = 0.0
+		if to_home.length() > 2.0:
+			var dir := to_home.normalized()
+			velocity.x = dir.x * move_speed * 0.5
+			velocity.z = dir.z * move_speed * 0.5
+		else:
+			velocity.x = 0.0
+			velocity.z = 0.0
+	move_and_slide()
+	_bob += delta * 3.0
+	if _visual != null:
+		_visual.position.y = sin(_bob) * 0.12
+
+func take_damage(amount: int) -> void:
+	health -= amount
+	if _visual != null:
+		var tw := create_tween()
+		tw.tween_property(_visual, "scale", Vector3(1.18, 0.82, 1.18), 0.05)
+		tw.tween_property(_visual, "scale", Vector3.ONE, 0.12)
+	if health <= 0:
+		_die()
+
+func _die() -> void:
+	var player := get_tree().get_first_node_in_group("player")
+	if player != null and player.has_method("gain_xp"):
+		player.gain_xp(xp_reward)
+	remove_from_group("monster")
+	queue_free()

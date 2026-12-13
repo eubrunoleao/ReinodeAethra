@@ -1,0 +1,14 @@
+== humano_masculino.tscn
+  escala do corpo=(1.0, 1.0, 1.0) | escala de empunhadura=1.0000
+== elfo_masculino.tscn
+  escala do corpo=(1.0, 1.02, 1.0) | escala de empunhadura=1.0066
+== anao_masculino.tscn
+  escala do corpo=(0.86, 0.72, 0.86) | escala de empunhadura=0.8105
+== orc_masculino.tscn
+  escala do corpo=(1.08, 1.05, 1.08) | escala de empunhadura=1.0699
+== draconiano_masculino.tscn
+  escala do corpo=(1.06, 1.08, 1.06) | escala de empunhadura=1.0666
+== sombrio_masculino.tscn
+  escala do corpo=(1.0, 1.04, 1.0) | escala de empunhadura=1.0132
+
+Resumo: 456 verificacoes, 0 falhas

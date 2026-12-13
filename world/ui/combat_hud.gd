@@ -34,6 +34,16 @@ const WEAPON_ICONS := {
 	"cajado": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
 }
 
+const ABILITY_ICON_DIR := "res://assets/packs/efeitos/ability_icons/"
+const ELEMENT_ABILITY_ICONS := {
+	"luz": "_Heal.png",
+	"fogo": "_Immortal_Flame.png",
+	"vento": "_Frozen_Time_Bomb.png",
+	"terra": "_Taunt.png",
+	"sombrio": "_Mana_Drain.png",
+	"agua": "_Blizzard.png",
+}
+
 var profile: PlayerProfile
 var fighter: Fighter
 var combat: CombatController
@@ -54,13 +64,17 @@ var _target_name: Label
 var _target_level: Label
 var _target_health: ProgressBar
 var _target_health_text: Label
-var _lock_label: Label
 var _feed: VBoxContainer
 var _status_timer := 0.0
 
 var _portrait_container: SubViewportContainer
 var _portrait_viewport: SubViewport
 var _portrait_model: Node3D
+## Callable opcional que devolve a direção de mira do jogador para os cliques na HUD.
+var aim_provider: Callable
+
+func set_aim_provider(provider: Callable) -> void:
+	aim_provider = provider
 
 func setup(p_profile: PlayerProfile, p_fighter: Fighter, p_combat: CombatController,
 		p_target_lock: TargetLock = null, p_weapon_manager: WeaponManager = null,
@@ -132,6 +146,9 @@ func _build_portrait_panel() -> void:
 	_portrait_container.position = Vector2(14, 14)
 	_portrait_container.stretch = true
 	_portrait_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var circle := ShaderMaterial.new()
+	circle.shader = load("res://world/shaders/portrait_circle.gdshader")
+	_portrait_container.material = circle
 	stack.add_child(_portrait_container)
 
 	_portrait_viewport = SubViewport.new()
@@ -193,6 +210,7 @@ func _build_action_bar() -> void:
 
 func _make_weapon_slot(index: int) -> Dictionary:
 	var panel := _slot_panel()
+	panel.gui_input.connect(_on_weapon_slot_input.bind(index))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 0)
 	panel.add_child(vb)
@@ -214,8 +232,9 @@ func _make_weapon_slot(index: int) -> Dictionary:
 	vb.add_child(key_label)
 	return {"panel": panel, "icon": icon, "name": name_label, "key": key_label}
 
-func _make_skill_slot(index: int) -> Dictionary:
+func _make_skill_slot(_index: int) -> Dictionary:
 	var panel := _slot_panel()
+	panel.gui_input.connect(_on_skill_slot_input.bind(_index))
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 0)
 	panel.add_child(vb)
@@ -423,7 +442,7 @@ func _find_anim(node: Node) -> AnimationPlayer:
 func _process(delta: float) -> void:
 	if _portrait_model != null:
 		_portrait_model.rotate_y(delta * 0.5)
-	_update_skills()
+	_update_skill_slots()
 	_update_target()
 	_status_timer -= delta
 	if _status_timer <= 0.0:
@@ -516,6 +535,8 @@ func _update_target() -> void:
 		return
 	_target_panel.visible = true
 	_target_name.text = target.name
+	if _lock_label != null:
+		_lock_label.text = "%s: soltar alvo" % Settings.key_label(&"target_lock")
 	var target_fighter := DamageSystem.fighter_of(target) as Fighter
 	if target_fighter != null:
 		_target_level.text = "Nível %d" % target_fighter.level()
@@ -571,8 +592,8 @@ func _on_ability_failed(id: String, reason: String) -> void:
 	_add_feed("%s: %s" % [str(CombatData.ability(id).get("nome", id)), reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_failed(id: String, _slot: int, reason: String) -> void:
-	var name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
-	_add_feed("%s: %s" % [name, reason], Color(0.80, 0.40, 0.40))
+	var skill_name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
+	_add_feed("%s: %s" % [skill_name, reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_used(_id: String, slot: int) -> void:
 	if slot < 0 or slot >= _skill_slots.size():
@@ -587,6 +608,27 @@ func _on_switch_started(_from: String, _to: String) -> void:
 
 func _on_switch_blocked(reason: String) -> void:
 	_add_feed("Troca: %s" % reason, Color(0.80, 0.40, 0.40))
+
+## Cliques nos slots: troca de arma e ativação de habilidade.
+func _on_weapon_slot_input(event: InputEvent, index: int) -> void:
+	if _is_left_click(event) and weapon_manager != null:
+		weapon_manager.request_or_select(index)
+
+func _on_skill_slot_input(event: InputEvent, index: int) -> void:
+	if not _is_left_click(event) or skill_manager == null or fighter == null:
+		return
+	if not fighter.can_act():
+		return
+	var direction := Vector3.FORWARD
+	if aim_provider.is_valid():
+		direction = aim_provider.call()
+	skill_manager.use_slot(index, direction)
+
+func _is_left_click(event: InputEvent) -> bool:
+	if not (event is InputEventMouseButton):
+		return false
+	var mouse := event as InputEventMouseButton
+	return mouse.pressed and mouse.button_index == MOUSE_BUTTON_LEFT
 
 # --- Feed e números ---------------------------------------------------------
 
@@ -644,8 +686,18 @@ func _weapon_icon(weapon_id: String) -> Texture2D:
 
 func _skill_icon(id: String) -> Texture2D:
 	var definition := CombatData.ability(id)
+	var form := str(definition.get("forma", "cone"))
+	var element := DamageSystem.element_group(str(definition.get("elemento", "fisico")))
+	var icon_file := str(ELEMENT_ABILITY_ICONS.get(element, ""))
+	if form == "cura":
+		icon_file = "_Heal.png"
+	elif form == "buff" or form == "movimento":
+		icon_file = "_Taunt.png"
+	var icon_path := ABILITY_ICON_DIR + icon_file
+	if icon_file != "" and ResourceLoader.exists(icon_path):
+		return load(icon_path) as Texture2D
 	var key := "spark"
-	match str(definition.get("forma", "cone")):
+	match form:
 		"circulo", "aura":
 			key = "ring"
 		"buff":
