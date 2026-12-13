@@ -282,6 +282,13 @@ func _update_fighter() -> void:
 	if _fighter == null or not is_instance_valid(_fighter):
 		_fighter = get_node_or_null("Fighter") as Fighter
 
+## Ponte para o sistema central: o dano real nasce na Hitbox do CombatController,
+## nunca numa segunda fórmula dentro do controlador de movimento.
+func _deal_attack_damage() -> void:
+	var controller := get_node_or_null("Combat") as CombatController
+	if controller != null:
+		controller.use_basic_attack(aim_direction())
+
 func _desired_speed() -> float:
 	var target := walk_speed
 	if Input.is_action_pressed("sprint"):

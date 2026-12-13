@@ -797,19 +797,19 @@ static func validate() -> Array:
 			if not ABILITIES.has(ability_id):
 				errors.append("Arma '%s' aponta para habilidade ausente '%s'." % [weapon_id, ability_id])
 				continue
-			var ability: Dictionary = ABILITIES[ability_id]
-			if ability.get("arma", "") != weapon_id:
-				errors.append("Habilidade '%s' tem arma '%s' diferente de '%s'." % [ability_id, ability.get("arma", ""), weapon_id])
-			for status_entry in ability.get("status", []):
+			var entry: Dictionary = ABILITIES[ability_id]
+			if entry.get("arma", "") != weapon_id:
+				errors.append("Habilidade '%s' tem arma '%s' diferente de '%s'." % [ability_id, entry.get("arma", ""), weapon_id])
+			for status_entry in entry.get("status", []):
 				if not STATUS.has(status_entry.get("id", "")):
 					errors.append("Habilidade '%s' usa status desconhecido '%s'." % [ability_id, status_entry.get("id", "")])
-			for status_entry in ability.get("status_self", []):
+			for status_entry in entry.get("status_self", []):
 				if not STATUS.has(status_entry.get("id", "")):
 					errors.append("Habilidade '%s' usa status próprio desconhecido '%s'." % [ability_id, status_entry.get("id", "")])
-			if not ELEMENTS.has(ability.get("elemento", "")):
-				errors.append("Habilidade '%s' usa elemento desconhecido '%s'." % [ability_id, ability.get("elemento", "")])
+			if not ELEMENTS.has(entry.get("elemento", "")):
+				errors.append("Habilidade '%s' usa elemento desconhecido '%s'." % [ability_id, entry.get("elemento", "")])
 	for ability_id in ABILITIES:
-		var ability: Dictionary = ABILITIES[ability_id]
-		if not WEAPONS.has(ability.get("arma", "")):
-			errors.append("Habilidade '%s' aponta para arma ausente '%s'." % [ability_id, ability.get("arma", "")])
+		var entry: Dictionary = ABILITIES[ability_id]
+		if not WEAPONS.has(entry.get("arma", "")):
+			errors.append("Habilidade '%s' aponta para arma ausente '%s'." % [ability_id, entry.get("arma", "")])
 	return errors

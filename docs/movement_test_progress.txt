@@ -1,3 +1,13 @@
 idle
 walk
 stop
+sprint_stop
+reversal
+lateral
+diagonal
+alternation
+camera
+animation
+jump
+slope
+frame_rate

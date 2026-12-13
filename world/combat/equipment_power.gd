@@ -47,9 +47,9 @@ static func weapon_slot_rating(profile: PlayerProfile, slot: String) -> float:
 		return 0.0
 	var resolved := CombatData.resolve_weapon_id(weapon_id)
 	var weapon: Dictionary = CombatData.WEAPONS.get(resolved, {})
-	var rating := CombatCalculator.weapon_power(weapon, profile.stats()) * 0.35
-	rating *= WeaponData.efficiency_multiplier(profile.race_id, resolved)
-	return rating
+	var score := CombatCalculator.weapon_power(weapon, profile.stats()) * 0.35
+	score *= WeaponData.efficiency_multiplier(profile.race_id, resolved)
+	return score
 
 ## Nota completa: arma(s), equipamentos e Livros de Adição.
 ## Retorna {arma, equipamento, livros, total}.
@@ -91,6 +91,6 @@ static func rating(profile: PlayerProfile) -> Dictionary:
 ## Compensação relativa e limitada. Positiva favorece o atacante.
 static func compensation(attacker_rating: float, defender_rating: float,
 		cap := DEFAULT_CAP) -> float:
-	var reference := maxf(defender_rating, 1.0)
-	var relative := (attacker_rating - defender_rating) / reference
+	var baseline := maxf(defender_rating, 1.0)
+	var relative := (attacker_rating - defender_rating) / baseline
 	return clampf(relative * COMPENSATION_SLOPE, -cap, cap)

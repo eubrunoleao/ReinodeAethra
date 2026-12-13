@@ -84,7 +84,7 @@ func compensated_position(peer_id: int, at_time: float) -> Vector3:
 
 ## Valida uma intenção de ataque antes de qualquer dano.
 ## Retorna {ok, motivo, posicao_alvo, arma, habilidade}.
-func validate_attack(attacker_id: int, target_id: int, attack_id: String,
+func validate_attack(attacker_id: int, target_id: int, _attack_id: String,
 		weapon_id: String, ability_id: String, client_time: float) -> Dictionary:
 	var attacker := fighter_of(attacker_id)
 	var target := fighter_of(target_id)
@@ -168,7 +168,7 @@ func request_attack(attack_id: String, weapon_id: String, ability_id: String,
 	confirm_attack.rpc_id(peer, attack_id, outcome)
 
 @rpc("authority", "call_remote", "reliable")
-func confirm_attack(attack_id: String, outcome: Dictionary) -> void:
+func confirm_attack(_attack_id: String, _outcome: Dictionary) -> void:
 	# O cliente apenas reproduz o resultado autorizado.
 	pass
 

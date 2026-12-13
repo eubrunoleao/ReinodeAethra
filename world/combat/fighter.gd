@@ -175,7 +175,7 @@ func take_damage(payload: Dictionary) -> Dictionary:
 
 ## Resolve um golpe: esquiva, bloqueio direcional, absorção, dano, postura e
 ## status. Retorna {atingido, dano, bloqueado, esquivado, postura, parte}.
-func receive_hit(payload: Dictionary, attacker: Node, _hit_position: Vector3,
+func receive_hit(payload: Dictionary, _attacker: Node, _hit_position: Vector3,
 		hit_direction: Vector3) -> Dictionary:
 	if dead:
 		return {"atingido": false, "dano": 0.0, "bloqueado": false, "esquivado": false, "parte": str(payload.get("parte", ""))}

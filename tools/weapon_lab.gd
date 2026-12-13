@@ -102,7 +102,8 @@ func _play_pose(family: String) -> void:
 		wanted = "UAL2/OverhandThrow"
 	if anim.has_animation(wanted):
 		anim.play(wanted, 0.1)
-		anim.speed_scale = 0.0
+		# Quase parado, mas ainda avançando: SkeletonModifier3D só roda no advance.
+		anim.speed_scale = 0.001
 
 func _frame_camera(family: String) -> void:
 	var def: Dictionary = WeaponAttachment.GRIPS.get(family, {})

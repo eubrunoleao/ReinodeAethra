@@ -54,11 +54,12 @@ const GRIPS := {
 		"scale": 0.80, "shaft": Vector3.RIGHT, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.0, 0.0),
 		"secondary": HAND_RIGHT, "secondary_offset": Vector3(0.0, 0.0, -0.18),
+		"curl": 0.35, "grip_radius": 0.016,
 	},
 	"manoplas": {
 		"path": KAYKIT + "fistweapon_A_stacked.gltf", "hand": HAND_RIGHT,
-		"scale": 1.0, "shaft": Vector3.UP, "up": Vector3.BACK,
-		"roll": 0.0, "offset": Vector3(0.0, -0.02, 0.02),
+		"scale": 1.0, "shaft": Vector3.RIGHT, "up": Vector3.UP,
+		"roll": 0.0, "offset": Vector3(0.0, -0.02, 0.02), "curl": 0.0,
 	},
 	"foice": {
 		"path": KAYKIT + "halberd.gltf", "hand": HAND_RIGHT,
@@ -70,7 +71,7 @@ const GRIPS := {
 		"path": KAYKIT + "hammer_C.gltf", "hand": HAND_RIGHT,
 		"scale": 0.90, "shaft": Vector3.UP, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.04, 0.0),
-		"secondary": HAND_LEFT, "secondary_offset": Vector3(0.0, -0.26, 0.0),
+		"secondary": HAND_LEFT, "secondary_offset": Vector3(0.0, -0.14, 0.0),
 	},
 	"clava": {
 		"path": KAYKIT + "hammer_A.gltf", "hand": HAND_RIGHT,
@@ -86,7 +87,7 @@ const GRIPS := {
 	"varinha": {
 		"path": KAYKIT + "wand_A.gltf", "hand": HAND_RIGHT,
 		"scale": 1.0, "shaft": Vector3.UP, "up": Vector3.BACK,
-		"roll": 0.0, "offset": Vector3(0.0, 0.0, 0.01),
+		"roll": 0.0, "offset": Vector3(0.0, 0.0, 0.01), "curl": 0.35,
 	},
 	"tridente": {
 		"path": KAYKIT + "spear_A.gltf", "hand": HAND_RIGHT,
@@ -120,6 +121,8 @@ var _iks: Dictionary = {}
 var _ik_active_side := ""
 var _ik_weight := 0.0
 var _ik_wanted := 0.0
+## Modificadores de pose dos dedos por lado ("l"/"r").
+var _grip_modifiers: Dictionary = {}
 
 func setup(actor: Node, p_profile: PlayerProfile) -> void:
 	profile = p_profile
@@ -132,6 +135,7 @@ func setup(actor: Node, p_profile: PlayerProfile) -> void:
 	var body_scale := _skeleton.global_transform.basis.get_scale()
 	_race_scale = clampf(pow(absf(body_scale.x * body_scale.y * body_scale.z), 1.0 / 3.0), 0.78, 1.15)
 	_build_ik()
+	_build_grip_pose()
 	_current = ""
 	refresh()
 
@@ -150,6 +154,7 @@ func _process(delta: float) -> void:
 	for hand in _pivots:
 		_update_pivot(str(hand))
 	_update_ik(delta)
+	_update_grip_pose()
 
 func set_weapon(family: String) -> void:
 	if family == _current:
@@ -351,6 +356,56 @@ func _update_ik(delta: float) -> void:
 	var pole := shoulder + body.x.normalized() * 0.55 * outward \
 		- body.z.normalized() * 0.20 - Vector3.UP * 0.12
 	(rig["pole"] as Marker3D).global_position = pole
+
+# --- Pose dos dedos ---------------------------------------------------------
+
+func _build_grip_pose() -> void:
+	for side in ["l", "r"]:
+		var modifier := GripPoseModifier.new()
+		modifier.name = "GripPose_" + side
+		modifier.side = side
+		modifier.curl = 0.0
+		_skeleton.add_child(modifier)
+		_grip_modifiers[side] = modifier
+
+## Atualiza o alvo dos dedos no cabo. Roda depois do pivô e do IK; o
+## modificador aplica a correção no próximo avanço do esqueleto.
+func _update_grip_pose() -> void:
+	for side in _grip_modifiers:
+		(_grip_modifiers[side] as GripPoseModifier).curl = 0.0
+	var def: Dictionary = GRIPS.get(_current, {})
+	if def.is_empty():
+		return
+	for hand in _pivots:
+		var pivot: Node3D = _pivots[hand]
+		if pivot == null or pivot.get_child_count() == 0:
+			continue
+		_configure_grip(str(hand), pivot.global_transform, Vector3.ZERO, def)
+	var secondary := str(def.get("secondary", ""))
+	if secondary != "":
+		_configure_grip(secondary, _primary_grip,
+			def.get("secondary_offset", Vector3.ZERO), def)
+
+func _configure_grip(hand: String, grip_transform: Transform3D, center: Vector3,
+		def: Dictionary) -> void:
+	var side := "r" if hand.ends_with("_r") else "l"
+	var modifier: GripPoseModifier = _grip_modifiers.get(side)
+	if modifier == null:
+		return
+	var shaft: Vector3 = def.get("shaft", Vector3.UP)
+	if shaft.length_squared() < 0.000001:
+		shaft = Vector3.UP
+	shaft = shaft.normalized()
+	var from := grip_transform * (center - shaft * 0.06)
+	var to := grip_transform * (center + shaft * 0.10)
+	modifier.handle_from = _to_skeleton_space(from)
+	modifier.handle_to = _to_skeleton_space(to)
+	modifier.handle_radius = float(def.get("grip_radius", 0.022)) \
+		* float(def.get("scale", 1.0)) * _race_scale
+	modifier.curl = float(def.get("curl", 0.7))
+
+func _to_skeleton_space(world_point: Vector3) -> Vector3:
+	return _skeleton.global_transform.affine_inverse() * world_point
 
 # --- Auxiliares -------------------------------------------------------------
 

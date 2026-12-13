@@ -59,7 +59,7 @@ func _audit_race(race_path: String) -> void:
 		float(attachment.get("_race_scale"))])
 	if anim != null and anim.has_animation("UAL1/Sword_Idle"):
 		anim.play("UAL1/Sword_Idle")
-		anim.speed_scale = 0.0
+		anim.speed_scale = 1.0
 	await _frames(2)
 	for family in FAMILIES:
 		attachment.set_weapon(family)
@@ -69,6 +69,8 @@ func _audit_race(race_path: String) -> void:
 			attachment.call("_update_pivot", str(hand))
 		attachment.call("_update_ik", 1.0)
 		_audit_family(family, attachment, skeleton)
+		await _frames(8)
+		_audit_fingers(family, attachment, skeleton)
 	character.queue_free()
 	await _frames(1)
 
@@ -130,6 +132,35 @@ func _audit_family(family: String, attachment: WeaponAttachment, skeleton: Skele
 			var distance := shoulder.distance_to(target.global_position)
 			_check(family + "/ik_alcance", distance <= reach * 0.98,
 				"dist=%.3f alcance=%.3f" % [distance, reach])
+
+func _audit_fingers(family: String, attachment: WeaponAttachment, skeleton: Skeleton3D) -> void:
+	var modifiers: Dictionary = attachment.get("_grip_modifiers")
+	for side in modifiers:
+		var modifier: GripPoseModifier = modifiers[side]
+		if modifier == null or modifier.curl <= 0.01:
+			continue
+		var hand_index := skeleton.find_bone("hand_" + str(side))
+		var hand_gap := -1.0
+		if hand_index >= 0:
+			var hand_pos := skeleton.get_bone_global_pose(hand_index).origin
+			var hand_closest := Geometry3D.get_closest_point_to_segment(
+				hand_pos, modifier.handle_from, modifier.handle_to)
+			hand_gap = hand_pos.distance_to(hand_closest)
+		lines.append("  INFO  %s/mao/%s               distancia mao-cabo=%.3f m" % [
+			family, str(side), hand_gap])
+		var worst := 0.0
+		var valid := true
+		for finger in ["index", "middle", "ring"]:
+			var tip_index := skeleton.find_bone(finger + "_04_leaf_" + str(side))
+			if tip_index < 0:
+				continue
+			var tip := skeleton.get_bone_global_pose(tip_index).origin
+			valid = valid and not (is_nan(tip.x) or is_nan(tip.y) or is_nan(tip.z))
+			var closest := Geometry3D.get_closest_point_to_segment(
+				tip, modifier.handle_from, modifier.handle_to)
+			worst = maxf(worst, tip.distance_to(closest) - modifier.handle_radius)
+		_check(family + "/dedos/" + str(side), valid and worst < 0.03,
+			"folga maxima=%.3f m" % worst)
 
 func _check(label: String, ok: bool, detail: String) -> void:
 	checks += 1

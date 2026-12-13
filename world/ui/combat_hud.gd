@@ -215,7 +215,7 @@ func _make_weapon_slot(index: int) -> Dictionary:
 	vb.add_theme_constant_override("separation", 0)
 	panel.add_child(vb)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(44, 44)
+	icon.custom_minimum_size = Vector2(28, 28)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(icon)

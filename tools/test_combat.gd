@@ -2,6 +2,8 @@ extends Node
 ## Valida o catálogo de combate e imprime um exemplo de cálculo de dano.
 ## Rode a cena tools/test_combat.tscn no Godot.
 
+const SettingsScript := preload("res://scripts/settings.gd")
+
 func _ready() -> void:
 	var errors: Array = CombatData.validate()
 	for error in errors:
@@ -112,9 +114,9 @@ func _test_input_conflict() -> void:
 		&"ability_1": Settings.MODIFIER_ALT,
 		&"ability_2": Settings.MODIFIER_ALT,
 	}
-	check(Settings.resolve_action(bindings, modifiers, KEY_1, Settings.MODIFIER_ALT) == &"ability_1",
+	check(SettingsScript.resolve_action(bindings, modifiers, KEY_1, Settings.MODIFIER_ALT) == &"ability_1",
 		"Alt+1 prioriza habilidade")
-	check(Settings.resolve_action(bindings, modifiers, KEY_1, Settings.MODIFIER_NONE) == &"weapon_slot_1",
+	check(SettingsScript.resolve_action(bindings, modifiers, KEY_1, Settings.MODIFIER_NONE) == &"weapon_slot_1",
 		"1 puro seleciona arma")
 	check(not CombatInput.should_switch_weapon(Settings.MODIFIER_ALT, true, false, false),
 		"Alt segurado bloqueia a troca")

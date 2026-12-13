@@ -20,8 +20,11 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 	var slots: Array = []
 	if profile.inventory != null:
 		for item in profile.inventory.slots:
+			var entry: Variant = null
 			var data := item as ItemData
-			slots.append(data.to_dict() if data != null else null)
+			if data != null:
+				entry = data.to_dict()
+			slots.append(entry)
 	return {
 		"player_name": profile.player_name,
 		"race_id": profile.race_id,

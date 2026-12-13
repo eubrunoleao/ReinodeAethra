@@ -1,14 +1,128 @@
 == humano_masculino.tscn
   escala do corpo=(1.0, 1.0, 1.0) | escala de empunhadura=1.0000
+  INFO  espada/mao/r               distancia mao-cabo=0.075 m
+  INFO  arco/mao/l               distancia mao-cabo=0.075 m
+  FALHA arco/dedos/l                 folga maxima=0.112 m
+  INFO  arco/mao/r               distancia mao-cabo=1.133 m
+  FALHA arco/dedos/r                 folga maxima=1.145 m
+  INFO  foice/mao/l               distancia mao-cabo=1.024 m
+  FALHA foice/dedos/l                folga maxima=1.128 m
+  INFO  foice/mao/r               distancia mao-cabo=0.076 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.026 m
+  FALHA martelo/dedos/l              folga maxima=1.121 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.075 m
+  INFO  clava/mao/r               distancia mao-cabo=0.075 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.075 m
+  FALHA adagas/dedos/l               folga maxima=0.111 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.075 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.077 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.030 m
+  FALHA tridente/dedos/l             folga maxima=1.140 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.077 m
 == elfo_masculino.tscn
   escala do corpo=(1.0, 1.02, 1.0) | escala de empunhadura=1.0066
+  INFO  espada/mao/r               distancia mao-cabo=0.064 m
+  INFO  arco/mao/l               distancia mao-cabo=0.064 m
+  FALHA arco/dedos/l                 folga maxima=0.114 m
+  INFO  arco/mao/r               distancia mao-cabo=1.156 m
+  FALHA arco/dedos/r                 folga maxima=1.166 m
+  INFO  foice/mao/l               distancia mao-cabo=1.038 m
+  FALHA foice/dedos/l                folga maxima=1.141 m
+  INFO  foice/mao/r               distancia mao-cabo=0.064 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.040 m
+  FALHA martelo/dedos/l              folga maxima=1.137 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.064 m
+  INFO  clava/mao/r               distancia mao-cabo=0.064 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.064 m
+  FALHA adagas/dedos/l               folga maxima=0.112 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.064 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.067 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.036 m
+  FALHA tridente/dedos/l             folga maxima=1.132 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.064 m
 == anao_masculino.tscn
   escala do corpo=(0.86, 0.72, 0.86) | escala de empunhadura=0.8105
+  INFO  espada/mao/r               distancia mao-cabo=0.076 m
+  INFO  arco/mao/l               distancia mao-cabo=0.078 m
+  FALHA arco/dedos/l                 folga maxima=0.111 m
+  INFO  arco/mao/r               distancia mao-cabo=1.128 m
+  FALHA arco/dedos/r                 folga maxima=1.146 m
+  INFO  foice/mao/l               distancia mao-cabo=1.031 m
+  FALHA foice/dedos/l                folga maxima=1.140 m
+  INFO  foice/mao/r               distancia mao-cabo=0.077 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.032 m
+  FALHA martelo/dedos/l              folga maxima=1.134 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.076 m
+  INFO  clava/mao/r               distancia mao-cabo=0.076 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.078 m
+  FALHA adagas/dedos/l               folga maxima=0.109 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.076 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.080 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.029 m
+  FALHA tridente/dedos/l             folga maxima=1.133 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.078 m
 == orc_masculino.tscn
   escala do corpo=(1.08, 1.05, 1.08) | escala de empunhadura=1.0699
+  INFO  espada/mao/r               distancia mao-cabo=0.064 m
+  INFO  arco/mao/l               distancia mao-cabo=0.064 m
+  FALHA arco/dedos/l                 folga maxima=0.113 m
+  INFO  arco/mao/r               distancia mao-cabo=1.153 m
+  FALHA arco/dedos/r                 folga maxima=1.162 m
+  INFO  foice/mao/l               distancia mao-cabo=1.038 m
+  FALHA foice/dedos/l                folga maxima=1.139 m
+  INFO  foice/mao/r               distancia mao-cabo=0.064 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.040 m
+  FALHA martelo/dedos/l              folga maxima=1.136 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.064 m
+  INFO  clava/mao/r               distancia mao-cabo=0.064 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.064 m
+  FALHA adagas/dedos/l               folga maxima=0.111 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.064 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.067 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.036 m
+  FALHA tridente/dedos/l             folga maxima=1.131 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.064 m
 == draconiano_masculino.tscn
   escala do corpo=(1.06, 1.08, 1.06) | escala de empunhadura=1.0666
+  INFO  espada/mao/r               distancia mao-cabo=0.075 m
+  INFO  arco/mao/l               distancia mao-cabo=0.075 m
+  FALHA arco/dedos/l                 folga maxima=0.111 m
+  INFO  arco/mao/r               distancia mao-cabo=1.140 m
+  FALHA arco/dedos/r                 folga maxima=1.153 m
+  INFO  foice/mao/l               distancia mao-cabo=1.029 m
+  FALHA foice/dedos/l                folga maxima=1.135 m
+  INFO  foice/mao/r               distancia mao-cabo=0.076 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.030 m
+  FALHA martelo/dedos/l              folga maxima=1.128 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.075 m
+  INFO  clava/mao/r               distancia mao-cabo=0.075 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.075 m
+  FALHA adagas/dedos/l               folga maxima=0.109 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.075 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.077 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.028 m
+  FALHA tridente/dedos/l             folga maxima=1.130 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.077 m
 == sombrio_masculino.tscn
   escala do corpo=(1.0, 1.04, 1.0) | escala de empunhadura=1.0132
+  INFO  espada/mao/r               distancia mao-cabo=0.075 m
+  INFO  arco/mao/l               distancia mao-cabo=0.075 m
+  FALHA arco/dedos/l                 folga maxima=0.112 m
+  INFO  arco/mao/r               distancia mao-cabo=1.141 m
+  FALHA arco/dedos/r                 folga maxima=1.155 m
+  INFO  foice/mao/l               distancia mao-cabo=1.030 m
+  FALHA foice/dedos/l                folga maxima=1.136 m
+  INFO  foice/mao/r               distancia mao-cabo=0.075 m
+  INFO  martelo/mao/l               distancia mao-cabo=1.030 m
+  FALHA martelo/dedos/l              folga maxima=1.129 m
+  INFO  martelo/mao/r               distancia mao-cabo=0.075 m
+  INFO  clava/mao/r               distancia mao-cabo=0.075 m
+  INFO  adagas/mao/l               distancia mao-cabo=0.075 m
+  FALHA adagas/dedos/l               folga maxima=0.110 m
+  INFO  adagas/mao/r               distancia mao-cabo=0.075 m
+  INFO  varinha/mao/r               distancia mao-cabo=0.077 m
+  INFO  tridente/mao/l               distancia mao-cabo=1.028 m
+  FALHA tridente/dedos/l             folga maxima=1.131 m
+  INFO  tridente/mao/r               distancia mao-cabo=0.077 m
 
-Resumo: 456 verificacoes, 0 falhas
+Resumo: 534 verificacoes, 36 falhas

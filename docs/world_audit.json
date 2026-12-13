@@ -1,106 +1,885 @@
 {
   "Assentamento_acampamento_musgo": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
     "exemplos": [],
     "flutuando": 0,
-    "ok": 26
+    "ok": 29,
+    "visual_enterrado": 0,
+    "visual_flutuando": 0,
+    "visual_ok": 203
   },
   "Assentamento_capital_aethra": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      },
+      {
+        "max_y": 22.65,
+        "min_y": 20.95,
+        "origem": "visual",
+        "terreno": 19.9,
+        "tipo": "flutuando",
+        "x": -3200.0,
+        "z": 1400.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 153
+    "ok": 156,
+    "visual_enterrado": 0,
+    "visual_flutuando": 157,
+    "visual_ok": 4137
   },
   "Assentamento_cidade_arvore": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      },
+      {
+        "max_y": 88.6,
+        "min_y": 86.9,
+        "origem": "visual",
+        "terreno": 85.9,
+        "tipo": "flutuando",
+        "x": -700.0,
+        "z": -2100.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 39
+    "ok": 63,
+    "visual_enterrado": 0,
+    "visual_flutuando": 62,
+    "visual_ok": 485
   },
   "Assentamento_cidade_veu": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      },
+      {
+        "max_y": 155.6,
+        "min_y": 153.9,
+        "origem": "visual",
+        "terreno": 152.9,
+        "tipo": "flutuando",
+        "x": 3300.0,
+        "z": -1200.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 66
+    "ok": 79,
+    "visual_enterrado": 0,
+    "visual_flutuando": 125,
+    "visual_ok": 2351
   },
   "Assentamento_fortaleza_magma": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      },
+      {
+        "max_y": 155.05,
+        "min_y": 153.5,
+        "origem": "visual",
+        "terreno": 152.55,
+        "tipo": "flutuando",
+        "x": 3150.0,
+        "z": 1750.1
+      }
+    ],
     "flutuando": 0,
-    "ok": 53
+    "ok": 64,
+    "visual_enterrado": 0,
+    "visual_flutuando": 24,
+    "visual_ok": 434
   },
   "Assentamento_fortaleza_pedra": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      },
+      {
+        "max_y": 203.3,
+        "min_y": 201.6,
+        "origem": "visual",
+        "terreno": 200.6,
+        "tipo": "flutuando",
+        "x": 1900.0,
+        "z": -2300.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 78
+    "ok": 120,
+    "visual_enterrado": 0,
+    "visual_flutuando": 147,
+    "visual_ok": 2546
   },
   "Assentamento_mina_profunda": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      },
+      {
+        "max_y": 104.55,
+        "min_y": 102.8,
+        "origem": "visual",
+        "terreno": 101.8,
+        "tipo": "flutuando",
+        "x": 2600.0,
+        "z": -1700.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 51
+    "ok": 56,
+    "visual_enterrado": 0,
+    "visual_flutuando": 90,
+    "visual_ok": 1332
   },
   "Assentamento_ruinas_lamento": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      },
+      {
+        "max_y": 179.2,
+        "min_y": 177.6,
+        "origem": "visual",
+        "terreno": 176.6,
+        "tipo": "flutuando",
+        "x": 2700.0,
+        "z": -1900.1
+      }
+    ],
     "flutuando": 0,
-    "ok": 24
+    "ok": 26,
+    "visual_enterrado": 0,
+    "visual_flutuando": 13,
+    "visual_ok": 189
   },
   "Assentamento_vila_cinza": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      },
+      {
+        "max_y": 17.25,
+        "min_y": 15.65,
+        "origem": "visual",
+        "terreno": 14.7,
+        "tipo": "flutuando",
+        "x": 2300.0,
+        "z": 2600.1
+      }
+    ],
     "flutuando": 0,
-    "ok": 22
+    "ok": 42,
+    "visual_enterrado": 0,
+    "visual_flutuando": 21,
+    "visual_ok": 269
   },
   "Assentamento_vila_luz": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      },
+      {
+        "max_y": 56.0,
+        "min_y": 54.25,
+        "origem": "visual",
+        "terreno": 53.25,
+        "tipo": "flutuando",
+        "x": -1500.0,
+        "z": -2700.0
+      }
+    ],
     "flutuando": 0,
-    "ok": 31
+    "ok": 30,
+    "visual_enterrado": 0,
+    "visual_flutuando": 32,
+    "visual_ok": 271
   },
   "Assentamento_vila_palafita": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
     "exemplos": [],
     "flutuando": 0,
-    "ok": 37
+    "ok": 74,
+    "visual_enterrado": 0,
+    "visual_flutuando": 0,
+    "visual_ok": 539
   },
   "Assentamento_vila_trigo": {
+    "desnivel_plato_m": 0.0,
     "enterrado": 0,
-    "exemplos": [],
+    "exemplos": [
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      },
+      {
+        "max_y": 18.95,
+        "min_y": 17.35,
+        "origem": "visual",
+        "terreno": 16.4,
+        "tipo": "flutuando",
+        "x": -2600.0,
+        "z": 400.1
+      }
+    ],
     "flutuando": 0,
-    "ok": 86
+    "ok": 92,
+    "visual_enterrado": 0,
+    "visual_flutuando": 25,
+    "visual_ok": 647
   },
+  "_gerado_em": "2026-12-13T16:10:59",
   "_metricas": {
-    "Corner_Exterior_Wood": {
-      "center": [
+    "Corner_ExteriorWide_Wood": {
+      "min": [
+        -0.15,
         0.0,
-        1.5,
-        0.0
+        -0.17
       ],
       "size": [
-        0.21,
+        0.29,
         3.0,
-        0.24
+        0.33
       ]
     },
-    "Prop_Support": {
-      "center": [
-        0.0,
-        2.07,
-        0.9
+    "Roof_RoundTiles_4x4": {
+      "min": [
+        -2.76,
+        -0.52,
+        -2.74
       ],
       "size": [
-        0.2,
-        1.71,
-        2.04
+        5.51,
+        4.25,
+        5.56
       ]
     },
     "Roof_RoundTiles_6x6": {
-      "center": [
-        0.0,
-        2.05,
-        0.08
+      "min": [
+        -4.12,
+        -0.78,
+        -3.94
       ],
       "size": [
         8.25,
@@ -108,17 +887,35 @@
         8.03
       ]
     },
-    "Roof_RoundTiles_8x8": {
-      "center": [
-        0.0,
-        2.61,
-        0.08
+    "Roof_Tower_RoundTiles": {
+      "min": [
+        -2.83,
+        -0.57,
+        -2.71
       ],
       "size": [
-        9.95,
-        6.78,
-        10.33
+        5.65,
+        7.36,
+        5.43
+      ]
+    },
+    "Wall_Plaster_Straight": {
+      "min": [
+        -1.0,
+        0.0,
+        -0.31
+      ],
+      "size": [
+        2.0,
+        3.12,
+        0.41
       ]
     }
+  },
+  "_resumo": {
+    "colisores_ok": 831,
+    "colisores_problemas": 0,
+    "visuais_ok": 13403,
+    "visuais_problemas": 696
   }
 }

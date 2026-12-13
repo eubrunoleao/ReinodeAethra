@@ -355,7 +355,7 @@ func _on_split(index: int) -> void:
 	var item := profile.inventory.item_at(index)
 	if item == null:
 		return
-	if profile.inventory.split_stack(index, int(item.quantidade / 2)) < 0:
+	if profile.inventory.split_stack(index, floori(float(item.quantidade) / 2.0)) < 0:
 		_notice_dialog.dialog_text = "Não há espaço livre para separar a pilha."
 		_notice_dialog.popup_centered()
 		return

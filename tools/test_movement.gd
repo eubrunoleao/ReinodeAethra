@@ -99,6 +99,13 @@ func _reset_player(at := Vector3(0, 1.2, 0)) -> void:
 	player.set("_locomotion_time", 1.0)
 	player.set("_turn_sign", 1.0)
 	await _frames(12)
+	# O teleporte pode deixar o corpo no ar: espera pousar para que os testes
+	# de repouso e de salto meçam o personagem apoiado, não a queda inicial.
+	for i in 240:
+		if player.is_on_floor():
+			break
+		await _frames(1)
+	await _frames(4)
 
 func _check(label: String, ok: bool, detail: String) -> void:
 	if not ok:

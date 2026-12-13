@@ -747,6 +747,13 @@ func _spawn_monsters(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, 
 		var nz := sin(a) * r
 		node.position = Vector3(nx, world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 0.1, nz)
 		root.add_child(node)
+		var animator := MonsterAnimator.new()
+		animator.name = "Animator"
+		node.add_child(animator)
+		if not animator.setup(node):
+			animator.queue_free()
+		else:
+			animator.update_movement(0.0)
 
 func _despawn(id: String) -> void:
 	var node: Node3D = _active.get(id)

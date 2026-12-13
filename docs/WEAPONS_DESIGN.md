@@ -23,7 +23,12 @@ correspondente. Não existem armas bloqueadas por raça.
 | Duas Adagas | Uso geral | Golpes duplos e furtividade | Curto | Rápida |
 | Varinha Mágica | Uso geral | Conjuração, buffs e controle | Médio | Média |
 | Tridente | Uso geral | Estocadas de alcance e área | Médio | Média |
-| Cajado | Uso geral | Conjuração de duas mãos, áreas e controle elemental | Longo | Média |
+
+O **Cajado** não faz parte das nove famílias oficiais: ele existe apenas como
+arma legada do sistema de combate (`CombatData.WEAPONS["cajado"]` e seu perfil
+de empunhadura), aceito para preservar dados antigos, mas nunca exibido como
+família selecionável. Os seletores de UI iteram `WeaponData.ids()`, que devolve
+somente as nove oficiais.
 
 Cada família tem a ficha completa (visual, descrição, características,
 vantagens, limitações, sinergias sugeridas e progressão) em
@@ -42,7 +47,7 @@ vantagens, limitações, sinergias sugeridas e progressão) em
 
 A fonte canônica é `ProgressionData.RACES[raça]["arma_afinidade"]`.
 `WeaponData.race_affinity()` e `WeaponData.affinity_race()` fazem a consulta.
-O Cajado e as Duas Adagas são de uso geral e não têm afinidade racial fixa.
+Duas Adagas, Varinha e Tridente são de uso geral e não têm afinidade racial fixa.
 
 ## Eficiência (pendente de aprovação)
 

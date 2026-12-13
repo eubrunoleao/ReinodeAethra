@@ -35,8 +35,9 @@ func _ready() -> void:
 		for a_idx in 16:
 			var a := TAU * float(a_idx) / 16.0
 			for frac in [0.5, 0.9]:
-				var sx := cpos.x + cos(a) * rad * frac
-				var sz := cpos.z + sin(a) * rad * frac
+				var frac_f := float(frac)
+				var sx := cpos.x + cos(a) * rad * frac_f
+				var sz := cpos.z + sin(a) * rad * frac_f
 				var delta := absf(world.world_map.get_height(sx, sz) - g_center)
 				max_slope_delta = maxf(max_slope_delta, delta)
 

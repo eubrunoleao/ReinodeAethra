@@ -54,13 +54,13 @@ func receive_hit(payload: Dictionary, attacker: Node, hit_position: Vector3,
 
 ## Cria a hurtbox proporcional à raça sob o ator.
 ## Retorna o nó "HurtboxRig" com as três partes.
-static func build_rig(actor: Node3D, race_id: String, p_team := 0) -> Node3D:
+static func build_rig(body: Node3D, race_id: String, p_team := 0) -> Node3D:
 	var rig := Node3D.new()
 	rig.name = "HurtboxRig"
 	for part in RaceBodyData.hurtbox_parts(race_id):
 		var hurtbox := Hurtbox.new()
 		hurtbox.name = "Hurtbox_%s" % str(part.get("parte", "tronco"))
-		hurtbox.setup(actor, str(part.get("parte", "tronco")), float(part.get("multiplicador", 1.0)), p_team)
+		hurtbox.setup(body, str(part.get("parte", "tronco")), float(part.get("multiplicador", 1.0)), p_team)
 		var shape := CollisionShape3D.new()
 		shape.name = "Forma"
 		shape.position = part.get("offset", Vector3.ZERO)
@@ -74,5 +74,5 @@ static func build_rig(actor: Node3D, race_id: String, p_team := 0) -> Node3D:
 			shape.shape = box
 		hurtbox.add_child(shape)
 		rig.add_child(hurtbox)
-	actor.add_child(rig)
+	body.add_child(rig)
 	return rig

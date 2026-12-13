@@ -5,6 +5,7 @@ extends Node3D
 ## Nada dos 70 km² é carregado de uma vez.
 
 const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
+const CreatureSpawnerScript := preload("res://world/creatures/creature_spawner.gd")
 const PlayerPanelUI := preload("res://world/ui/player_panel.gd")
 const CombatHUDUI := preload("res://world/ui/combat_hud.gd")
 const PauseMenuUI := preload("res://world/ui/pause_menu.gd")
@@ -70,6 +71,7 @@ func _ready() -> void:
 	_build_waterways()
 	_build_ocean()
 	_build_settlements()
+	_build_creatures()
 	_build_hud()
 	_build_map_overlay()
 	_build_player_panel()
@@ -77,6 +79,11 @@ func _ready() -> void:
 	_build_pause_menu()
 	_build_performance_overlay()
 	Graphics.register_world(_environment, _sun, chunk_manager, settlement_streamer)
+	# Restauração da conta (nuvem) chega assíncrona: aplica no perfil quando o
+	# sinal disparar. Fica em _ready, e não depois de um return, para de fato
+	# ser conectado.
+	if not Account.progress_restored.is_connected(_on_progress_restored):
+		Account.progress_restored.connect(_on_progress_restored)
 
 func _build_config() -> void:
 	config = WorldConfig.new()
@@ -335,6 +342,13 @@ func _build_settlements() -> void:
 	add_child(settlement_streamer)
 	settlement_streamer.setup(world_map, camera_rig)
 
+## Monstros lutáveis ao redor do jogador, por território, com XP.
+func _build_creatures() -> void:
+	var spawner := CreatureSpawnerScript.new()
+	spawner.name = "Criaturas"
+	add_child(spawner)
+	spawner.setup(world_map, camera_rig)
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -510,7 +524,6 @@ func _build_player_combat() -> void:
 ## Direção de mira usada pelos cliques nos slots da HUD.
 func _player_aim() -> Vector3:
 	return player.aim_direction() if player != null else Vector3.FORWARD
-	Account.progress_restored.connect(_on_progress_restored)
 
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:

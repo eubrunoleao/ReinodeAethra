@@ -214,12 +214,12 @@ static func effect_of(id: String) -> Dictionary:
 ## Soma de todos os bônus do catálogo, por atributo (relatório de balanceamento).
 static func total_effect() -> Dictionary:
 	_ensure_built()
-	var total := {}
+	var sum := {}
 	for id in _books:
 		var effect: Dictionary = _books[id].get("efeito", {})
 		for key in effect:
-			total[key] = int(total.get(key, 0)) + int(effect[key])
-	return total
+			sum[key] = int(sum.get(key, 0)) + int(effect[key])
+	return sum
 
 static func is_provisional(id: String) -> bool:
 	var book := get_book(id)
