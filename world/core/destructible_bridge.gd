@@ -103,16 +103,16 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 
 		# Tabuleiro largo de 6 m (3 faixas lado a lado -> passa cavalo + carroça com folga).
 		for lane in [-2.0, 0.0, 2.0]:
-			var lp := p + _side * lane
+			var lp: Vector3 = p + _side * lane
 			HouseFactory.place(bucket, deck_piece, Vector3(lp.x, py, lp.z) - origin_off, _rot)
 		# Guarda-corpos laterais.
 		for edge_s in [-2.95, 2.95]:
-			var rp := p + _side * edge_s
+			var rp: Vector3 = p + _side * edge_s
 			HouseFactory.place_grounded(bucket, rail_piece, Vector3(rp.x, py, rp.z) - origin_off, rail_rot)
 		# Pilares descendo até o leito do cânion a cada 6 m.
 		if i % 3 == 0:
 			for pier_s in [-2.55, 2.55]:
-				var pp := p + _side * pier_s
+				var pp: Vector3 = p + _side * pier_s
 				var bed := world_map.get_height(pp.x, pp.z)
 				var pier_h := clampf(py - bed + 2.0, 3.0, 36.0)
 				HouseFactory.place_scaled_xyz(bucket, pier_piece,
@@ -141,9 +141,9 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	var abut_mid_b := p_break_b.lerp(p_end, 0.5)
 	abut_colliders.append({"pos": Vector3(abut_mid_b.x, _deck_y + 0.12, abut_mid_b.z), "size": Vector3(6.2, 0.45, abut_len_b + 0.8), "rot": _rot})
 	for edge_s in [-3.0, 3.0]:
-		var ra := Vector3(abut_mid_a.x, _deck_y + 0.85, abut_mid_a.z) + _side * edge_s
+		var ra: Vector3 = Vector3(abut_mid_a.x, _deck_y + 0.85, abut_mid_a.z) + _side * edge_s
 		abut_colliders.append({"pos": ra, "size": Vector3(0.3, 1.1, abut_len_a), "rot": _rot})
-		var rb := Vector3(abut_mid_b.x, _deck_y + 0.85, abut_mid_b.z) + _side * edge_s
+		var rb: Vector3 = Vector3(abut_mid_b.x, _deck_y + 0.85, abut_mid_b.z) + _side * edge_s
 		abut_colliders.append({"pos": rb, "size": Vector3(0.3, 1.1, abut_len_b), "rot": _rot})
 
 	var abut_root := Node3D.new()
@@ -176,7 +176,7 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 		var rbox := BoxShape3D.new()
 		rbox.size = Vector3(0.32, 1.15, _central_len)
 		rc.shape = rbox
-		var rp := Vector3(span_mid.x, _deck_y + 1.15, span_mid.z) + _side * edge_s
+		var rp: Vector3 = Vector3(span_mid.x, _deck_y + 1.15, span_mid.z) + _side * edge_s
 		rc.position = rp
 		rc.rotation.y = _rot
 		_span_body.add_child(rc)
@@ -241,7 +241,7 @@ func _build_approach_ramp(world_map: WorldMap, placements: Array, colliders: Arr
 		var p := rim_pos.lerp(outer, t)
 		var py := lerpf(h_inner, h_outer, t)
 		for lane in [-2.0, 0.0, 2.0]:
-			var lp := p + _side * lane
+			var lp: Vector3 = p + _side * lane
 			HouseFactory.place(placements, deck_piece, Vector3(lp.x, py, lp.z), _rot)
 	var mid := rim_pos.lerp(outer, 0.5)
 	var slope_len := sqrt(ramp_len * ramp_len + dy * dy)
@@ -292,7 +292,7 @@ func _collapse() -> void:
 		_hurtbox.set_deferred("monitorable", false)
 	# Efeito dramático de desabamento: tábuas e vigas caindo no cânion + poeira.
 	for k in [-0.35, 0.0, 0.35]:
-		var bp := _span_base_pos + _dir * (_central_len * k) + Vector3(0.0, 0.8, 0.0)
+		var bp: Vector3 = _span_base_pos + _dir * (_central_len * k) + Vector3(0.0, 0.8, 0.0)
 		SpellVFX.sparkle_burst(self, bp, Color(0.88, 0.66, 0.40), 14, "spark")
 		SpellVFX.glow_sprite(self, bp, "glow", Color(0.85, 0.72, 0.50, 0.85), 3.6, 0.45, 0.8)
 	_spawn_collapse_debris()
