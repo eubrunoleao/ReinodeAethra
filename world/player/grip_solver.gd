@@ -23,48 +23,51 @@ const FINGERS := {
 ## à superfície. weight 0 desliga; 1 fecha o quanto a geometria permitir.
 static func curl_fingers(skeleton: Skeleton3D, side: String, handle_from: Vector3,
 		handle_to: Vector3, handle_radius: float, weight: float,
-		max_step_degrees := 9.0) -> void:
+		max_step_degrees := 30.0) -> void:
 	if skeleton == null or weight <= 0.01:
 		return
-	for finger in FINGERS:
-		var chain: Array[int] = []
-		for base in FINGERS[finger]:
-			var index := skeleton.find_bone(str(base) + "_" + side)
-			if index >= 0:
-				chain.append(index)
-		if chain.size() < 2:
-			continue
-		var tip_index: int = chain[chain.size() - 1]
-		var finger_weight := weight * (0.55 if finger == "thumb" else 1.0)
-		var max_step := deg_to_rad(max_step_degrees) * finger_weight
-		for slot in range(chain.size() - 1, -1, -1):
-			var joint_index: int = chain[slot]
-			var joint := skeleton.get_bone_global_pose(joint_index)
-			var tip := skeleton.get_bone_global_pose(tip_index).origin
-			var closest := Geometry3D.get_closest_point_to_segment(tip, handle_from, handle_to)
-			var radial := tip - closest
-			if radial.length() < 0.0001:
-				radial = joint.origin - closest
-			if radial.length() < 0.0001:
+	# A animação reinicia os dedos a cada quadro, então o CCD precisa
+	# convergir dentro do MESMO quadro (várias passadas).
+	for pass_index in 3:
+		for finger in FINGERS:
+			var chain: Array[int] = []
+			for base in FINGERS[finger]:
+				var index := skeleton.find_bone(str(base) + "_" + side)
+				if index >= 0:
+					chain.append(index)
+			if chain.size() < 2:
 				continue
-			var target := closest + radial.normalized() * handle_radius
-			var from := tip - joint.origin
-			var to := target - joint.origin
-			if from.length() < 0.0001 or to.length() < 0.0001:
-				continue
-			var axis := from.cross(to)
-			if axis.length() < 0.0001:
-				continue
-			var angle := clampf(from.angle_to(to), -max_step, max_step)
-			if absf(angle) < 0.0001:
-				continue
-			var rotation := Basis(axis.normalized(), angle)
-			var parent_basis := Basis.IDENTITY
-			var parent_index := skeleton.get_bone_parent(joint_index)
-			if parent_index >= 0:
-				parent_basis = skeleton.get_bone_global_pose(parent_index).basis
-			var new_local := parent_basis.inverse() * (rotation * joint.basis)
-			skeleton.set_bone_pose_rotation(joint_index, new_local.get_rotation_quaternion())
+			var tip_index: int = chain[chain.size() - 1]
+			var finger_weight := weight * (0.55 if finger == "thumb" else 1.0)
+			var max_step := deg_to_rad(max_step_degrees) * finger_weight
+			for slot in range(chain.size() - 1, -1, -1):
+				var joint_index: int = chain[slot]
+				var joint := skeleton.get_bone_global_pose(joint_index)
+				var tip := skeleton.get_bone_global_pose(tip_index).origin
+				var closest := Geometry3D.get_closest_point_to_segment(tip, handle_from, handle_to)
+				var radial := tip - closest
+				if radial.length() < 0.0001:
+					radial = joint.origin - closest
+				if radial.length() < 0.0001:
+					continue
+				var target := closest + radial.normalized() * handle_radius
+				var from := tip - joint.origin
+				var to := target - joint.origin
+				if from.length() < 0.0001 or to.length() < 0.0001:
+					continue
+				var axis := from.cross(to)
+				if axis.length() < 0.0001:
+					continue
+				var angle := clampf(from.angle_to(to), -max_step, max_step)
+				if absf(angle) < 0.0001:
+					continue
+				var rotation := Basis(axis.normalized(), angle)
+				var parent_basis := Basis.IDENTITY
+				var parent_index := skeleton.get_bone_parent(joint_index)
+				if parent_index >= 0:
+					parent_basis = skeleton.get_bone_global_pose(parent_index).basis
+				var new_local := parent_basis.inverse() * (rotation * joint.basis)
+				skeleton.set_bone_pose_rotation(joint_index, new_local.get_rotation_quaternion())
 
 ## IK analítico de dois ossos: coloca a origem do osso final em target,
 ## mantendo o cotovelo no lado indicado por pole. weight mistura com a pose

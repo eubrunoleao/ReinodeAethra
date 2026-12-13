@@ -8,4 +8,4 @@ WARNING: The local variable "basis" is shadowing an already-declared property in
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
 [MCPRuntimeServer] listening on 127.0.0.1:6571
 [MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
-GRIP_AUDIT_DONE falhas=60 verificacoes=510
+GRIP_AUDIT_DONE falhas=22 verificacoes=486

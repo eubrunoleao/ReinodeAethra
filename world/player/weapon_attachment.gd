@@ -125,6 +125,10 @@ var _last_ik_pole := Vector3.ZERO
 var _last_ik_target := Vector3.ZERO
 ## Diagnóstico: erro entre a palma de apoio e o ponto desejado no cabo.
 var _last_ik_error := 0.0
+## Diagnóstico: erro entre o punho e o alvo já limitado ao alcance.
+var _last_ik_wrist_error := 0.0
+## Diagnóstico: o alvo desejado ficou além do alcance do braço.
+var _last_ik_clamped := false
 
 func setup(actor: Node, p_profile: PlayerProfile) -> void:
 	profile = p_profile
@@ -187,6 +191,14 @@ func attached_model_count() -> int:
 ## Erro da última solução de IK (metros). Útil para QA.
 func secondary_ik_error() -> float:
 	return _last_ik_error
+
+## Erro do punho em relação ao alvo já limitado ao alcance.
+func secondary_ik_wrist_error() -> float:
+	return _last_ik_wrist_error
+
+## O alvo desejado ficou além do alcance do braço?
+func secondary_ik_clamped() -> bool:
+	return _last_ik_clamped
 
 # --- Fixação ---------------------------------------------------------------
 
@@ -322,17 +334,19 @@ func _update_ik(delta: float) -> void:
 	var pole := shoulder + body.x.normalized() * 0.55 * outward \
 		- body.z.normalized() * 0.20 - Vector3.UP * 0.12
 	_last_ik_pole = pole
-	for iteration in 2:
+	for iteration in 4:
 		var hand_pos := _bone_world("hand_" + side)
 		var middle_pos := _bone_world("middle_01_" + side)
 		var wrist_target := desired_palm - (middle_pos - hand_pos)
 		var elbow := _bone_world("lowerarm_" + side)
 		var reach := (elbow - shoulder).length() + (hand_pos - elbow).length()
 		var to_target := wrist_target - shoulder
-		if to_target.length() > reach * 0.97 and to_target.length() > 0.0001:
+		_last_ik_clamped = to_target.length() > reach * 0.97
+		if _last_ik_clamped and to_target.length() > 0.0001:
 			wrist_target = shoulder + to_target.normalized() * reach * 0.97
 		GripSolver.solve_two_bone(_skeleton, "upperarm_" + side, "lowerarm_" + side,
 			"hand_" + side, wrist_target, pole, _ik_weight)
+		_last_ik_wrist_error = _bone_world("hand_" + side).distance_to(wrist_target)
 	_last_ik_target = desired_palm
 	_last_ik_error = _bone_world("middle_01_" + side).distance_to(desired_palm)
 

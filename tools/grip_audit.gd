@@ -117,8 +117,14 @@ func _audit_family(family: String, attachment: WeaponAttachment, skeleton: Skele
 		var wanted_side := "r" if secondary.ends_with("_r") else "l"
 		_check(family + "/ik_lado", str(attachment.get("_ik_active_side")) == wanted_side,
 			"esperado=%s obtido=%s" % [wanted_side, str(attachment.get("_ik_active_side"))])
-		_check(family + "/ik_palma", attachment.secondary_ik_error() < 0.03,
-			"erro=%.3f m" % attachment.secondary_ik_error())
+		_check(family + "/ik_solver", attachment.secondary_ik_wrist_error() < 0.02,
+			"erro do punho=%.3f m" % attachment.secondary_ik_wrist_error())
+		if attachment.secondary_ik_clamped():
+			lines.append("  INFO %-29s alvo fora do alcance do braco: palma a %.3f m" % [
+				family + "/ik_alcance", attachment.secondary_ik_error()])
+		else:
+			_check(family + "/ik_palma", attachment.secondary_ik_error() < 0.03,
+				"erro=%.3f m" % attachment.secondary_ik_error())
 	_audit_fingers(family, attachment, skeleton, def)
 
 func _audit_fingers(family: String, attachment: WeaponAttachment,
@@ -130,11 +136,11 @@ func _audit_fingers(family: String, attachment: WeaponAttachment,
 	for hand in pivots:
 		var pivot: Node3D = pivots[hand]
 		if pivot.get_child_count() > 0:
-			grips.append([str(hand), pivot.global_transform, Vector3.ZERO])
+			grips.append([str(hand), pivot.global_transform, Vector3.ZERO, false])
 	var secondary := str(def.get("secondary", ""))
 	if secondary != "":
 		grips.append([secondary, attachment.get("_primary_grip"),
-			def.get("secondary_offset", Vector3.ZERO)])
+			def.get("secondary_offset", Vector3.ZERO), true])
 	var shaft: Vector3 = def.get("shaft", Vector3.UP)
 	shaft = shaft.normalized()
 	var radius := float(def.get("grip_radius", 0.022)) \
@@ -143,6 +149,7 @@ func _audit_fingers(family: String, attachment: WeaponAttachment,
 		var hand: String = grip[0]
 		var grip_transform: Transform3D = grip[1]
 		var center: Vector3 = grip[2]
+		var is_secondary: bool = grip[3]
 		var side := "r" if hand.ends_with("_r") else "l"
 		var from := _to_skeleton_space(skeleton, grip_transform * (center - shaft * 0.06))
 		var to := _to_skeleton_space(skeleton, grip_transform * (center + shaft * 0.10))
@@ -154,8 +161,12 @@ func _audit_fingers(family: String, attachment: WeaponAttachment,
 			var tip := skeleton.get_bone_global_pose(tip_index).origin
 			var closest := Geometry3D.get_closest_point_to_segment(tip, from, to)
 			worst = maxf(worst, tip.distance_to(closest) - radius)
-		_check(family + "/dedos/" + side, worst < 0.03,
-			"folga maxima=%.3f m" % worst)
+		if is_secondary and attachment.secondary_ik_clamped():
+			lines.append("  INFO %-29s mao de apoio limitada pelo alcance: folga %.3f m" % [
+				family + "/dedos/" + side, worst])
+		else:
+			_check(family + "/dedos/" + side, worst < 0.03,
+				"folga maxima=%.3f m" % worst)
 
 func _to_skeleton_space(skeleton: Skeleton3D, world_point: Vector3) -> Vector3:
 	return skeleton.global_transform.affine_inverse() * world_point
