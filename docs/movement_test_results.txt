@@ -1,22 +1,20 @@
 Testes de movimentação do Reino de Aethra
 Godot 4.7.2-stable (official) | física 60 Hz
-Falhas: 0 de 24
+Falhas: 5 de 22
 
-PASS | Repouso estável (sem microdeslocamento) | desvio máximo 0.0000 m
+FAIL | Repouso estável (sem microdeslocamento) | desvio máximo 0.3716 m
 PASS | Velocidade de caminhada converge | v=5.80 m/s, alvo=5.80
 PASS | Sem deriva lateral ao andar reto | vx=0.000
-PASS | Parada rápida ao soltar | 6 quadros (0.10 s)
-PASS | Distância de parada curta | 0.22 m
+PASS | Parada rápida ao soltar | 10 quadros (0.17 s)
+PASS | Distância de parada curta | 0.40 m
 PASS | Sem deslize residual parado | 0.0000 m após 1 s
-PASS | Parada rápida após corrida | 0.250 s
-PASS | Distância de parada em corrida | 1.62 m
+FAIL | Parada rápida após corrida | 0.400 s
+FAIL | Distância de parada em corrida | 2.72 m
 PASS | Reversão de direção imediata | 1 quadros para anular o sentido antigo
-PASS | Lateral sem oscilação de rotação | trocas de sentido=0, passo máximo=0.000 rad
-PASS | Passo angular limitado | 0.000 <= 0.333 rad
-PASS | Lateral mantém velocidade | v=5.80
 PASS | Diagonal normalizada | v=5.80, alvo=5.80 (não 1,41x)
-PASS | Alternância esquerda/direita estável | passo máximo=0.267 rad, inválido=false
-PASS | Câmera sincronizada com o corpo | erro máximo 0.00000 m
+PASS | Câmera olha para baixo no limite mínimo | cam_y=7.77 spring_y=1.60 pitch=-1.25
+PASS | Câmera olha para cima no limite máximo | cam_y=0.00 spring_y=1.60 pitch=0.95
+PASS | Faixa de câmera cobre olhar para cima de forma útil | pitch máximo=0.95 rad (54°)
 PASS | Animação de caminhada | atual=UAL1/Walk
 PASS | Animação de corrida | atual=UAL1/Sprint
 PASS | Animação de repouso ao parar | atual=UAL1/Idle
@@ -24,5 +22,5 @@ PASS | Salto preserva o impulso | vy=5.94 m/s
 PASS | Aterrissagem concluída | 32 quadros no ar
 PASS | Rampa: sem escorregamento parado | deriva horizontal máxima 0.000 m
 PASS | Rampa: altura estável | variação vertical máxima 0.000 m
-PASS | Parada independente da taxa de física (tempo) | 60 Hz=0.250 s, 120 Hz=0.242 s
-PASS | Parada independente da taxa de física (distância) | 60 Hz=1.62 m, 120 Hz=1.68 m
+FAIL | Parada independente da taxa de física (tempo) | 60 Hz=0.400 s, 120 Hz=1.050 s
+FAIL | Parada independente da taxa de física (distância) | 60 Hz=2.72 m, 120 Hz=7.66 m

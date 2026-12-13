@@ -336,7 +336,7 @@ func _update_ik(delta: float) -> void:
 	var outward := 1.0 if side == "l" else -1.0
 	var pole := shoulder + Vector3(0.55 * outward, -0.12, -0.20)
 	_last_ik_pole = pole
-	for iteration in 4:
+	for _iteration in 4:
 		var hand_pos := _bone_pose("hand_" + side).origin
 		var middle_pos := _bone_pose("middle_01_" + side).origin
 		var wrist_target := desired_palm_local - (middle_pos - hand_pos)

@@ -28,7 +28,7 @@ static func curl_fingers(skeleton: Skeleton3D, side: String, handle_from: Vector
 		return
 	# A animação reinicia os dedos a cada quadro, então o CCD precisa
 	# convergir dentro do MESMO quadro (várias passadas).
-	for pass_index in 4:
+	for _pass in 4:
 		for finger in FINGERS:
 			var chain: Array[int] = []
 			for base in FINGERS[finger]:

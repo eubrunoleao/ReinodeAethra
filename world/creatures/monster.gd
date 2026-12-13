@@ -12,6 +12,9 @@ extends CharacterBody3D
 @export var monster_race := "humano"
 ## Quando > 0, substitui a vida calculada pelo Fighter (usado pelo spawner).
 @export var max_health := 0
+## Arma empunhada pela criatura (id de CombatData) e estilo de animação.
+@export var weapon_id := ""
+@export var monster_style := "feral"
 
 var _home := Vector3.ZERO
 var _attack_cd := 0.0
@@ -47,7 +50,7 @@ func _setup_animator() -> void:
 	_animator = MonsterAnimator.new()
 	_animator.name = "Animator"
 	add_child(_animator)
-	if not _animator.setup(_visual):
+	if not _animator.setup(_visual, weapon_id, monster_style):
 		_animator.queue_free()
 		_animator = null
 

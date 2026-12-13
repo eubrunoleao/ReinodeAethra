@@ -128,6 +128,7 @@ func _run_tests() -> void:
 	await _stage("diagonal", _test_diagonal)
 	await _stage("alternation", _test_direction_alternation)
 	await _stage("camera", _test_camera_sync)
+	await _stage("camera_pitch", _test_camera_pitch_range)
 	await _stage("animation", _test_animation_states)
 	await _stage("jump", _test_jump)
 	await _stage("slope", _test_slope)
@@ -299,6 +300,25 @@ func _test_camera_sync() -> void:
 		"erro máximo %.5f m" % max_error)
 	_release_all()
 	await _frames(20)
+
+## A câmera precisa alcançar os dois extremos: acima do corpo (olhando para
+## baixo) e abaixo dele (olhando para cima). Se o sentido inverter, o jogador
+## perde um dos lados.
+func _test_camera_pitch_range() -> void:
+	await _reset_player()
+	var cam := player.get("_cam") as Camera3D
+	var down_pitch: float = player.camera_pitch_min
+	var up_pitch: float = player.camera_pitch_max
+	spring.rotation.x = down_pitch
+	await _frames(4)
+	_check("Câmera olha para baixo no limite mínimo", cam.global_position.y > spring.global_position.y,
+		"cam_y=%.2f spring_y=%.2f pitch=%.2f" % [cam.global_position.y, spring.global_position.y, down_pitch])
+	spring.rotation.x = up_pitch
+	await _frames(4)
+	_check("Câmera olha para cima no limite máximo", cam.global_position.y < spring.global_position.y,
+		"cam_y=%.2f spring_y=%.2f pitch=%.2f" % [cam.global_position.y, spring.global_position.y, up_pitch])
+	_check("Faixa de câmera cobre olhar para cima de forma útil", up_pitch >= 0.7,
+		"pitch máximo=%.2f rad (%.0f°)" % [up_pitch, rad_to_deg(up_pitch)])
 
 func _test_animation_states() -> void:
 	await _reset_player()

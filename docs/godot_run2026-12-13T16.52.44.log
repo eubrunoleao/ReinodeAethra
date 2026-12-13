@@ -1,0 +1,66 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6571
+[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _test_idle_stability (res://tools/test_movement.gd:144)
+       [2] _stage (res://tools/test_movement.gd:141)
+       [3] _run_tests (res://tools/test_movement.gd:122)
+       [4] _ready (res://tools/test_movement.gd:35)
+       [5] _frames (res://tools/test_movement.gd:77)
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _test_walk_and_drift (res://tools/test_movement.gd:155)
+       [2] _stage (res://tools/test_movement.gd:141)
+       [3] _run_tests (res://tools/test_movement.gd:123)
+       [4] _stage (res://tools/test_movement.gd:141)
+       [5] _test_idle_stability (res://tools/test_movement.gd:151)
+       [6] _frames (res://tools/test_movement.gd:77)
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _test_stop (res://tools/test_movement.gd:167)
+       [2] _stage (res://tools/test_movement.gd:141)
+       [3] _run_tests (res://tools/test_movement.gd:124)
+       [4] _stage (res://tools/test_movement.gd:141)
+       [5] _test_walk_and_drift (res://tools/test_movement.gd:164)
+       [6] _frames (res://tools/test_movement.gd:77)
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _measure_sprint_stop (res://tools/test_movement.gd:186)
+       [2] _test_sprint_stop (res://tools/test_movement.gd:200)
+       [3] _stage (res://tools/test_movement.gd:141)
+       [4] _run_tests (res://tools/test_movement.gd:125)
+       [5] _stage (res://tools/test_movement.gd:141)
+       [6] _test_stop (res://tools/test_movement.gd:182)
+       [7] _frames (res://tools/test_movement.gd:77)
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _test_reversal (res://tools/test_movement.gd:207)
+       [2] _stage (res://tools/test_movement.gd:141)
+       [3] _run_tests (res://tools/test_movement.gd:126)
+       [4] _stage (res://tools/test_movement.gd:141)
+       [5] _test_sprint_stop (res://tools/test_movement.gd:203)
+       [6] _measure_sprint_stop (res://tools/test_movement.gd:197)
+       [7] _frames (res://tools/test_movement.gd:77)
+SCRIPT ERROR: Invalid call. Nonexistent function 'teleport_to' in base 'CharacterBody3D (PlayerController)'.
+   at: _reset_player (res://tools/test_movement.gd:92)
+   GDScript backtrace (most recent call first):
+       [0] _reset_player (res://tools/test_movement.gd:92)
+       [1] _test_lateral (res://tools/test_movement.gd:224)
+       [2] _stage (res://tools/test_movement.gd:141)
+       [3] _run_tests (res://tools/test_movement.gd:127)
+       [4] _stage (res://tools/test_movement.gd:141)
+       [5] _test_reversal (res://tools/test_movement.gd:221)
+       [6] _frames (res://tools/test_movement.gd:77)

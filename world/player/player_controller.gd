@@ -14,6 +14,12 @@ extends CharacterBody3D
 @export var air_acceleration := 14.0
 @export var mouse_sensitivity := 0.003
 @export var camera_distance := 6.5
+## Limites verticais da câmera, em radianos, aplicados à rotação X do SpringArm.
+## Valores negativos deixam a câmera acima do corpo (olhando para baixo);
+## valores positivos a colocam abaixo (olhando para cima). O mínimo permite
+## uma visão quase de cima; o máximo permite erguer o olhar ~54°.
+@export var camera_pitch_min := -1.25
+@export var camera_pitch_max := 0.95
 @export var blink_distance := 3.0
 @export var blink_cooldown := 0.5
 ## Correção de orientação do modelo (glTF exporta olhando +Z; Godot usa -Z).
@@ -100,7 +106,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _captured else Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and _captured:
 		_yaw -= event.relative.x * Settings.mouse_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.25, 0.15)
+		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity,
+			camera_pitch_min, camera_pitch_max)
 		_spring.rotation = Vector3(_pitch, _yaw, 0.0)
 
 func _physics_process(delta: float) -> void:

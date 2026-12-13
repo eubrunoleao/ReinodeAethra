@@ -1,7 +1,0 @@
-skeleton=Skeleton3D:<Skeleton3D#73131886272> anim=AnimationPlayer:<AnimationPlayer#73232549580>
-no_arvore=true obtem_skeleton=Skeleton3D:<Skeleton3D#73131886272> modo=1
-influencia=1.00 ativo=true processa_interno=true fisico_interno=false
-idle mudou=false antes=(0.445191, -0.549369, 0.445194, 0.549365) depois=(0.445191, -0.549369, 0.445194, 0.549365)
-manual mudou=false
-forcado mudou=false interno=true
-nativo adicionado

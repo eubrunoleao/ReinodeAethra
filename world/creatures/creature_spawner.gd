@@ -14,12 +14,14 @@ var despawn_radius := 130.0
 var _timer := 0.0
 var _rng := RandomNumberGenerator.new()
 
-## Criaturas por bioma (GLB do Bestiário + atributos).
+## Criaturas por bioma (GLB do Bestiário + atributos + arma e estilo).
 const CREATURES := [
 	{"path": "res://assets/packs/bestiary/GLB/Imp.glb", "nome": "Diabrete",
-		"hp": 26, "dano": 6, "xp": 12, "vel": 3.6, "escala": 1.0, "yaw": 0.0},
+		"hp": 26, "dano": 6, "xp": 12, "vel": 3.6, "escala": 1.0, "yaw": 0.0,
+		"arma": "adagas", "estilo": "agil"},
 	{"path": "res://assets/packs/bestiary/GLB/Puglin.glb", "nome": "Puglin",
-		"hp": 42, "dano": 9, "xp": 20, "vel": 2.8, "escala": 1.15, "yaw": 0.0},
+		"hp": 42, "dano": 9, "xp": 20, "vel": 2.8, "escala": 1.15, "yaw": 0.0,
+		"arma": "clava", "estilo": "bruto"},
 ]
 
 func setup(map: WorldMap, p_target: Node3D) -> void:
@@ -70,6 +72,8 @@ func _spawn_at(pos: Vector3) -> void:
 	body.set("attack_damage", int(def["dano"]))
 	body.set("xp_reward", int(def["xp"]))
 	body.set("move_speed", float(def["vel"]))
+	body.set("weapon_id", str(def.get("arma", "")))
+	body.set("monster_style", str(def.get("estilo", "feral")))
 	var visual: Node3D = scene.instantiate()
 	var s: float = def["escala"]
 	visual.scale = Vector3(s, s, s)
