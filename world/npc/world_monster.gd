@@ -38,6 +38,15 @@ var _lunge_t := 0.0
 var _respawn_timer := 0.0
 var _rng := RandomNumberGenerator.new()
 
+# Articulação dedicada de crocodilo (natação, caminhada reptiliana, cauda e mordida).
+var _croc_in_water := false
+var _croc_jaw: Node3D
+var _croc_tail_1: Node3D
+var _croc_tail_2: Node3D
+var _croc_legs: Dictionary = {}
+
+static var _croc_meshes: Dictionary = {}
+
 func setup_monster(p_species: String, p_name: String, p_variant: int, p_level: int,
 		p_map: WorldMap, p_xp: int = 35, p_scale: float = 1.0, p_ancient_id: String = "") -> void:
 	species = p_species
@@ -55,6 +64,13 @@ func setup_monster(p_species: String, p_name: String, p_variant: int, p_level: i
 		leash_radius = 48.0
 		attack_range = 3.2
 		respawn_time = 120.0
+	elif species == "Crocodile":
+		aggro_radius = 26.0
+		leash_radius = 48.0
+		attack_range = 2.75 * visual_scale
+		move_speed = 5.4
+		attack_damage = (10.5 + float(monster_level) * 2.1)
+		respawn_time = 30.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -66,18 +82,19 @@ func _ready() -> void:
 	add_to_group("monster")
 	add_to_group("combat_target")
 
-	# Cápsula de colisão proporcional ao modelo (Imp ~1,68 m, Puglin ~0,93 m).
+	# Cápsula de colisão proporcional ao modelo (Imp ~1,68 m, Puglin ~0,93 m, Crocodilo ~3,6 m).
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	var is_imp := species == "Imp"
-	cap.radius = (0.45 if is_imp else 0.42) * visual_scale
-	cap.height = (1.60 if is_imp else 1.05) * visual_scale
+	var is_croc := species == "Crocodile"
+	cap.radius = (0.62 if is_croc else (0.45 if is_imp else 0.42)) * visual_scale
+	cap.height = (1.30 if is_croc else (1.60 if is_imp else 1.05)) * visual_scale
 	col.shape = cap
 	col.position = Vector3(0.0, cap.height * 0.5, 0.0)
 	add_child(col)
 
 	_build_visual()
-	_build_label((1.95 if is_imp else 1.35) * visual_scale)
+	_build_label((1.55 if is_croc else (1.95 if is_imp else 1.35)) * visual_scale)
 	_build_combat()
 	_pick_patrol()
 
@@ -85,6 +102,9 @@ func _build_visual() -> void:
 	_visual_pivot = Node3D.new()
 	_visual_pivot.name = "Visual"
 	add_child(_visual_pivot)
+	if species == "Crocodile":
+		_build_crocodile_visual()
+		return
 	var path := BESTIARY_GLB + species + ".glb"
 	var scene := AssetLoader.load_scene(path)
 	if scene == null:
@@ -99,6 +119,148 @@ func _build_visual() -> void:
 			var tex: Texture2D = load(tex_path)
 			if tex != null:
 				_apply_variant_texture(model, tex)
+
+## Malhas compartilhadas de crocodilo estilizado (baixo custo de GPU mesmo com 25+ no cânion).
+static func _ensure_croc_meshes() -> void:
+	if not _croc_meshes.is_empty():
+		return
+	var specs := {
+		"torso": Vector3(0.76, 0.36, 1.48),
+		"belly": Vector3(0.64, 0.14, 1.38),
+		"scute": Vector3(0.14, 0.14, 0.22),
+		"head": Vector3(0.56, 0.26, 0.46),
+		"snout_top": Vector3(0.38, 0.14, 0.78),
+		"snout_bot": Vector3(0.34, 0.10, 0.72),
+		"tooth": Vector3(0.045, 0.09, 0.045),
+		"eye_bump": Vector3(0.14, 0.11, 0.15),
+		"eye": Vector3(0.07, 0.07, 0.08),
+		"tail_1": Vector3(0.46, 0.26, 0.92),
+		"tail_2": Vector3(0.24, 0.18, 0.98),
+		"leg": Vector3(0.22, 0.34, 0.26),
+		"foot": Vector3(0.26, 0.08, 0.34),
+	}
+	for k in specs:
+		var b := BoxMesh.new()
+		b.size = specs[k]
+		_croc_meshes[k] = b
+
+func _croc_part(parent: Node3D, key: String, mat: Material, pos: Vector3,
+		rot: Vector3 = Vector3.ZERO, cast_shadow: bool = false) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _croc_meshes[key] as Mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	mi.visibility_range_end = 160.0
+	parent.add_child(mi)
+	return mi
+
+## Constrói crocodilo 3D articulado (~3,6 m, olhando +Z): tronco couraçado, placas dorsais,
+## mandíbula articulada com presas, olhos reptilianos, 4 patas e cauda em 2 segmentos.
+func _build_crocodile_visual() -> void:
+	_ensure_croc_meshes()
+	var scale_col := Color("#2a4626")
+	var ridge_col := Color("#1c2f19")
+	var belly_col := Color("#9d9572")
+	var eye_col := Color(1.0, 0.84, 0.12)
+	if variant_index == 2:
+		scale_col = Color("#24391c")
+		ridge_col = Color("#182612")
+		belly_col = Color("#7e8a5c")
+		eye_col = Color(0.75, 1.0, 0.18)
+	elif variant_index == 3:
+		scale_col = Color("#3a4a3c")
+		ridge_col = Color("#6e756a")
+		belly_col = Color("#b8b29c")
+		eye_col = Color(1.0, 0.48, 0.12)
+
+	var scale_mat := StandardMaterial3D.new()
+	scale_mat.albedo_color = scale_col
+	scale_mat.roughness = 0.78
+	scale_mat.metallic_specular = 0.16
+
+	var ridge_mat := StandardMaterial3D.new()
+	ridge_mat.albedo_color = ridge_col
+	ridge_mat.roughness = 0.88
+
+	var belly_mat := StandardMaterial3D.new()
+	belly_mat.albedo_color = belly_col
+	belly_mat.roughness = 0.85
+
+	var tooth_mat := StandardMaterial3D.new()
+	tooth_mat.albedo_color = Color("#f0ebd8")
+	tooth_mat.roughness = 0.45
+
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = eye_col
+	eye_mat.emission_enabled = true
+	eye_mat.emission = eye_col
+	eye_mat.emission_energy_multiplier = 1.4
+
+	var root := Node3D.new()
+	root.name = "CrocodiloRig"
+	root.scale = Vector3(visual_scale, visual_scale, visual_scale)
+	root.position.y = 0.36 * visual_scale
+	_visual_pivot.add_child(root)
+
+	# Corpo couraçado + barriga + cristas dorsais (osteodermas).
+	_croc_part(root, "torso", scale_mat, Vector3.ZERO, Vector3.ZERO, true)
+	_croc_part(root, "belly", belly_mat, Vector3(0.0, -0.17, 0.0))
+	for iz in [-0.52, -0.26, 0.0, 0.26, 0.52]:
+		_croc_part(root, "scute", ridge_mat, Vector3(-0.18, 0.20, iz))
+		_croc_part(root, "scute", ridge_mat, Vector3(0.18, 0.20, iz))
+
+	# Cabeça + focinho superior + olhos reptilianos + presas superiores.
+	_croc_part(root, "head", scale_mat, Vector3(0.0, 0.05, 0.90))
+	_croc_part(root, "snout_top", scale_mat, Vector3(0.0, 0.04, 1.46))
+	for sx in [-1.0, 1.0]:
+		_croc_part(root, "eye_bump", ridge_mat, Vector3(sx * 0.21, 0.19, 0.96))
+		_croc_part(root, "eye", eye_mat, Vector3(sx * 0.23, 0.21, 1.01))
+		for tz in [1.20, 1.42, 1.64, 1.80]:
+			_croc_part(root, "tooth", tooth_mat, Vector3(sx * 0.16, -0.05, tz))
+
+	# Mandíbula inferior articulada (abre e fecha com estalo na mordida!).
+	_croc_jaw = Node3D.new()
+	_croc_jaw.position = Vector3(0.0, -0.04, 0.98)
+	root.add_child(_croc_jaw)
+	_croc_part(_croc_jaw, "snout_bot", belly_mat, Vector3(0.0, -0.04, 0.44))
+	for sx in [-1.0, 1.0]:
+		for tz in [0.24, 0.48, 0.70]:
+			_croc_part(_croc_jaw, "tooth", tooth_mat, Vector3(sx * 0.14, 0.03, tz))
+
+	# Cauda articulada em 2 segmentos (chicoteia na água e na corrida).
+	_croc_tail_1 = Node3D.new()
+	_croc_tail_1.position = Vector3(0.0, -0.02, -0.74)
+	root.add_child(_croc_tail_1)
+	_croc_part(_croc_tail_1, "tail_1", scale_mat, Vector3(0.0, 0.0, -0.44))
+	_croc_part(_croc_tail_1, "scute", ridge_mat, Vector3(0.0, 0.16, -0.25))
+	_croc_part(_croc_tail_1, "scute", ridge_mat, Vector3(0.0, 0.15, -0.60))
+
+	_croc_tail_2 = Node3D.new()
+	_croc_tail_2.position = Vector3(0.0, -0.01, -0.88)
+	_croc_tail_1.add_child(_croc_tail_2)
+	_croc_part(_croc_tail_2, "tail_2", scale_mat, Vector3(0.0, 0.0, -0.46))
+	_croc_part(_croc_tail_2, "scute", ridge_mat, Vector3(0.0, 0.12, -0.30))
+	_croc_part(_croc_tail_2, "scute", ridge_mat, Vector3(0.0, 0.10, -0.68))
+
+	# 4 Patas reptilianas laterais articuladas.
+	_croc_legs.clear()
+	var leg_defs := {
+		"fl": Vector3(-0.44, -0.06, 0.48),
+		"fr": Vector3(0.44, -0.06, 0.48),
+		"bl": Vector3(-0.44, -0.06, -0.48),
+		"br": Vector3(0.44, -0.06, -0.48),
+	}
+	for lk in leg_defs:
+		var lp := Node3D.new()
+		lp.position = leg_defs[lk]
+		root.add_child(lp)
+		var out_s := -1.0 if lk.ends_with("l") else 1.0
+		_croc_part(lp, "leg", scale_mat, Vector3(out_s * 0.06, -0.14, 0.0), Vector3(0.0, 0.0, out_s * 0.35))
+		_croc_part(lp, "foot", ridge_mat, Vector3(out_s * 0.12, -0.28, 0.08))
+		_croc_legs[lk] = lp
 
 func _apply_variant_texture(node: Node, tex: Texture2D) -> void:
 	if node is MeshInstance3D:
@@ -131,9 +293,21 @@ func _build_combat() -> void:
 	profile.set_level(monster_level)
 	fighter = Fighter.new()
 	fighter.name = "Fighter"
-	fighter.base_health = 320.0 if ancient_id != "" else 45.0
+	fighter.base_health = 320.0 if ancient_id != "" else (70.0 if species == "Crocodile" else 45.0)
 	add_child(fighter)
 	fighter.setup(profile, self, 2, PvpRules.mode("pvp_livre"))
+	if species == "Crocodile" and fighter.hurtbox_rig != null:
+		# Hurtbox horizontal adicional cobrindo todo o corpo/focinho do crocodilo (3,4 m).
+		var hb := Hurtbox.new()
+		hb.name = "Hurtbox_CrocBody"
+		hb.setup(self, "tronco", 1.0, 2)
+		var sh := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(1.15, 0.90, 3.30) * visual_scale
+		sh.shape = bx
+		sh.position = Vector3(0.0, 0.45 * visual_scale, 0.15 * visual_scale)
+		hb.add_child(sh)
+		fighter.hurtbox_rig.add_child(hb)
 	fighter.damage_taken.connect(_on_damage_taken)
 	fighter.health_changed.connect(_on_health_changed)
 	fighter.died.connect(_on_died)
@@ -162,8 +336,13 @@ func _on_died() -> void:
 	_update_label()
 	if _visual_pivot != null:
 		var tw := create_tween()
-		tw.tween_property(_visual_pivot, "rotation:x", -PI * 0.48, 0.35)
-		tw.parallel().tween_property(_visual_pivot, "position:y", -0.25, 0.35)
+		if species == "Crocodile":
+			# Crocodilo morto vira de barriga para cima no rio do cânion.
+			tw.tween_property(_visual_pivot, "rotation:z", PI * 0.92, 0.42)
+			tw.parallel().tween_property(_visual_pivot, "position:y", -0.15, 0.42)
+		else:
+			tw.tween_property(_visual_pivot, "rotation:x", -PI * 0.48, 0.35)
+			tw.parallel().tween_property(_visual_pivot, "position:y", -0.25, 0.35)
 	_grant_player_reward()
 
 func _grant_player_reward() -> void:
@@ -205,6 +384,16 @@ func _respawn() -> void:
 	_pick_patrol()
 
 func _pick_patrol() -> void:
+	if species == "Crocodile" and world_map != null:
+		# Patrulha ao longo do leito alagado do cânion (prefere pontos dentro do rio).
+		for _try in 8:
+			var a := _rng.randf() * TAU
+			var r := _rng.randf_range(5.0, 20.0)
+			var cand := _home + Vector3(cos(a) * r, 0.0, sin(a) * r)
+			if world_map.get_water_level(cand.x, cand.z) != -INF:
+				_patrol_target = cand
+				_patrol_wait = _rng.randf_range(0.8, 2.6)
+				return
 	var a := _rng.randf() * TAU
 	var r := _rng.randf_range(3.0, 10.0)
 	_patrol_target = _home + Vector3(cos(a) * r, 0.0, sin(a) * r)
@@ -223,16 +412,24 @@ func _physics_process(delta: float) -> void:
 	_hit_flash = maxf(_hit_flash - delta, 0.0)
 	_lunge_t = maxf(_lunge_t - delta, 0.0)
 
-	# Segurança de terreno.
+	# Segurança de terreno e flutuabilidade anfíbia (crocodilos nadam na superfície do rio!).
+	_croc_in_water = false
 	if world_map != null:
 		var gh := world_map.get_height(global_position.x, global_position.z)
-		if global_position.y < gh - 3.0:
+		if species == "Crocodile":
+			var wl := world_map.get_water_level(global_position.x, global_position.z)
+			if wl != -INF and wl > gh + 0.35:
+				_croc_in_water = true
+				var target_y := wl - 0.16 * visual_scale
+				velocity.y = clampf((target_y - global_position.y) * 6.0, -4.5, 4.5)
+		if not _croc_in_water and global_position.y < gh - 3.0:
 			global_position.y = gh + 0.5
 			velocity.y = 0.0
-	if not is_on_floor():
-		velocity.y -= 12.0 * delta
-	else:
-		velocity.y = 0.0
+	if not _croc_in_water:
+		if not is_on_floor():
+			velocity.y -= 12.0 * delta
+		else:
+			velocity.y = 0.0
 
 	var target_player := _find_nearby_player()
 	var moving := false
@@ -280,6 +477,11 @@ func _find_nearby_player() -> Node3D:
 	if p == null or not is_instance_valid(p):
 		return null
 	var d := p.global_position.distance_to(global_position)
+	if species == "Crocodile":
+		# Só ataca quando o jogador cai no cânion ou se aproxima da água (não escala paredão vertical!).
+		var dy := absf(p.global_position.y - global_position.y)
+		if dy > 12.0:
+			return null
 	if d <= aggro_radius:
 		return p
 	return null
@@ -300,21 +502,25 @@ func _face_vector(dir: Vector3) -> void:
 	rotation.y = atan2(dir.x, dir.z)
 
 func _perform_attack(target_player: Node3D) -> void:
-	_attack_cd = 1.65
-	_lunge_t = 0.25
+	_attack_cd = 1.35 if species == "Crocodile" else 1.65
+	_lunge_t = 0.30 if species == "Crocodile" else 0.25
 	var pf := target_player.get_node_or_null("Fighter") as Fighter
 	if pf != null and not pf.dead:
 		var dir := (target_player.global_position - global_position).normalized()
 		var elem := "fogo" if species == "Imp" else "fisico"
+		var posture_mult := 1.05 if species == "Crocodile" else 0.7
 		pf.receive_hit({
 			"dano": attack_damage,
-			"postura": attack_damage * 0.7,
+			"postura": attack_damage * posture_mult,
 			"elemento": elem,
 			"origem": "monstro:" + species,
 		}, self, target_player.global_position + Vector3(0.0, 1.0, 0.0), dir)
 
 func _animate_procedural(delta: float, moving: bool) -> void:
 	if _visual_pivot == null:
+		return
+	if species == "Crocodile":
+		_animate_crocodile(delta, moving)
 		return
 	_anim_phase += delta * (9.0 if moving else 2.6)
 	var bob := absf(sin(_anim_phase)) * 0.14 if moving else sin(_anim_phase) * 0.04
@@ -324,3 +530,35 @@ func _animate_procedural(delta: float, moving: bool) -> void:
 	_visual_pivot.position.y = bob
 	_visual_pivot.rotation.z = tilt
 	_visual_pivot.rotation.x = lunge_pitch + recoil_pitch
+
+func _animate_crocodile(delta: float, moving: bool) -> void:
+	var spd := (8.5 if _croc_in_water else 7.2) if moving else 2.2
+	_anim_phase += delta * spd
+	var swim_sway := sin(_anim_phase) * ((0.11 if _croc_in_water else 0.08) if moving else 0.025)
+	var lunge_u := sin((_lunge_t / 0.30) * PI) if _lunge_t > 0.0 else 0.0
+	_visual_pivot.rotation.y = swim_sway
+	_visual_pivot.position.z = lunge_u * 0.55 * visual_scale
+	_visual_pivot.position.y = sin(_anim_phase * 0.7) * (0.04 if _croc_in_water else 0.02)
+	_visual_pivot.rotation.x = -0.14 * lunge_u + (-0.20 if _hit_flash > 0.0 else 0.0)
+
+	# Chicoteamento sinuoso em 2 segmentos da cauda (muito expressivo na água!).
+	if _croc_tail_1 != null:
+		var amp1 := (0.48 if _croc_in_water else 0.30) if moving else 0.12
+		_croc_tail_1.rotation.y = sin(_anim_phase - 0.9) * amp1
+	if _croc_tail_2 != null:
+		var amp2 := (0.62 if _croc_in_water else 0.36) if moving else 0.16
+		_croc_tail_2.rotation.y = sin(_anim_phase - 1.9) * amp2
+
+	# Mandíbula escancara no bote e fecha com estalo (além de abrir ameaçadoramente em perseguição).
+	if _croc_jaw != null:
+		var jaw_open := lunge_u * 0.68 if _lunge_t > 0.0 else (0.16 if moving else 0.05)
+		_croc_jaw.rotation.x = jaw_open
+
+	# Patas remam na água ou caminham em passo diagonal reptiliano no leito/margem.
+	if not _croc_legs.is_empty():
+		var leg_amp := (0.35 if _croc_in_water else 0.65) if moving else 0.05
+		var s := sin(_anim_phase) * leg_amp
+		(_croc_legs["fl"] as Node3D).rotation.x = s
+		(_croc_legs["br"] as Node3D).rotation.x = s
+		(_croc_legs["fr"] as Node3D).rotation.x = -s
+		(_croc_legs["bl"] as Node3D).rotation.x = -s

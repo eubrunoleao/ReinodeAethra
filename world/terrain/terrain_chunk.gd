@@ -238,7 +238,8 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 		_scatter_nodes.append(mmi)
 	_apply_scatter_collision(solids)
 
-## Troncos e rochas sólidos; arbustos, grama e flores continuam atravessáveis.
+## Troncos (cilindro no raio real do tronco) e rochas (caixa rotacionada no AABB real);
+## arbustos, grama e flores continuam atravessáveis.
 func _apply_scatter_collision(solids: Array[Dictionary]) -> void:
 	if solids.is_empty():
 		return
@@ -246,12 +247,23 @@ func _apply_scatter_collision(solids: Array[Dictionary]) -> void:
 	body.name = "ColisaoVegetacao"
 	for p in solids:
 		var shape := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = maxf(float(p["collider_radius"]), 0.15)
-		cyl.height = maxf(float(p["collider_height"]), 1.0)
-		shape.shape = cyl
 		var t: Transform3D = p["transform"]
-		shape.position = t.origin + Vector3(0, cyl.height * 0.5, 0)
+		var yaw: float = float(p.get("yaw", 0.0))
+		var rot_basis := Basis(Vector3.UP, yaw)
+		var local_off: Vector3 = p.get("collider_offset", Vector3.ZERO)
+		if String(p.get("collider_type", "cylinder")) == "box":
+			var box := BoxShape3D.new()
+			var sz: Vector3 = p.get("collider_size", Vector3(2.8, 2.0, 2.6))
+			box.size = Vector3(maxf(sz.x, 0.5), maxf(sz.y, 0.5), maxf(sz.z, 0.5))
+			shape.shape = box
+			shape.position = t.origin + rot_basis * local_off
+			shape.rotation.y = yaw
+		else:
+			var cyl := CylinderShape3D.new()
+			cyl.radius = maxf(float(p["collider_radius"]), 0.22)
+			cyl.height = maxf(float(p["collider_height"]), 1.5)
+			shape.shape = cyl
+			shape.position = t.origin + rot_basis * Vector3(local_off.x, cyl.height * 0.5, local_off.z)
 		body.add_child(shape)
 	_scatter_root.add_child(body)
 	_scatter_nodes.append(body)

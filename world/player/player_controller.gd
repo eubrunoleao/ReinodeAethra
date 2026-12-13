@@ -20,6 +20,9 @@ extends CharacterBody3D
 @export var model_yaw_offset := PI
 
 const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
+const MountRigScript := preload("res://world/player/mount_system.gd")
+
+signal mount_status_changed(message: String)
 
 var _yaw := 0.0
 var _pitch := -0.58
@@ -27,6 +30,11 @@ var _captured := false
 var _spring: SpringArm3D
 var _cam: Camera3D
 var _anim: AnimationPlayer
+var _model_node: Node3D
+var _model_rest_scale := Vector3.ONE
+var _mount_rig
+var mounted := false
+var wagon_attached := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -38,6 +46,8 @@ var _was_on_floor := true
 var _swimming := false
 var _water_level := -INF
 var _magma_tick := 0.0
+var _bog_tick := 0.0
+var _in_bog := false
 ## Trava breve de animação para golpes/troca de arma não serem sobrescritos
 ## pelo ciclo de locomoção em _animate().
 var _action_lock := 0.0
@@ -64,15 +74,78 @@ func _ready() -> void:
 	_spring.top_level = true
 	_spring.spring_length = camera_distance
 	_spring.collision_mask = 1
+	# Esfera real + margem generosa impede a câmera de entrar no chão ao olhar para cima.
+	var cam_shape := SphereShape3D.new()
+	cam_shape.radius = 0.36
+	_spring.shape = cam_shape
+	_spring.margin = 0.28
+	_spring.add_excluded_object(get_rid())
 	add_child(_spring)
 	_cam = Camera3D.new()
+	_cam.near = 0.12
 	_cam.current = true
 	_spring.add_child(_cam)
 	_spring.rotation = Vector3(_pitch, _yaw, 0.0)
 	_spring.global_position = global_position + Vector3(0, 1.6, 0)
 	_anim = _find_anim(self)
+	_model_node = get_node_or_null("Modelo") as Node3D
+	if _model_node != null:
+		_model_rest_scale = _model_node.scale
 	if _anim and _anim.has_animation("UAL1/Idle"):
 		_anim.play("UAL1/Idle")
+
+## Inicializa o cavalo e a carroça engatável depois que world_map é atribuído.
+func setup_mount() -> void:
+	if _mount_rig != null:
+		return
+	_mount_rig = MountRigScript.new()
+	_mount_rig.name = "Montaria"
+	add_child(_mount_rig)
+	_mount_rig.setup(world_map)
+
+func toggle_mount() -> void:
+	if _mount_rig == null:
+		setup_mount()
+	if mounted:
+		_set_mount_state(false, false, "Você desmontou")
+	else:
+		if _swimming:
+			mount_status_changed.emit("Saia da água funda para montar")
+			return
+		_set_mount_state(true, false, "Montaria: Cavalo (%s carroça · %s desmontar)" % [
+			Settings.key_label(&"toggle_wagon"), Settings.key_label(&"toggle_mount")])
+
+func toggle_wagon() -> void:
+	if _mount_rig == null:
+		setup_mount()
+	if not mounted:
+		if _swimming:
+			mount_status_changed.emit("Saia da água funda para chamar a carroça")
+			return
+		_set_mount_state(true, true, "Cavalo com carroça engatada (%s soltar carroça)" % Settings.key_label(&"toggle_wagon"))
+	elif wagon_attached:
+		_set_mount_state(true, false, "Carroça guardada — montando apenas o cavalo")
+	else:
+		_set_mount_state(true, true, "Carroça engatada ao cavalo")
+
+func _set_mount_state(p_mounted: bool, p_wagon: bool, toast_msg: String) -> void:
+	mounted = p_mounted
+	wagon_attached = p_mounted and p_wagon
+	if _mount_rig != null:
+		_mount_rig.set_mounted(mounted, wagon_attached)
+	if _model_node != null:
+		if mounted:
+			_model_node.top_level = true
+			if _mount_rig != null:
+				var sxf: Transform3D = _mount_rig.seat_global_transform()
+				_model_node.global_transform = Transform3D(sxf.basis.scaled_local(_model_rest_scale), sxf.origin)
+		else:
+			_model_node.top_level = false
+			_model_node.position = Vector3.ZERO
+			_model_node.rotation = Vector3.ZERO
+			_model_node.scale = _model_rest_scale
+	if toast_msg != "":
+		mount_status_changed.emit(toast_msg)
 
 func _find_anim(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
@@ -84,15 +157,63 @@ func _find_anim(node: Node) -> AnimationPlayer:
 	return null
 
 func _process(delta: float) -> void:
+	# Atualiza montaria e mantém o modelo do jogador assentado na sela ou na carroça.
+	if mounted and _mount_rig != null:
+		var spd := Vector2(velocity.x, velocity.z).length()
+		_mount_rig.update_rig(delta, spd, not is_on_floor(), self)
+		if _model_node != null:
+			var sxf: Transform3D = _mount_rig.seat_global_transform()
+			_model_node.global_transform = Transform3D(sxf.basis.scaled_local(_model_rest_scale), sxf.origin)
 	# Como a câmera é independente (top_level), acompanha a posição do corpo
 	# sem herdar sua rotação, com suavização para não tremer.
 	if _spring != null:
-		var desired := global_position + Vector3(0, 1.6, 0)
+		var want_len := camera_distance
+		var pivot_h := 1.6
+		if mounted:
+			want_len = 10.6 if wagon_attached else 8.4
+			pivot_h = 2.35 if wagon_attached else 2.15
+		_spring.spring_length = lerpf(_spring.spring_length, want_len, clampf(delta * 6.0, 0.0, 1.0))
+		var desired := global_position + Vector3(0, pivot_h, 0)
 		_spring.global_position = _spring.global_position.lerp(desired, clampf(delta * 24.0, 0.0, 1.0))
+		_clamp_camera_above_ground()
 	if _cam != null:
 		var speed := Vector2(velocity.x, velocity.z).length()
-		var target_fov: float = float(Settings.camera_fov) + clampf(speed / maxf(run_speed, 1.0), 0.0, 1.0) * 8.0
+		var max_ref := 19.0 if mounted else maxf(run_speed, 1.0)
+		var target_fov: float = float(Settings.camera_fov) + clampf(speed / max_ref, 0.0, 1.0) * 8.0
 		_cam.fov = lerpf(_cam.fov, target_fov, clampf(delta * 6.0, 0.0, 1.0))
+
+## Rede de segurança contra câmera subterrânea em encostas e ângulos olhando para cima:
+## aproxima a câmera ao longo do braço quando o terreno sobe atrás do jogador.
+func _clamp_camera_above_ground() -> void:
+	if _spring == null or _cam == null or world_map == null:
+		return
+	var arm_len := _spring.get_hit_length()
+	var back_dir := _spring.global_transform.basis.z
+	var pivot := _spring.global_position
+	var cam_pos := pivot + back_dir * arm_len
+	var ground_y := _max_ground_near(cam_pos.x, cam_pos.z)
+	var min_y := ground_y + 0.52
+	if cam_pos.y < min_y:
+		# Se o braço aponta para baixo (olhando para cima), encurta o braço até ficar acima do solo.
+		if back_dir.y < -0.05 and pivot.y > min_y:
+			var safe_len := clampf((min_y - pivot.y) / back_dir.y, 1.1, arm_len)
+			cam_pos = pivot + back_dir * safe_len
+			var g2 := _max_ground_near(cam_pos.x, cam_pos.z)
+			if cam_pos.y < g2 + 0.48:
+				cam_pos.y = g2 + 0.48
+		else:
+			cam_pos.y = min_y
+		_cam.global_position = cam_pos
+	else:
+		_cam.position = Vector3(0.0, 0.0, arm_len)
+
+func _max_ground_near(x: float, z: float) -> float:
+	var h := world_map.get_height(x, z)
+	h = maxf(h, world_map.get_height(x + 0.45, z))
+	h = maxf(h, world_map.get_height(x - 0.45, z))
+	h = maxf(h, world_map.get_height(x, z + 0.45))
+	h = maxf(h, world_map.get_height(x, z - 0.45))
+	return h
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -100,8 +221,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _captured else Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and _captured:
 		_yaw -= event.relative.x * Settings.mouse_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.25, 0.15)
+		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.25, 0.48)
 		_spring.rotation = Vector3(_pitch, _yaw, 0.0)
+	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		if event.is_action_pressed("toggle_mount"):
+			toggle_mount()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_wagon"):
+			toggle_wagon()
+			get_viewport().set_input_as_handled()
 
 func _physics_process(delta: float) -> void:
 	# Temporizadores.
@@ -121,6 +249,8 @@ func _physics_process(delta: float) -> void:
 	_action_lock = maxf(_action_lock - delta, 0.0)
 	_update_target_lock(delta)
 	_swimming = _in_water()
+	if _swimming and mounted:
+		_set_mount_state(false, false, "Desmontado ao entrar em água funda")
 	if _swimming:
 		# Flutua na superfície; sobe ao segurar Espaço. O alvo é proporcional
 		# à distância, então nunca afunda no leito.
@@ -138,17 +268,17 @@ func _physics_process(delta: float) -> void:
 		_landing = 0.16
 	_was_on_floor = is_on_floor()
 
-	# Teletransporte (dash): salta alguns metros na direção do movimento.
-	if _blink_cd <= 0.0 and Input.is_action_pressed("blink"):
+	# Teletransporte (dash): desativado enquanto conduz a carroça.
+	if _blink_cd <= 0.0 and not wagon_attached and Input.is_action_pressed("blink"):
 		var bd := _input_dir()
 		if bd.length_squared() > 0.05:
 			_blink(bd)
 			_blink_cd = blink_cooldown
 			return
 
-	# Salto com coyote time + buffer (bloqueado dentro da água).
-	if _jump_buffer > 0.0 and _coyote > 0.0 and not _swimming:
-		velocity.y = jump_velocity
+	# Salto com coyote time + buffer (bloqueado na água e puxando a carroça).
+	if _jump_buffer > 0.0 and _coyote > 0.0 and not _swimming and not wagon_attached:
+		velocity.y = 7.4 if mounted else jump_velocity
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_jump_start = 0.22
@@ -156,17 +286,25 @@ func _physics_process(delta: float) -> void:
 	var dir := _input_dir()
 	var speed_target := walk_speed
 	var running := Input.is_action_pressed("sprint")
-	if running:
-		speed_target = run_speed
-	elif Input.is_action_pressed("jog"):
-		speed_target = jog_speed
+	if mounted:
+		if wagon_attached:
+			speed_target = 14.5 if running else (11.0 if Input.is_action_pressed("jog") else 8.2)
+		else:
+			speed_target = 19.0 if running else (13.8 if Input.is_action_pressed("jog") else 9.8)
+	else:
+		if running:
+			speed_target = run_speed
+		elif Input.is_action_pressed("jog"):
+			speed_target = jog_speed
 	speed_target *= clampf(combat_speed_multiplier, 0.1, 2.0)
+	if _in_bog:
+		speed_target *= 0.62
 	if _swimming:
 		speed_target = minf(speed_target, 4.0)
-	var accel := acceleration if is_on_floor() else air_acceleration
+	var accel := (22.0 if mounted else acceleration) if is_on_floor() else air_acceleration
 	var planar := Vector2(velocity.x, velocity.z)
 	var moving := dir.length_squared() > 0.01
-	if moving and planar.length() > 1.0:
+	if moving and planar.length() > 1.0 and not mounted:
 		# Inversão de tecla: troca o sentido na hora, sem pausa no meio.
 		if planar.normalized().dot(Vector2(dir.x, dir.z)) < -0.3:
 			var magnitude := maxf(planar.length(), walk_speed)
@@ -176,9 +314,10 @@ func _physics_process(delta: float) -> void:
 	velocity.z = move_toward(velocity.z, dir.z * speed_target, accel * delta)
 	if moving:
 		facing_dir = dir
-		# Giro rápido: o corpo acompanha a direção sem "travar".
+		# Giro suave na montaria/carroça para curvas naturais; rápido a pé.
 		var target_yaw := atan2(dir.x, dir.z) + PI + model_yaw_offset
-		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * 36.0, 0.0, 1.0))
+		var turn_rate := (5.5 if wagon_attached else 9.5) if mounted else 36.0
+		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * turn_rate, 0.0, 1.0))
 	move_and_slide()
 	# Dentro da água: nunca atravessa o leito/chão.
 	if _swimming and world_map != null:
@@ -210,6 +349,19 @@ func _physics_process(delta: float) -> void:
 						"origem": "ambiente:magma",
 						"status": [{"id": "queimadura", "duracao": 3.0, "chance": 0.6}],
 					})
+		# Risco ambiental do Pântano Orc: atoleiros tóxicos causam lentidão e veneno.
+		_bog_tick = maxf(_bog_tick - delta, 0.0)
+		_in_bog = world_map.is_in_toxic_bog(global_position.x, global_position.z) and not _swimming
+		if _in_bog and _bog_tick <= 0.0:
+			_bog_tick = 1.15
+			var fb := get_node_or_null("Fighter") as Fighter
+			if fb != null and not fb.dead:
+				fb.take_damage({
+					"dano": 7.0,
+					"elemento": "veneno",
+					"origem": "ambiente:pantano_toxico",
+					"status": [{"id": "veneno", "duracao": 4.0, "chance": 0.85}],
+				})
 	_animate(moving)
 
 ## Está dentro de água (oceano, lago ou rio)?
@@ -496,7 +648,9 @@ func _animate(moving: bool) -> void:
 		return
 	var speed := Vector2(velocity.x, velocity.z).length()
 	var wanted := "UAL1/Idle"
-	if _swimming:
+	if mounted:
+		wanted = "UAL1/Sitting_Idle" if _anim.has_animation("UAL1/Sitting_Idle") else "UAL1/Idle"
+	elif _swimming:
 		wanted = "UAL1/Swim_Fwd" if (speed > 0.4 or moving) else "UAL1/Swim_Idle"
 	elif _landing > 0.0:
 		wanted = "UAL1/Jump_Land"
