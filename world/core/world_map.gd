@@ -476,7 +476,7 @@ func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 		var combined := macro_hills + meso_hills
 		if b.hilliness >= 16.0 and b.mountain_mask < 0.40:
 			var step_h := 14.0
-			var stepped := floor(combined / step_h) * step_h + smoothstep(0.18, 0.82, fposmod(combined, step_h) / step_h) * step_h
+			var stepped: float = floor(combined / step_h) * step_h + smoothstep(0.18, 0.82, fposmod(combined, step_h) / step_h) * step_h
 			combined = lerpf(combined, stepped, 0.32)
 		var ridge := 0.0
 		if b.mountain_mask > 0.0:
