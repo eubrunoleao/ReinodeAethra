@@ -1,0 +1,220 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/animation_showcase.gd" id="1_haeo7"]
+[ext_resource type="PackedScene" path="res://characters/humano/humano_masculino.tscn" id="2_gpsaa"]
+[ext_resource type="PackedScene" path="res://characters/humano/humano_feminino.tscn" id="3_h4d2v"]
+[ext_resource type="PackedScene" path="res://characters/elfo/elfo_masculino.tscn" id="4_tunnd"]
+[ext_resource type="PackedScene" path="res://characters/elfo/elfo_feminino.tscn" id="5_fu4kg"]
+[ext_resource type="PackedScene" path="res://characters/anao/anao_masculino.tscn" id="6_1aurk"]
+[ext_resource type="PackedScene" path="res://characters/anao/anao_feminino.tscn" id="7_w4igk"]
+[ext_resource type="PackedScene" path="res://characters/orc/orc_masculino.tscn" id="8_q60s4"]
+[ext_resource type="PackedScene" path="res://characters/orc/orc_feminino.tscn" id="9_yhox3"]
+[ext_resource type="PackedScene" path="res://characters/draconiano/draconiano_masculino.tscn" id="10_ekn6u"]
+[ext_resource type="PackedScene" path="res://characters/draconiano/draconiano_feminino.tscn" id="11_5vil1"]
+[ext_resource type="PackedScene" path="res://characters/sombrio/sombrio_masculino.tscn" id="12_deugu"]
+[ext_resource type="PackedScene" path="res://characters/sombrio/sombrio_feminino.tscn" id="13_pnq7e"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_eagxw"]
+albedo_color = Color(0.2, 0.22, 0.26, 1)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_wr0ei"]
+size = Vector2(40, 40)
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_ysmyx"]
+
+[sub_resource type="Sky" id="Sky_hhdlc"]
+sky_material = SubResource("ProceduralSkyMaterial_ysmyx")
+
+[sub_resource type="Environment" id="Environment_8qr0v"]
+background_mode = 2
+sky = SubResource("Sky_hhdlc")
+ambient_light_source = 3
+ambient_light_energy = 0.9
+tonemap_mode = 2
+
+[node name="CharacterGallery" type="Node3D" unique_id=2098787568]
+script = ExtResource("1_haeo7")
+
+[node name="Chao" type="MeshInstance3D" parent="." unique_id=247079903]
+material_override = SubResource("StandardMaterial3D_eagxw")
+mesh = SubResource("PlaneMesh_wr0ei")
+
+[node name="LuzPrincipal" type="DirectionalLight3D" parent="." unique_id=1569054050]
+transform = Transform3D(0.8660254, 0.38302222, -0.32139382, 0, 0.64278764, 0.76604444, 0.5, -0.66341394, 0.5566704, 0, 0, 0)
+light_energy = 1.1
+shadow_enabled = true
+
+[node name="Ambiente" type="WorldEnvironment" parent="." unique_id=311464261]
+environment = SubResource("Environment_8qr0v")
+
+[node name="Camera" type="Camera3D" parent="." unique_id=245196598]
+transform = Transform3D(1, 0, 0, 0, 0.98264444, 0.18549918, 0, -0.18549918, 0.98264444, 0, 2.8, 8.8)
+current = true
+
+[node name="Personagem_0" type="CharacterBody3D" parent="." unique_id=1948715136 instance=ExtResource("2_gpsaa")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.375, 0, 0)
+metadata/raca = "Humano"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_0" type="Label3D" parent="." unique_id=1266001502]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.375, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Humano Masculino"
+font_size = 36
+
+[node name="Personagem_1" type="CharacterBody3D" parent="." unique_id=2032091727 instance=ExtResource("3_h4d2v")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.625, 0, 0)
+metadata/raca = "Humano"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_1" type="Label3D" parent="." unique_id=1360281391]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.625, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Humano Feminino"
+font_size = 36
+
+[node name="Personagem_2" type="CharacterBody3D" parent="." unique_id=2008302809 instance=ExtResource("4_tunnd")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.875, 0, 0)
+metadata/raca = "Elfo"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/characters_fantasy_races/Exports/GLB (Godot-Unreal)/Elf_Male.glb"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_2" type="Label3D" parent="." unique_id=1270431918]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.875, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Elfo Masculino"
+font_size = 36
+
+[node name="Personagem_3" type="CharacterBody3D" parent="." unique_id=1407524150 instance=ExtResource("5_fu4kg")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.875, 0, 0)
+metadata/raca = "Elfo"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/characters_fantasy_races/Exports/GLB (Godot-Unreal)/Elf_Female.glb"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_3" type="Label3D" parent="." unique_id=231209798]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.875, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Elfo Feminino"
+font_size = 36
+
+[node name="Personagem_4" type="CharacterBody3D" parent="." unique_id=470168087 instance=ExtResource("6_1aurk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.625, 0, 0)
+metadata/raca = "Anão"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_4" type="Label3D" parent="." unique_id=187040571]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.625, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Anão Masculino"
+font_size = 36
+
+[node name="Personagem_5" type="CharacterBody3D" parent="." unique_id=773760457 instance=ExtResource("7_w4igk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.375, 0, 0)
+metadata/raca = "Anão"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_5" type="Label3D" parent="." unique_id=829962492]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.375, 2.05, 0)
+pixel_size = 0.0035
+billboard = 1
+text = "Anão Feminino"
+font_size = 36
+
+[node name="Personagem_6" type="CharacterBody3D" parent="." unique_id=1269157777 instance=ExtResource("8_q60s4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.375, 0, -2.1)
+metadata/raca = "Orc"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/characters_fantasy_races/Exports/GLB (Godot-Unreal)/Orc_Male.glb"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_6" type="Label3D" parent="." unique_id=324378251]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.375, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Orc Masculino"
+font_size = 36
+
+[node name="Personagem_7" type="CharacterBody3D" parent="." unique_id=488864610 instance=ExtResource("9_yhox3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.625, 0, -2.1)
+metadata/raca = "Orc"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/characters_fantasy_races/Exports/GLB (Godot-Unreal)/Orc_Female.glb"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_7" type="Label3D" parent="." unique_id=1132951328]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.625, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Orc Feminino"
+font_size = 36
+
+[node name="Personagem_8" type="CharacterBody3D" parent="." unique_id=1501131485 instance=ExtResource("10_ekn6u")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.875, 0, -2.1)
+metadata/raca = "Draconiano"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_8" type="Label3D" parent="." unique_id=37720684]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.875, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Draconiano Masculino"
+font_size = 36
+
+[node name="Personagem_9" type="CharacterBody3D" parent="." unique_id=782237863 instance=ExtResource("11_5vil1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.875, 0, -2.1)
+metadata/raca = "Draconiano"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_9" type="Label3D" parent="." unique_id=898287931]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.875, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Draconiano Feminino"
+font_size = 36
+
+[node name="Personagem_10" type="CharacterBody3D" parent="." unique_id=2017923028 instance=ExtResource("12_deugu")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.625, 0, -2.1)
+metadata/raca = "Sombrio"
+metadata/genero = "Masculino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Male_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_10" type="Label3D" parent="." unique_id=1194960415]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.625, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Sombrio Masculino"
+font_size = 36
+
+[node name="Personagem_11" type="CharacterBody3D" parent="." unique_id=905934022 instance=ExtResource("13_pnq7e")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.375, 0, -2.1)
+metadata/raca = "Sombrio"
+metadata/genero = "Feminino"
+metadata/modelo_origem = "res://assets/packs/universal_base_characters/Base Characters/Godot - UE/Superhero_Female_FullBody.gltf"
+metadata/animacoes = ["UAL1", "UAL2", "UAL1_RM", "UAL2_RM"]
+
+[node name="Legenda_11" type="Label3D" parent="." unique_id=1690271390]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.375, 2.05, -2.1)
+pixel_size = 0.0035
+billboard = 1
+text = "Sombrio Feminino"
+font_size = 36

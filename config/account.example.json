@@ -1,0 +1,5 @@
+{
+	"google_client_id": "SEU_CLIENT_ID.apps.googleusercontent.com",
+	"oauth_redirect_port": 8976,
+	"backend_url": "https://seu-backend.example.com"
+}

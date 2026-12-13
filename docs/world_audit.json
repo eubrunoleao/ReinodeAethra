@@ -1,0 +1,124 @@
+{
+  "Assentamento_acampamento_musgo": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 26
+  },
+  "Assentamento_capital_aethra": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 153
+  },
+  "Assentamento_cidade_arvore": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 39
+  },
+  "Assentamento_cidade_veu": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 66
+  },
+  "Assentamento_fortaleza_magma": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 53
+  },
+  "Assentamento_fortaleza_pedra": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 78
+  },
+  "Assentamento_mina_profunda": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 51
+  },
+  "Assentamento_ruinas_lamento": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 24
+  },
+  "Assentamento_vila_cinza": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 22
+  },
+  "Assentamento_vila_luz": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 31
+  },
+  "Assentamento_vila_palafita": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 37
+  },
+  "Assentamento_vila_trigo": {
+    "enterrado": 0,
+    "exemplos": [],
+    "flutuando": 0,
+    "ok": 86
+  },
+  "_metricas": {
+    "Corner_Exterior_Wood": {
+      "center": [
+        0.0,
+        1.5,
+        0.0
+      ],
+      "size": [
+        0.21,
+        3.0,
+        0.24
+      ]
+    },
+    "Prop_Support": {
+      "center": [
+        0.0,
+        2.07,
+        0.9
+      ],
+      "size": [
+        0.2,
+        1.71,
+        2.04
+      ]
+    },
+    "Roof_RoundTiles_6x6": {
+      "center": [
+        0.0,
+        2.05,
+        0.08
+      ],
+      "size": [
+        8.25,
+        5.67,
+        8.03
+      ]
+    },
+    "Roof_RoundTiles_8x8": {
+      "center": [
+        0.0,
+        2.61,
+        0.08
+      ],
+      "size": [
+        9.95,
+        6.78,
+        10.33
+      ]
+    }
+  }
+}

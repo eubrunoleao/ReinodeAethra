@@ -1,0 +1,659 @@
+class_name CombatHUD
+extends CanvasLayer
+## HUD de combate do PvP.
+##
+## Layout:
+## - retrato circular 3D do personagem à esquerda, com arcos semicirculares de
+##   vida e mana ao redor (sem percentuais) e o nome abaixo;
+## - barra central inferior com dois slots de arma + quatro slots de habilidade;
+## - moldura do alvo travado, status ativos e números de dano.
+##
+## A HUD só lê os sistemas (Fighter, WeaponManager, SkillManager) e reage por
+## sinais; nenhuma regra de combate vive aqui.
+
+const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
+
+const ACCENT := Color(0.52, 0.72, 1.0)
+const GOLD := Color(0.85, 0.72, 0.35)
+const TEXT_DIM := Color(0.68, 0.74, 0.84)
+const HEALTH_COLOR := Color(0.84, 0.22, 0.28)
+const MANA_COLOR := Color(0.32, 0.58, 0.98)
+const ENEMY_COLOR := Color(0.92, 0.40, 0.32)
+const ALLY_COLOR := Color(0.45, 0.85, 0.55)
+
+const WEAPON_ICONS := {
+	"espada": "res://assets/packs/armas_kaykit/icons/Sword00_icon.png",
+	"arco": "res://assets/packs/armas_kaykit/icons/Bow00_icon.png",
+	"manoplas": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
+	"martelo": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
+	"foice": "res://assets/packs/armas_kaykit/icons/Axe00_icon.png",
+	"tridente": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
+	"adagas": "res://assets/packs/armas_kaykit/icons/Knife00_icon.png",
+	"varinha": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
+	"clava": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
+	"cajado": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
+}
+
+var profile: PlayerProfile
+var fighter: Fighter
+var combat: CombatController
+var target_lock: TargetLock
+var weapon_manager: WeaponManager
+var skill_manager: SkillManager
+
+var _root: Control
+var _arc: CombatArcGauge
+var _name_label: Label
+var _level_label: Label
+var _status_row: HBoxContainer
+var _lock_label: Label
+var _weapon_slots: Array = []
+var _skill_slots: Array = []
+var _target_panel: PanelContainer
+var _target_name: Label
+var _target_level: Label
+var _target_health: ProgressBar
+var _target_health_text: Label
+var _lock_label: Label
+var _feed: VBoxContainer
+var _status_timer := 0.0
+
+var _portrait_container: SubViewportContainer
+var _portrait_viewport: SubViewport
+var _portrait_model: Node3D
+
+func setup(p_profile: PlayerProfile, p_fighter: Fighter, p_combat: CombatController,
+		p_target_lock: TargetLock = null, p_weapon_manager: WeaponManager = null,
+		p_skill_manager: SkillManager = null) -> void:
+	profile = p_profile
+	fighter = p_fighter
+	combat = p_combat
+	target_lock = p_target_lock
+	weapon_manager = p_weapon_manager
+	skill_manager = p_skill_manager
+	_build_ui()
+	_connect_signals()
+	_refresh_all()
+	_build_portrait()
+
+func _connect_signals() -> void:
+	if fighter != null:
+		fighter.health_changed.connect(_on_health_changed)
+		fighter.mana_changed.connect(_on_mana_changed)
+		fighter.damage_taken.connect(_on_damage_taken)
+		fighter.hit_landed.connect(_on_hit_landed)
+		fighter.healed.connect(_on_healed)
+		fighter.died.connect(_on_died)
+		fighter.guard_broken.connect(_on_guard_broken)
+	if combat != null:
+		combat.ability_used.connect(_on_ability_used)
+		combat.ability_failed.connect(_on_ability_failed)
+	if weapon_manager != null:
+		weapon_manager.slots_changed.connect(_on_weapon_slots_changed)
+		weapon_manager.switch_started.connect(_on_switch_started)
+		weapon_manager.switch_blocked.connect(_on_switch_blocked)
+	if skill_manager != null:
+		skill_manager.slots_changed.connect(_on_skill_slots_changed)
+		skill_manager.skill_failed.connect(_on_skill_failed)
+		skill_manager.skill_used.connect(_on_skill_used)
+
+# --- Construção -------------------------------------------------------------
+
+func _build_ui() -> void:
+	layer = 5
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_build_portrait_panel()
+	_build_action_bar()
+	_build_target_frame()
+	_build_feed()
+
+func _build_portrait_panel() -> void:
+	var panel := _panel()
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.position = Vector2(20, -286)
+	panel.custom_minimum_size = Vector2(236, 266)
+	_root.add_child(panel)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 2)
+	panel.add_child(vb)
+
+	var stack := Control.new()
+	stack.custom_minimum_size = Vector2(200, 200)
+	stack.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(stack)
+
+	_portrait_container = SubViewportContainer.new()
+	_portrait_container.custom_minimum_size = Vector2(172, 172)
+	_portrait_container.size = Vector2(172, 172)
+	_portrait_container.position = Vector2(14, 14)
+	_portrait_container.stretch = true
+	_portrait_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stack.add_child(_portrait_container)
+
+	_portrait_viewport = SubViewport.new()
+	_portrait_viewport.size = Vector2i(172, 172)
+	_portrait_viewport.own_world_3d = true
+	_portrait_viewport.transparent_bg = true
+	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_portrait_viewport.msaa_3d = Viewport.MSAA_4X
+	_portrait_container.add_child(_portrait_viewport)
+
+	_arc = CombatArcGauge.new()
+	_arc.custom_minimum_size = Vector2(200, 200)
+	_arc.size = Vector2(200, 200)
+	_arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_arc.stroke = 8.0
+	stack.add_child(_arc)
+
+	_name_label = Label.new()
+	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name_label.add_theme_font_size_override("font_size", 17)
+	vb.add_child(_name_label)
+
+	_level_label = Label.new()
+	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level_label.add_theme_font_size_override("font_size", 12)
+	_level_label.add_theme_color_override("font_color", TEXT_DIM)
+	vb.add_child(_level_label)
+
+	_status_row = HBoxContainer.new()
+	_status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_status_row.add_theme_constant_override("separation", 4)
+	vb.add_child(_status_row)
+
+	_lock_label = Label.new()
+	_lock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lock_label.add_theme_font_size_override("font_size", 10)
+	_lock_label.add_theme_color_override("font_color", TEXT_DIM)
+	vb.add_child(_lock_label)
+
+func _build_action_bar() -> void:
+	var bar := HBoxContainer.new()
+	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	bar.position = Vector2(-352, -116)
+	bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	bar.add_theme_constant_override("separation", 6)
+	_root.add_child(bar)
+
+	for index in 2:
+		_weapon_slots.append(_make_weapon_slot(index))
+		bar.add_child(_weapon_slots[index]["panel"])
+
+	var separator := VSeparator.new()
+	separator.custom_minimum_size = Vector2(10, 0)
+	bar.add_child(separator)
+
+	for index in SkillManager.SLOT_COUNT:
+		_skill_slots.append(_make_skill_slot(index))
+		bar.add_child(_skill_slots[index]["panel"])
+
+func _make_weapon_slot(index: int) -> Dictionary:
+	var panel := _slot_panel()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	panel.add_child(vb)
+	var icon := TextureRect.new()
+	icon.custom_minimum_size = Vector2(44, 44)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(icon)
+	var name_label := Label.new()
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_label.add_theme_font_size_override("font_size", 10)
+	name_label.clip_text = true
+	vb.add_child(name_label)
+	var key_label := Label.new()
+	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key_label.add_theme_font_size_override("font_size", 10)
+	key_label.add_theme_color_override("font_color", GOLD)
+	key_label.text = str(index + 1)
+	vb.add_child(key_label)
+	return {"panel": panel, "icon": icon, "name": name_label, "key": key_label}
+
+func _make_skill_slot(index: int) -> Dictionary:
+	var panel := _slot_panel()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 0)
+	panel.add_child(vb)
+	var icon_box := Control.new()
+	icon_box.custom_minimum_size = Vector2(50, 50)
+	icon_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vb.add_child(icon_box)
+	var icon := TextureRect.new()
+	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon_box.add_child(icon)
+	var overlay := ColorRect.new()
+	overlay.color = Color(0.02, 0.02, 0.04, 0.72)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.visible = false
+	icon_box.add_child(overlay)
+	var key_label := Label.new()
+	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	key_label.add_theme_font_size_override("font_size", 10)
+	key_label.add_theme_color_override("font_color", GOLD)
+	vb.add_child(key_label)
+	var cooldown := Label.new()
+	cooldown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cooldown.add_theme_font_size_override("font_size", 10)
+	cooldown.add_theme_color_override("font_color", TEXT_DIM)
+	vb.add_child(cooldown)
+	return {
+		"panel": panel, "icon": icon, "overlay": overlay,
+		"key": key_label, "cooldown": cooldown, "icon_box": icon_box,
+	}
+
+func _slot_panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(68, 92)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.add_theme_stylebox_override("panel", _slot_style(false))
+	return panel
+
+func _slot_style(active: bool) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.06, 0.10, 0.92)
+	style.border_color = GOLD if active else Color(0.25, 0.34, 0.52, 0.8)
+	style.set_border_width_all(2 if active else 1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 4
+	style.content_margin_right = 4
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	return style
+
+func _panel() -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.045, 0.06, 0.11, 0.90)
+	style.border_color = Color(0.28, 0.42, 0.68, 0.75)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(12)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	panel.add_theme_stylebox_override("panel", style)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return panel
+
+func _build_target_frame() -> void:
+	_target_panel = _panel()
+	_target_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_target_panel.position = Vector2(-300, 20)
+	_target_panel.custom_minimum_size = Vector2(280, 92)
+	_target_panel.visible = false
+	_root.add_child(_target_panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	_target_panel.add_child(vb)
+	var header := HBoxContainer.new()
+	vb.add_child(header)
+	_target_name = Label.new()
+	_target_name.add_theme_font_size_override("font_size", 15)
+	_target_name.add_theme_color_override("font_color", ENEMY_COLOR)
+	_target_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(_target_name)
+	_target_level = Label.new()
+	_target_level.add_theme_font_size_override("font_size", 13)
+	_target_level.add_theme_color_override("font_color", TEXT_DIM)
+	header.add_child(_target_level)
+	_target_health = _make_bar(ENEMY_COLOR)
+	vb.add_child(_target_health)
+	_target_health_text = Label.new()
+	_target_health_text.add_theme_font_size_override("font_size", 11)
+	_target_health_text.add_theme_color_override("font_color", TEXT_DIM)
+	vb.add_child(_target_health_text)
+
+func _make_bar(color: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0.08, 0.09, 0.13, 0.95)
+	bg.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", bg)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
+
+func _build_feed() -> void:
+	_feed = VBoxContainer.new()
+	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_feed.position = Vector2(-300, 128)
+	_feed.custom_minimum_size = Vector2(280, 0)
+	_feed.add_theme_constant_override("separation", 2)
+	_root.add_child(_feed)
+
+# --- Retrato 3D -------------------------------------------------------------
+
+func _build_portrait() -> void:
+	if _portrait_viewport == null or profile == null:
+		return
+	for child in _portrait_viewport.get_children():
+		_portrait_viewport.remove_child(child)
+		child.queue_free()
+	var path := SettlementData.character_path(profile.race_id, profile.gender)
+	if not ResourceLoader.exists(path):
+		path = SettlementData.character_path(profile.race_id, "masculino")
+	if not ResourceLoader.exists(path):
+		return
+	var packed := load(path) as PackedScene
+	if packed == null:
+		return
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.045, 0.06, 0.10)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.55, 0.62, 0.82)
+	env.ambient_light_energy = 0.9
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var world_env := WorldEnvironment.new()
+	world_env.environment = env
+	_portrait_viewport.add_child(world_env)
+
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-30, 28, 0)
+	key.light_color = Color(1.0, 0.93, 0.82)
+	key.light_energy = 1.6
+	_portrait_viewport.add_child(key)
+	var rim := DirectionalLight3D.new()
+	rim.rotation_degrees = Vector3(-18, 160, 0)
+	rim.light_color = Color(0.55, 0.70, 1.0)
+	rim.light_energy = 0.9
+	_portrait_viewport.add_child(rim)
+
+	var camera := Camera3D.new()
+	camera.fov = 28.0
+	camera.current = true
+	_portrait_viewport.add_child(camera)
+
+	_portrait_model = packed.instantiate()
+	_portrait_viewport.add_child(_portrait_model)
+	var box := _model_bounds(_portrait_model)
+	if box.size == Vector3.ZERO:
+		box = AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.8, 1.0))
+	var center := box.get_center()
+	var radius := maxf(box.size.y, maxf(box.size.x, box.size.z)) * 0.6
+	var distance := radius / tan(deg_to_rad(camera.fov * 0.5)) * 1.05
+	camera.position = center + Vector3(0.0, box.size.y * 0.10, distance)
+	camera.look_at(center, Vector3.UP)
+	var anim := _find_anim(_portrait_model)
+	if anim != null and anim.has_animation("UAL1/Idle"):
+		anim.play("UAL1/Idle")
+
+func _model_bounds(root: Node) -> AABB:
+	var result := AABB()
+	var first := true
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mesh_instance := node as MeshInstance3D
+			var box: AABB = mesh_instance.global_transform * mesh_instance.get_aabb()
+			if first:
+				result = box
+				first = false
+			else:
+				result = result.merge(box)
+		for child in node.get_children():
+			stack.append(child)
+	return result
+
+func _find_anim(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_anim(child)
+		if found != null:
+			return found
+	return null
+
+# --- Atualização ------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	if _portrait_model != null:
+		_portrait_model.rotate_y(delta * 0.5)
+	_update_skills()
+	_update_target()
+	_status_timer -= delta
+	if _status_timer <= 0.0:
+		_status_timer = 0.25
+		_update_statuses()
+
+func _refresh_all() -> void:
+	if fighter != null:
+		_on_health_changed(fighter.health, fighter.max_health)
+		_on_mana_changed(fighter.mana, fighter.max_mana)
+		if profile != null:
+			_name_label.text = profile.player_name
+			_level_label.text = "Nível %d · %s" % [profile.level, profile.race_title()]
+	_update_weapon_slots()
+	_update_skill_slots()
+	_update_statuses()
+
+func _on_health_changed(current: float, maximum: float) -> void:
+	if _arc != null:
+		_arc.health_ratio = current / maxf(maximum, 1.0)
+
+func _on_mana_changed(current: float, maximum: float) -> void:
+	if _arc != null:
+		_arc.mana_ratio = current / maxf(maximum, 1.0)
+
+func _update_statuses() -> void:
+	if _status_row == null or fighter == null or fighter.status_manager == null:
+		return
+	for child in _status_row.get_children():
+		child.queue_free()
+	for entry in fighter.status_manager.summary():
+		var label := Label.new()
+		label.text = "%s %.0fs" % [str(entry["nome"]), float(entry["tempo"])]
+		label.add_theme_font_size_override("font_size", 9)
+		label.add_theme_color_override("font_color", entry["cor"])
+		_status_row.add_child(label)
+
+func _on_weapon_slots_changed(_slots: Array, _active_index: int) -> void:
+	_update_weapon_slots()
+
+func _update_weapon_slots() -> void:
+	if weapon_manager == null:
+		return
+	for index in _weapon_slots.size():
+		var entry: Dictionary = _weapon_slots[index]
+		var weapon_id := weapon_manager.weapon_at(index)
+		var active := weapon_manager.active_index == index
+		(entry["panel"] as PanelContainer).add_theme_stylebox_override("panel", _slot_style(active))
+		(entry["name"] as Label).text = WeaponData.name_of(weapon_id) if weapon_id != "" else "vazio"
+		(entry["icon"] as TextureRect).texture = _weapon_icon(weapon_id)
+		(entry["key"] as Label).text = "%d · %s" % [index + 1, Settings.key_label(StringName("weapon_slot_%d" % (index + 1)))]
+
+func _on_skill_slots_changed(_ids: Array) -> void:
+	_update_skill_slots()
+
+func _update_skill_slots() -> void:
+	if skill_manager == null:
+		return
+	for index in _skill_slots.size():
+		var entry: Dictionary = _skill_slots[index]
+		var id := str(skill_manager.slots[index])
+		var icon: TextureRect = entry["icon"]
+		var key: Label = entry["key"]
+		key.text = skill_manager.key_label(index)
+		if id == "":
+			icon.texture = null
+			(entry["cooldown"] as Label).text = ""
+			(entry["overlay"] as ColorRect).visible = false
+			continue
+		var definition := CombatData.ability(id)
+		icon.texture = _skill_icon(id)
+		icon.modulate = CombatData.element_color(str(definition.get("elemento", "fisico")))
+		var remaining := skill_manager.cooldown_remaining(index)
+		var total := skill_manager.cooldown_total(index)
+		var ratio := remaining / maxf(total, 0.01) if total > 0.0 else 0.0
+		var overlay: ColorRect = entry["overlay"]
+		var box: Control = entry["icon_box"]
+		overlay.visible = ratio > 0.001
+		if overlay.visible:
+			overlay.size = Vector2(box.size.x, box.size.y * clampf(ratio, 0.0, 1.0))
+			overlay.position = Vector2(0, box.size.y - overlay.size.y)
+		(entry["cooldown"] as Label).text = "%.1fs" % remaining if remaining > 0.1 else ""
+
+func _update_target() -> void:
+	var target: Node3D = target_lock.current() if target_lock != null else null
+	if target == null or not is_instance_valid(target):
+		_target_panel.visible = false
+		if _lock_label != null:
+			_lock_label.text = "%s: travar alvo" % Settings.key_label(&"target_lock")
+		return
+	_target_panel.visible = true
+	_target_name.text = target.name
+	var target_fighter := DamageSystem.fighter_of(target) as Fighter
+	if target_fighter != null:
+		_target_level.text = "Nível %d" % target_fighter.level()
+		_target_health.max_value = target_fighter.max_health
+		_target_health.value = target_fighter.health
+		_target_health_text.text = "%d / %d  ·  %s" % [
+			roundi(target_fighter.health), roundi(target_fighter.max_health),
+			target_fighter.race_id.capitalize()]
+	else:
+		_target_level.text = ""
+		_target_health_text.text = "Sem dados de combate"
+
+# --- Sinais de combate ------------------------------------------------------
+
+func _on_damage_taken(amount: float, element: String, critical: bool, blocked: bool,
+		dodged: bool, part: String) -> void:
+	if dodged:
+		_add_feed("ESQUIVA", Color(0.65, 0.70, 0.80))
+		return
+	var color := HEALTH_COLOR
+	var prefix := ""
+	if blocked:
+		color = Color(0.45, 0.72, 1.0)
+		prefix = "BLOQUEIO "
+	elif critical:
+		color = Color(1.0, 0.70, 0.25)
+		prefix = "CRÍTICO "
+	_add_feed("%s%d %s%s" % [prefix, roundi(amount), element.capitalize(),
+		" (%s)" % part if part != "" else ""], color)
+
+func _on_hit_landed(target: Node, result: Dictionary, _payload: Dictionary) -> void:
+	var amount := float(result.get("dano", 0.0))
+	if amount <= 0.0:
+		return
+	var color := Color(1.0, 0.88, 0.55)
+	if bool(result.get("bloqueado", false)):
+		color = Color(0.55, 0.72, 1.0)
+	_spawn_floating_text(target, roundi(amount), color)
+
+func _on_healed(amount: float) -> void:
+	_add_feed("+%d vida" % roundi(amount), ALLY_COLOR)
+
+func _on_died() -> void:
+	_add_feed("VOCÊ FOI DERROTADO", ENEMY_COLOR)
+
+func _on_guard_broken() -> void:
+	_add_feed("GUARDA QUEBRADA", GOLD)
+
+func _on_ability_used(id: String) -> void:
+	_add_feed(str(CombatData.ability(id).get("nome", id)), ACCENT)
+
+func _on_ability_failed(id: String, reason: String) -> void:
+	_add_feed("%s: %s" % [str(CombatData.ability(id).get("nome", id)), reason], Color(0.80, 0.40, 0.40))
+
+func _on_skill_failed(id: String, _slot: int, reason: String) -> void:
+	var name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
+	_add_feed("%s: %s" % [name, reason], Color(0.80, 0.40, 0.40))
+
+func _on_skill_used(_id: String, slot: int) -> void:
+	if slot < 0 or slot >= _skill_slots.size():
+		return
+	var panel: PanelContainer = _skill_slots[slot]["panel"]
+	panel.modulate = Color(1.6, 1.6, 1.6, 1.0)
+	var tween := create_tween()
+	tween.tween_property(panel, "modulate", Color.WHITE, 0.18)
+
+func _on_switch_started(_from: String, _to: String) -> void:
+	_add_feed("Trocando de arma…", GOLD)
+
+func _on_switch_blocked(reason: String) -> void:
+	_add_feed("Troca: %s" % reason, Color(0.80, 0.40, 0.40))
+
+# --- Feed e números ---------------------------------------------------------
+
+func _add_feed(text: String, color: Color) -> void:
+	if _feed == null:
+		return
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", color)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_feed.add_child(label)
+	label.modulate.a = 0.0
+	var tween := create_tween()
+	tween.tween_property(label, "modulate:a", 1.0, 0.08)
+	tween.tween_interval(1.4)
+	tween.tween_property(label, "modulate:a", 0.0, 0.4)
+	tween.tween_callback(label.queue_free)
+	while _feed.get_child_count() > 7:
+		var oldest := _feed.get_child(0)
+		_feed.remove_child(oldest)
+		oldest.queue_free()
+
+func _spawn_floating_text(target: Node, amount: int, color: Color) -> void:
+	if not (target is Node3D):
+		return
+	var world := (target as Node3D).get_parent()
+	if world == null:
+		return
+	var label := Label3D.new()
+	label.text = str(amount)
+	label.font_size = 64
+	label.pixel_size = 0.01
+	label.modulate = color
+	label.outline_size = 12
+	label.outline_modulate = Color(0, 0, 0, 0.8)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.position = (target as Node3D).global_position + Vector3(
+		randf_range(-0.5, 0.5), 2.0, randf_range(-0.5, 0.5))
+	world.add_child(label)
+	var tween := label.create_tween()
+	tween.set_parallel(true)
+	tween.tween_property(label, "position:y", label.position.y + 1.4, 0.9)
+	tween.tween_property(label, "modulate:a", 0.0, 0.9)
+	tween.chain().tween_callback(label.queue_free)
+
+# --- Ícones -----------------------------------------------------------------
+
+func _weapon_icon(weapon_id: String) -> Texture2D:
+	var path := str(WEAPON_ICONS.get(weapon_id, ""))
+	if path == "" or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
+
+func _skill_icon(id: String) -> Texture2D:
+	var definition := CombatData.ability(id)
+	var key := "spark"
+	match str(definition.get("forma", "cone")):
+		"circulo", "aura":
+			key = "ring"
+		"buff":
+			key = "hex"
+		"cura":
+			key = "heal_ring"
+		"projetil":
+			key = "star"
+		"movimento":
+			key = "chevron"
+	return SpellVFX.texture(key)

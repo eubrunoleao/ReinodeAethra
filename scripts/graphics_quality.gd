@@ -1,0 +1,209 @@
+extends Node
+## Aplicador gráfico global: traduz as opções de Settings em parâmetros reais
+## de renderização (ambiente, sol, sombras, streaming, vegetação, partículas).
+##
+## O mundo 3D se registra aqui em tempo de execução (register_world), então o
+## autoload não conhece a cena nem cria dependência circular com WorldRoot.
+## Também cuida do DESEMPENHO INTELIGENTE e da resolução dinâmica, sempre
+## avisando a interface quando reduz a qualidade sozinho.
+
+signal auto_quality_changed(message: String)
+
+## Multiplicador global de partículas lido pelos efeitos (VFX/SpellVFX).
+var particle_scale := 1.0
+
+var _env: Environment
+var _sun: DirectionalLight3D
+var _chunks: ChunkManager
+var _settlements: SettlementStreamer
+var _base: Dictionary = {}
+
+var _auto_step := 0
+var _sample_time := 0.0
+var _low_samples := 0
+var _high_samples := 0
+var _last_auto_message := ""
+
+const AUTO_PARTICLE := [1.0, 0.6, 0.5, 0.4]
+const AUTO_VEGETATION := [1.0, 1.0, 0.75, 0.6]
+const AUTO_VIEW := [1.0, 1.0, 1.0, 0.85]
+const AUTO_SHADOW := [1.0, 1.0, 0.85, 0.7]
+
+func _ready() -> void:
+	Settings.graphics_changed.connect(_on_graphics_changed)
+	particle_scale = Settings.particles
+
+# --- Registro do mundo -------------------------------------------------------
+
+## Chamado pelo WorldRoot depois de montar ambiente, sol, streaming e cidades.
+func register_world(env: Environment, sun: DirectionalLight3D,
+		chunks: ChunkManager, settlements: SettlementStreamer) -> void:
+	_env = env
+	_sun = sun
+	_chunks = chunks
+	_settlements = settlements
+	# Guarda os valores originais do projeto: o preset MÍNIMO reaplica
+	# exatamente isto, sem hardcode de qualidade.
+	_base = {
+		"ssao_intensity": env.ssao_intensity,
+		"glow_intensity": env.glow_intensity,
+		"glow_bloom": env.glow_bloom,
+	}
+	_auto_step = 0
+	_apply_world()
+
+func unregister_world() -> void:
+	_env = null
+	_sun = null
+	_chunks = null
+	_settlements = null
+	_base.clear()
+
+func has_world() -> bool:
+	return _env != null
+
+# --- Aplicação ---------------------------------------------------------------
+
+func _on_graphics_changed() -> void:
+	particle_scale = Settings.particles * _auto_factor(AUTO_PARTICLE)
+	_apply_world()
+
+func _apply_world() -> void:
+	_apply_sun()
+	_apply_environment()
+	if _chunks != null:
+		_chunks.apply_graphics_quality(
+			Settings.view_distance * _auto_factor(AUTO_VIEW),
+			Settings.vegetation * _auto_factor(AUTO_VEGETATION),
+			Settings.vegetation_shadows)
+	if _settlements != null:
+		_settlements.apply_shadow_quality(Settings.shadow_quality)
+
+func _apply_sun() -> void:
+	if _sun == null:
+		return
+	var quality := Settings.shadow_quality
+	_sun.shadow_enabled = quality > 0
+	if quality <= 0:
+		return
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
+		if quality >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_blend_splits = quality >= 3
+	_sun.directional_shadow_max_distance = Settings.shadow_distance * _auto_factor(AUTO_SHADOW)
+	match quality:
+		1: _sun.shadow_blur = 1.0
+		2: _sun.shadow_blur = 1.0   # valor original do projeto
+		3: _sun.shadow_blur = 1.6
+		_: _sun.shadow_blur = 2.2
+
+func _apply_environment() -> void:
+	if _env == null:
+		return
+	_env.ssao_enabled = Settings.ssao
+	_env.glow_enabled = Settings.glow
+	_env.fog_enabled = Settings.fog
+	# 1.0 é neutro: o Mínimo mantém exatamente o brilho original.
+	if _env.adjustment_enabled or Settings.brightness != 1.0:
+		_env.adjustment_enabled = true
+		_env.adjustment_brightness = Settings.brightness
+	if _base.is_empty():
+		return
+	var boost := 1.0
+	if Settings.quality_preset == "alto":
+		boost = 1.05
+	elif Settings.quality_preset == "ultra":
+		boost = 1.1
+	_env.ssao_intensity = float(_base["ssao_intensity"]) * boost
+	_env.glow_intensity = float(_base["glow_intensity"]) * boost
+	_env.glow_bloom = float(_base["glow_bloom"]) * boost
+
+func _auto_factor(table: Array) -> float:
+	return float(table[clampi(_auto_step, 0, table.size() - 1)])
+
+# --- Desempenho inteligente e resolução dinâmica -----------------------------
+
+func _process(delta: float) -> void:
+	_sample_time += delta
+	if _sample_time < 2.0:
+		return
+	_sample_time = 0.0
+	var fps := int(Engine.get_frames_per_second())
+	_update_smart(fps)
+	_update_dynamic(fps)
+
+func _update_smart(fps: int) -> void:
+	if not Settings.smart_performance:
+		_low_samples = 0
+		_high_samples = 0
+		return
+	var target := float(Settings.target_fps)
+	if fps < int(target * 0.85):
+		_low_samples += 1
+		_high_samples = 0
+	else:
+		_low_samples = maxi(_low_samples - 1, 0)
+		if fps >= int(target * 0.98):
+			_high_samples += 1
+		else:
+			_high_samples = 0
+	if _low_samples >= 3 and _auto_step < 3:
+		_auto_step += 1
+		_low_samples = 0
+		_apply_world()
+		_notify_auto()
+	elif _high_samples >= 8 and _auto_step > 0:
+		_auto_step -= 1
+		_high_samples = 0
+		_apply_world()
+		_notify_auto()
+
+func _update_dynamic(fps: int) -> void:
+	if not Settings.dynamic_resolution:
+		return
+	var vp := get_viewport()
+	var max_scale := Settings.render_scale
+	var min_scale := minf(0.6, max_scale)
+	var scale := clampf(vp.scaling_3d_scale, min_scale, max_scale)
+	if fps < int(Settings.target_fps * 0.9):
+		scale = maxf(min_scale, scale - 0.05)
+	elif fps > int(Settings.target_fps * 1.05):
+		scale = minf(max_scale, scale + 0.05)
+	vp.scaling_3d_scale = scale
+
+func _notify_auto() -> void:
+	match _auto_step:
+		0: _last_auto_message = "Desempenho inteligente: qualidade restaurada."
+		1: _last_auto_message = "Desempenho inteligente: densidade de partículas reduzida."
+		2: _last_auto_message = "Desempenho inteligente: vegetação reduzida."
+		_: _last_auto_message = "Desempenho inteligente: sombras e distância de visão reduzidas."
+	auto_quality_changed.emit(_last_auto_message)
+
+func auto_status() -> String:
+	if not Settings.smart_performance:
+		return "Desempenho inteligente desativado."
+	if _last_auto_message == "":
+		return "Desempenho inteligente ativo (meta %d FPS)." % Settings.target_fps
+	return _last_auto_message
+
+func reset_auto() -> void:
+	if _auto_step == 0:
+		return
+	_auto_step = 0
+	_apply_world()
+
+# --- Diagnóstico -------------------------------------------------------------
+
+func stats() -> Dictionary:
+	var fps := Engine.get_frames_per_second()
+	return {
+		"fps": fps,
+		"frame_ms": 1000.0 / maxf(float(fps), 1.0),
+		"process_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		"memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
+		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
+		"render_scale": get_viewport().scaling_3d_scale,
+		"auto_step": _auto_step,
+	}

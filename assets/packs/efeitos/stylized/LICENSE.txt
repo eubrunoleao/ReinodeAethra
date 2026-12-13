@@ -1,0 +1,26 @@
+TinyLantern Glow VFX for Godot 4 - Asset License
+Copyright (c) 2026 TinyLanternDev
+
+1. PERMITTED USE
+You are granted a non-exclusive, worldwide, perpetual license to use, modify,
+and integrate the effects, shaders, scripts, and meshes included in this
+package into an unlimited number of games, applications, or interactive
+projects, whether commercial or non-commercial. The package is free
+(pay what you want); a payment is a tip, not a purchase of extra rights.
+
+2. RESTRICTIONS
+You may NOT resell, redistribute, sublicense, or share the effects, shaders,
+scripts, meshes, or source files on their own, or as part of another asset
+pack, VFX collection, shader library, source code repository, or project
+template, even if you have modified them. Compiled builds of your game or
+application distributed to end users are permitted.
+
+3. ATTRIBUTION
+Attribution is not required, though always appreciated ("TinyLanternDev").
+
+4. NO WARRANTY
+THE SOFTWARE AND ASSETS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO
+EVENT SHALL TINYLANTERNDEV BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY ARISING FROM THE USE OF THIS SOFTWARE.

@@ -1,0 +1,19 @@
+Tidebone Buff & Shield FX Lite (Godot 4) - License
+======================================================
+
+You may use these effects (scenes, materials, textures, shader and scripts) royalty-free in any number of
+commercial or non-commercial projects you create: games, apps, interactive media, videos and streams.
+No attribution required (but appreciated).
+
+You may modify, recolour and combine the effects freely, and ship them inside your compiled project.
+
+You may NOT:
+- resell, sublicense or redistribute the files themselves, alone or as part of another asset pack,
+  template or library, modified or unmodified;
+- claim the effects as your own original asset pack.
+
+Origin: everything in this pack was generated from Tidebone Studio's own code. No third-party assets and
+no generative image model were used. The code was written with the help of an AI coding assistant.
+
+The license is granted to the purchaser (or, for the free Lite version, to the downloader) and is non-transferable.
+THE FILES ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.

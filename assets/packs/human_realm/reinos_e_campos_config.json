@@ -1,0 +1,193 @@
+{
+  "world": "Reino de Aethra",
+  "game": "Dragon-Flight",
+  "engine": "Babylon.js",
+  "territory": "Reinos e Campos",
+  "race": "Humanos",
+  "territory_planning_area_km2": 10,
+  "area_note": "Área de 10 km² é uma divisão de planejamento provisória (60 km² / 6 territórios), não uma fronteira definitiva.",
+  "terrain_dimensions_m": {
+    "width": 3162.278,
+    "depth": 3162.278
+  },
+  "height_range_m": {
+    "min": 5,
+    "max": 320
+  },
+  "heightmap_resolution": {
+    "width": 1024,
+    "height": 1024
+  },
+  "terrain_character": "planícies, colinas suaves, vale fluvial, lagos, bosques menores e contrafortes a leste",
+  "poi": [
+    {
+      "id": "aethra_capital",
+      "name": "Aethra — Capital",
+      "type": "capital_city",
+      "uv": [
+        0.49,
+        0.47
+      ],
+      "description": "Cidade principal murada, planejada em torno da praça central e do castelo."
+    },
+    {
+      "id": "northwatch",
+      "name": "Vila de Vigia do Norte",
+      "type": "village",
+      "uv": [
+        0.34,
+        0.18
+      ],
+      "description": "Vila agrícola e posto de observação nas terras altas."
+    },
+    {
+      "id": "rivercross",
+      "name": "Ponte das Duas Margens",
+      "type": "bridge",
+      "uv": [
+        0.6,
+        0.57
+      ],
+      "description": "Travessia principal da rota comercial sobre o rio."
+    },
+    {
+      "id": "old_fort",
+      "name": "Fortaleza de Pedra Clara",
+      "type": "fortress",
+      "uv": [
+        0.79,
+        0.31
+      ],
+      "description": "Fortificação defensiva na aproximação dos contrafortes."
+    },
+    {
+      "id": "windmill_fields",
+      "name": "Campos dos Moinhos",
+      "type": "farmstead",
+      "uv": [
+        0.23,
+        0.45
+      ],
+      "description": "Fazendas, moinhos e estradas entre campos cultivados."
+    },
+    {
+      "id": "ruined_watch",
+      "name": "Ruínas da Sentinela",
+      "type": "ruins",
+      "uv": [
+        0.16,
+        0.79
+      ],
+      "description": "Ruínas antigas parcialmente tomadas pela vegetação."
+    },
+    {
+      "id": "lake_mercy",
+      "name": "Lago da Clemência",
+      "type": "lake",
+      "uv": [
+        0.25,
+        0.3
+      ],
+      "description": "Lago de água doce cercado por pequenas propriedades."
+    },
+    {
+      "id": "eastwood",
+      "name": "Bosque de Carvalho",
+      "type": "forest",
+      "uv": [
+        0.83,
+        0.8
+      ],
+      "description": "Floresta menor que marca a transição para terras mais sombrias."
+    }
+  ],
+  "road_network": [
+    {
+      "id": "king_road_west_east",
+      "type": "main_road",
+      "control_points_uv": [
+        [
+          0.1,
+          0.52
+        ],
+        [
+          0.3,
+          0.47
+        ],
+        [
+          0.5,
+          0.52
+        ],
+        [
+          0.72,
+          0.58
+        ],
+        [
+          0.9,
+          0.52
+        ]
+      ]
+    },
+    {
+      "id": "north_south_road",
+      "type": "main_road",
+      "control_points_uv": [
+        [
+          0.47,
+          0.08
+        ],
+        [
+          0.52,
+          0.3
+        ],
+        [
+          0.49,
+          0.52
+        ],
+        [
+          0.52,
+          0.72
+        ],
+        [
+          0.52,
+          0.92
+        ]
+      ]
+    },
+    {
+      "id": "trade_route",
+      "type": "secondary_road",
+      "control_points_uv": [
+        [
+          0.18,
+          0.22
+        ],
+        [
+          0.4,
+          0.38
+        ],
+        [
+          0.6,
+          0.6
+        ],
+        [
+          0.81,
+          0.75
+        ]
+      ]
+    }
+  ],
+  "waterways": [
+    {
+      "id": "aethra_river",
+      "type": "main_river",
+      "path": "procedural winding north-south river; see heightmap and preview"
+    },
+    {
+      "id": "tributary",
+      "type": "tributary",
+      "path": "procedural southwest-to-east tributary"
+    }
+  ],
+  "status": "first-pass regional blockout; not final art or production-ready world"
+}

@@ -1,0 +1,207 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://tidebone/buff_shield_fx/scripts/tb_vfx_effect.gd" id="1_e"]
+
+[ext_resource type="Material" path="res://tidebone/buff_shield_fx/materials/BS_Chevron_Add.tres" id="2_e"]
+
+[ext_resource type="Material" path="res://tidebone/buff_shield_fx/materials/TE_Spark_Add.tres" id="3_e"]
+
+[ext_resource type="Material" path="res://tidebone/buff_shield_fx/materials/TE_Ring_Add_Flat.tres" id="4_e"]
+
+[ext_resource type="Material" path="res://tidebone/buff_shield_fx/materials/TE_Glow_Add_Flat.tres" id="5_e"]
+
+[sub_resource type="Gradient" id="Gradient_1"]
+offsets = PackedFloat32Array(0, 1)
+colors = PackedColorArray(1, 0.35, 0.08, 1, 1, 0.72, 0.35, 1)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_2"]
+gradient = SubResource("Gradient_1")
+
+[sub_resource type="Gradient" id="Gradient_3"]
+offsets = PackedFloat32Array(0, 0.15, 0.5, 0.8, 1)
+colors = PackedColorArray(1, 0.95, 0.85, 0, 1, 0.881, 0.7, 1, 1, 0.72, 0.35, 0.8923, 1, 0.498, 0.188, 0.8, 1, 0.35, 0.08, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_4"]
+gradient = SubResource("Gradient_3")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_5"]
+lifetime_randomness = 0.2667
+emission_shape_offset = Vector3(0, 0.02, 0)
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0
+emission_ring_radius = 0.42
+emission_ring_inner_radius = 0.42
+direction = Vector3(0, 1, 0)
+spread = 0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.55
+initial_velocity_max = 0.85
+angle_min = 0
+angle_max = 0
+scale_min = 0.14
+scale_max = 0.2
+color_initial_ramp = SubResource("GradientTexture1D_2")
+color_ramp = SubResource("GradientTexture1D_4")
+turbulence_enabled = true
+turbulence_noise_strength = 1.0
+turbulence_noise_scale = 4.1667
+turbulence_noise_speed = Vector3(0, 0.15, 0)
+turbulence_influence_min = 0.018
+turbulence_influence_max = 0.03
+
+[sub_resource type="QuadMesh" id="QuadMesh_6"]
+material = ExtResource("2_e")
+size = Vector2(1, 1)
+
+[sub_resource type="Gradient" id="Gradient_7"]
+offsets = PackedFloat32Array(0, 0.1, 1)
+colors = PackedColorArray(1, 0.95, 0.85, 0, 1, 0.89, 0.773, 1, 1, 0.35, 0.08, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_8"]
+gradient = SubResource("Gradient_7")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_9"]
+lifetime_randomness = 0.4
+emission_shape_offset = Vector3(0, 0.02, 0)
+emission_shape = 6
+emission_ring_axis = Vector3(0, 1, 0)
+emission_ring_height = 0
+emission_ring_radius = 0.38
+emission_ring_inner_radius = 0
+direction = Vector3(0, 1, 0)
+spread = 0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0.4
+initial_velocity_max = 0.9
+damping_min = 0.2881
+damping_max = 0.2881
+angle_min = 0
+angle_max = 0
+scale_min = 0.03
+scale_max = 0.06
+color = Color(1, 0.95, 0.85, 1)
+color_ramp = SubResource("GradientTexture1D_8")
+turbulence_enabled = true
+turbulence_noise_strength = 1.0
+turbulence_noise_scale = 2.5
+turbulence_noise_speed = Vector3(0, 0.25, 0)
+turbulence_influence_min = 0.0675
+turbulence_influence_max = 0.1125
+
+[sub_resource type="QuadMesh" id="QuadMesh_10"]
+material = ExtResource("3_e")
+size = Vector2(1, 1)
+
+[sub_resource type="Curve" id="Curve_11"]
+min_value = 0.0
+max_value = 1.68
+_data = [Vector2(0, 1), 0.0, 0.6, 0, 0, Vector2(1, 1.6), 0.6, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_12"]
+curve = SubResource("Curve_11")
+
+[sub_resource type="Gradient" id="Gradient_13"]
+offsets = PackedFloat32Array(0, 0.1, 1)
+colors = PackedColorArray(1, 0.95, 0.85, 0, 1, 0.89, 0.773, 1, 1, 0.35, 0.08, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_14"]
+gradient = SubResource("Gradient_13")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_15"]
+lifetime_randomness = 0
+emission_shape_offset = Vector3(0, 0.03, 0)
+emission_shape = 0
+direction = Vector3(0, 1, 0)
+spread = 180
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0
+initial_velocity_max = 0
+angle_min = 0
+angle_max = 0
+scale_min = 0.75
+scale_max = 0.75
+scale_curve = SubResource("CurveTexture_12")
+color = Color(1, 0.72, 0.35, 0.9)
+color_ramp = SubResource("GradientTexture1D_14")
+particle_flag_rotate_y = true
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_16"]
+material = ExtResource("4_e")
+size = Vector2(1, 1)
+
+[sub_resource type="Gradient" id="Gradient_17"]
+offsets = PackedFloat32Array(0, 0.3, 0.7, 1)
+colors = PackedColorArray(1, 0.72, 0.35, 0, 1, 0.72, 0.35, 1, 1, 0.72, 0.35, 1, 1, 0.72, 0.35, 0)
+
+[sub_resource type="GradientTexture1D" id="GradientTexture1D_18"]
+gradient = SubResource("Gradient_17")
+
+[sub_resource type="ParticleProcessMaterial" id="ParticleProcessMaterial_19"]
+lifetime_randomness = 0
+emission_shape_offset = Vector3(0, 0.05, 0)
+emission_shape = 0
+direction = Vector3(0, 1, 0)
+spread = 180
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 0
+initial_velocity_max = 0
+angle_min = 0
+angle_max = 0
+scale_min = 1.4
+scale_max = 1.4
+color = Color(1, 0.35, 0.08, 0.35)
+color_ramp = SubResource("GradientTexture1D_18")
+particle_flag_rotate_y = true
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_20"]
+material = ExtResource("5_e")
+size = Vector2(1, 1)
+
+[node name="AttackUp_Ember" type="Node3D"]
+script = ExtResource("1_e")
+duration = 2
+looping = true
+
+[node name="Chevrons" type="GPUParticles3D" parent="."]
+amount = 18
+lifetime = 1.5
+emitting = true
+preprocess = 1.5
+local_coords = true
+cast_shadow = 0
+visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("ParticleProcessMaterial_5")
+draw_pass_1 = SubResource("QuadMesh_6")
+
+[node name="Embers" type="GPUParticles3D" parent="."]
+amount = 36
+lifetime = 1.5
+emitting = true
+preprocess = 1.5
+cast_shadow = 0
+visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("ParticleProcessMaterial_9")
+draw_pass_1 = SubResource("QuadMesh_10")
+
+[node name="Pulse" type="GPUParticles3D" parent="."]
+amount = 1
+lifetime = 2
+emitting = true
+preprocess = 2
+cast_shadow = 0
+visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("ParticleProcessMaterial_15")
+draw_pass_1 = SubResource("PlaneMesh_16")
+
+[node name="Glow" type="GPUParticles3D" parent="."]
+amount = 2
+lifetime = 4
+emitting = true
+preprocess = 4
+sorting_offset = 0.5
+cast_shadow = 0
+visibility_aabb = AABB(-4, -1, -4, 8, 6, 8)
+process_material = SubResource("ParticleProcessMaterial_19")
+draw_pass_1 = SubResource("PlaneMesh_20")

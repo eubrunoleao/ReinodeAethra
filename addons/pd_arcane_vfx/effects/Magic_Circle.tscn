@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://addons/pd_arcane_vfx/textures/VFX_Mask_19_Magic_Circle_1K.png" id="t"]
+[ext_resource type="Shader" path="res://addons/pd_arcane_vfx/shaders/pd_scroll.gdshader" id="sh"]
+[ext_resource type="Script" path="res://addons/pd_arcane_vfx/scripts/pd_rotate.gd" id="r"]
+
+[sub_resource type="ShaderMaterial" id="M"]
+shader = ExtResource("sh")
+shader_parameter/mask = ExtResource("t")
+shader_parameter/tint = Color(0.62, 0.35, 1.0, 1.0)
+shader_parameter/intensity = 2.5
+shader_parameter/scroll = Vector2(0, 0)
+
+[sub_resource type="PlaneMesh" id="Mesh"]
+material = SubResource("M")
+size = Vector2(3, 3)
+
+[node name="Magic_Circle" type="Node3D"]
+script = ExtResource("r")
+speed_deg = 25.0
+
+[node name="Disc" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+mesh = SubResource("Mesh")
+cast_shadow = 0
+
