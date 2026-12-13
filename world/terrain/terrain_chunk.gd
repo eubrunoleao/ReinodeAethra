@@ -77,9 +77,13 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	var heights := PackedFloat32Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var uv2s := PackedVector2Array()
 	heights.resize(stride * stride)
 	normals.resize(stride * stride)
 	colors.resize(stride * stride)
+	uvs.resize(stride * stride)
+	uv2s.resize(stride * stride)
 	var two_cell := 2.0 * cell
 	for j in stride:
 		var wz := origin_z + float(j) * cell
@@ -97,9 +101,8 @@ func _build_mesh(segs: int) -> ArrayMesh:
 			var n := Vector3(-hx, two_cell, -hz).normalized()
 			normals[idx] = n
 			var slope := clampf((1.0 - n.y) * 2.2, 0.0, 1.0)
-			colors[idx] = world_map.get_terrain_color(wx, wz, h, slope)
+			world_map.sample_terrain_vertex(wx, wz, h, slope, colors, uvs, uv2s, idx)
 
-	var uv_scale := 0.25
 	for j in segs:
 		for i in segs:
 			var idx := j * stride + i
@@ -115,14 +118,12 @@ func _build_mesh(segs: int) -> ArrayMesh:
 			var b := Vector3(x1, heights[i10], z0)
 			var c := Vector3(x1, heights[i11], z1)
 			var d := Vector3(x0, heights[i01], z1)
-			var wx0 := origin_x + x0
-			var wz0 := origin_z + z0
-			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
-			_emit_vertex(st, b, normals[i10], colors[i10], Vector2(wx0 + cell, wz0) * uv_scale)
-			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
-			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
-			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
-			_emit_vertex(st, d, normals[i01], colors[i01], Vector2(wx0, wz0 + cell) * uv_scale)
+			_emit_vertex(st, a, normals[i00], colors[i00], uvs[i00], uv2s[i00])
+			_emit_vertex(st, b, normals[i10], colors[i10], uvs[i10], uv2s[i10])
+			_emit_vertex(st, c, normals[i11], colors[i11], uvs[i11], uv2s[i11])
+			_emit_vertex(st, a, normals[i00], colors[i00], uvs[i00], uv2s[i00])
+			_emit_vertex(st, c, normals[i11], colors[i11], uvs[i11], uv2s[i11])
+			_emit_vertex(st, d, normals[i01], colors[i01], uvs[i01], uv2s[i01])
 
 	# Saias (skirts) nas 4 bordas: eliminam rachaduras T-junction entre chunks de LODs diferentes.
 	var skirt_drop := 12.0
@@ -132,42 +133,44 @@ func _build_mesh(segs: int) -> ArrayMesh:
 		var n0 := i
 		var n1 := i + 1
 		_add_skirt_quad(st, Vector3(x1, heights[n1], 0.0), Vector3(x0, heights[n0], 0.0),
-			normals[n1], normals[n0], colors[n1], colors[n0], skirt_drop)
+			normals[n1], normals[n0], colors[n1], colors[n0], uvs[n1], uvs[n0], uv2s[n1], uv2s[n0], skirt_drop)
 		var s0 := segs * stride + i
 		var s1 := s0 + 1
 		_add_skirt_quad(st, Vector3(x0, heights[s0], size), Vector3(x1, heights[s1], size),
-			normals[s0], normals[s1], colors[s0], colors[s1], skirt_drop)
+			normals[s0], normals[s1], colors[s0], colors[s1], uvs[s0], uvs[s1], uv2s[s0], uv2s[s1], skirt_drop)
 	for j in segs:
 		var z0 := float(j) * cell
 		var z1 := z0 + cell
 		var w0 := j * stride
 		var w1 := (j + 1) * stride
 		_add_skirt_quad(st, Vector3(0.0, heights[w0], z0), Vector3(0.0, heights[w1], z1),
-			normals[w0], normals[w1], colors[w0], colors[w1], skirt_drop)
+			normals[w0], normals[w1], colors[w0], colors[w1], uvs[w0], uvs[w1], uv2s[w0], uv2s[w1], skirt_drop)
 		var e0 := j * stride + segs
 		var e1 := (j + 1) * stride + segs
 		_add_skirt_quad(st, Vector3(size, heights[e1], z1), Vector3(size, heights[e0], z0),
-			normals[e1], normals[e0], colors[e1], colors[e0], skirt_drop)
+			normals[e1], normals[e0], colors[e1], colors[e0], uvs[e1], uvs[e0], uv2s[e1], uv2s[e0], skirt_drop)
 
 	st.index()
 	return st.commit()
 
-func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2) -> void:
+func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2, uv2: Vector2) -> void:
 	st.set_normal(n)
 	st.set_color(c)
 	st.set_uv(uv)
+	st.set_uv2(uv2)
 	st.add_vertex(v)
 
 func _add_skirt_quad(st: SurfaceTool, p0: Vector3, p1: Vector3,
-		n0: Vector3, n1: Vector3, c0: Color, c1: Color, drop: float) -> void:
+		n0: Vector3, n1: Vector3, c0: Color, c1: Color,
+		uv0: Vector2, uv1: Vector2, uv2_0: Vector2, uv2_1: Vector2, drop: float) -> void:
 	var b0 := Vector3(p0.x, p0.y - drop, p0.z)
 	var b1 := Vector3(p1.x, p1.y - drop, p1.z)
-	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
-	_emit_vertex(st, p1, n1, c1, Vector2.ZERO)
-	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
-	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
-	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
-	_emit_vertex(st, b0, n0, c0, Vector2.ZERO)
+	_emit_vertex(st, p0, n0, c0, uv0, uv2_0)
+	_emit_vertex(st, p1, n1, c1, uv1, uv2_1)
+	_emit_vertex(st, b1, n1, c1, uv1, uv2_1)
+	_emit_vertex(st, p0, n0, c0, uv0, uv2_0)
+	_emit_vertex(st, b1, n1, c1, uv1, uv2_1)
+	_emit_vertex(st, b0, n0, c0, uv0, uv2_0)
 
 func _build_collision() -> void:
 	# Colisão só onde o jogador pode chegar (chunks próximos), em resolução

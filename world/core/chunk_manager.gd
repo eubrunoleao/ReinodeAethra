@@ -125,8 +125,8 @@ func _build_or_update(c: Vector2i, lod: int, dist: float) -> void:
 func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 	var center_x := (chunk.coord.x + 0.5) * config.chunk_size
 	var center_z := (chunk.coord.y + 0.5) * config.chunk_size
-	# Identifica todos os biomas presentes nos 4 cantos + centro do chunk para
-	# eliminar fronteiras quadradas de 128 m entre territórios.
+	# Identifica todos os biomas com influência significativa (> 10%) nos cantos + centro
+	# para criar faixas orgânicas de transição nas fronteiras entre territórios.
 	var chunk_biomes: Array[StringName] = []
 	var sample_pts := [
 		Vector2(center_x, center_z),
@@ -136,9 +136,14 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 		Vector2(chunk.position.x + config.chunk_size - 8.0, chunk.position.z + config.chunk_size - 8.0),
 	]
 	for sp in sample_pts:
-		var bid := world_map.get_biome_id(sp.x, sp.y)
-		if not chunk_biomes.has(bid):
-			chunk_biomes.append(bid)
+		var weights := world_map.biome_weights(sp.x, sp.y)
+		for k in weights.size():
+			if weights[k] >= 0.12:
+				var bid: StringName = config.biomes[k].id
+				if not chunk_biomes.has(bid):
+					chunk_biomes.append(bid)
+	if chunk_biomes.is_empty():
+		chunk_biomes.append(world_map.get_biome_id(center_x, center_z))
 	var multi_biome := chunk_biomes.size() > 1
 	var near_settlement := world_map.chunk_near_settlement(chunk.position.x, chunk.position.z, config.chunk_size)
 	var count_mult: float = SCATTER_LOD_COUNTS[clampi(lod, 0, SCATTER_LOD_COUNTS.size() - 1)]
@@ -155,15 +160,19 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 				continue
 			if dist > float(entry.get("max_dist", SCATTER_DISTANCE)) * lod_scale:
 				continue
-			var cache_key := String(entry["path"]) + "|" + String(biome_id)
+			var epath := String(entry["path"])
+			var cache_key := epath + "|" + String(biome_id)
 			var part: Dictionary = _mesh_cache.get(cache_key, {})
 			if part.is_empty():
-				part = _load_mesh_part(String(entry["path"]), biome_id)
+				part = _load_mesh_part(epath, biome_id)
 				if part.is_empty():
 					continue
 				_mesh_cache[cache_key] = part
 			var mesh: Mesh = part["mesh"]
 			var local_xf: Transform3D = part["xf"]
+			var fname := epath.get_file()
+			var align_k := _align_strength_for(fname)
+			var sink_k := _slope_sink_for(fname)
 			var count := int(float(entry["density"]) * count_mult * scatter_density)
 			var cluster_min: float = float(entry.get("cluster_min", 0.0))
 			var cluster_max: float = float(entry.get("cluster_max", 1.0))
@@ -185,8 +194,10 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 				var lz := rng.randf() * config.chunk_size
 				var wx := chunk.position.x + lx
 				var wz := chunk.position.z + lz
-				if multi_biome and world_map.get_biome_id(wx, wz) != biome_id:
-					continue
+				if multi_biome:
+					var bw := world_map.get_biome_weight(wx, wz, biome_id)
+					if bw < 0.08 or rng.randf() > bw:
+						continue
 				if near_settlement and world_map.is_in_settlement(wx, wz):
 					continue
 				if world_map.is_on_road(wx, wz, 2.5):
@@ -198,13 +209,16 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 				var h := world_map.get_height(wx, wz)
 				if h < min_h or h > max_h:
 					continue
-				var slope := _slope_at(wx, wz)
+				var nrm := _normal_at(wx, wz)
+				var slope := clampf(sqrt(maxf(1.0 - nrm.y * nrm.y, 0.0)) / maxf(nrm.y, 0.05), 0.0, 1.0)
 				if slope > max_slope:
 					continue
 				var s := rng.randf_range(min_s, max_s)
 				var yaw := rng.randf() * TAU
-				var xf_basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(s, s, s))
-				var xf := Transform3D(xf_basis, Vector3(lx, h, lz)) * local_xf
+				var up_vec := Vector3.UP.lerp(nrm, align_k).normalized()
+				var xf_basis := _aligned_basis(up_vec, yaw, Vector3(s, s, s))
+				var y_pos := h - slope * sink_k * s
+				var xf := Transform3D(xf_basis, Vector3(lx, y_pos, lz)) * local_xf
 				placed.append({
 					"mesh": mesh, "transform": xf,
 					"shadow": cast_sh,
@@ -223,21 +237,61 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 	chunk.apply_scatter(placed, "%d:%d:%d:%.2f:%s" % [
 		lod, chunk.coord.x, chunk.coord.y, scatter_density, str(vegetation_shadows)])
 
-func _slope_at(x: float, z: float) -> float:
-	var d := 4.0
+func _normal_at(x: float, z: float) -> Vector3:
+	var d := 3.5
 	var hx := world_map.get_height_fast(x + d, z) - world_map.get_height_fast(x - d, z)
 	var hz := world_map.get_height_fast(x, z + d) - world_map.get_height_fast(x, z - d)
-	return clampf(sqrt(hx * hx + hz * hz) / (2.0 * d), 0.0, 1.0)
+	return Vector3(-hx, 2.0 * d, -hz).normalized()
+
+static func _aligned_basis(up_vec: Vector3, yaw: float, scale_v: Vector3) -> Basis:
+	var y_axis := up_vec.normalized()
+	var ref_fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var x_axis := y_axis.cross(ref_fwd)
+	if x_axis.length_squared() < 0.0001:
+		x_axis = Vector3.RIGHT
+	else:
+		x_axis = x_axis.normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis).scaled_local(scale_v)
+
+static func _align_strength_for(fname: String) -> float:
+	if fname.begins_with("Rock") or fname.begins_with("Pebble"):
+		return 0.82
+	if fname.begins_with("Grass") or fname.begins_with("Flower") or fname.begins_with("Fern") \
+			or fname.begins_with("Clover") or fname.begins_with("Mushroom") or fname.begins_with("Plant"):
+		return 0.78
+	if fname.begins_with("Bush"):
+		return 0.65
+	# Árvores: inclinação orgânica sutil (~14%) mantendo o tronco firme e natural.
+	return 0.14
+
+static func _slope_sink_for(fname: String) -> float:
+	if fname.begins_with("Rock"):
+		return 0.45
+	if fname.begins_with("Bush"):
+		return 0.28
+	if fname.begins_with("Grass") or fname.begins_with("Flower") or fname.begins_with("Fern") \
+			or fname.begins_with("Clover") or fname.begins_with("Mushroom") or fname.begins_with("Plant") \
+			or fname.begins_with("Pebble"):
+		return 0.16
+	# Árvores enterram suavemente as raízes em encostas íngremes para nunca flutuarem.
+	return 0.55
 
 func _load_mesh_part(path: String, biome_id: StringName = &"humano") -> Dictionary:
 	var part := AssetLoader.load_mesh_part(path)
 	if not part.is_empty():
 		var fname := path.get_file()
 		var is_grass := fname.begins_with("Grass")
-		var is_windy := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") \
+		var is_ground_flora := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") \
 			or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var is_bush := fname.begins_with("Bush")
+		var is_tree := fname.begins_with("CommonTree") or fname.begins_with("BirchTree") \
+			or fname.begins_with("MapleTree") or fname.begins_with("Pine") \
+			or fname.begins_with("TwistedTree") or fname.begins_with("DeadTree")
+		var is_windy := is_ground_flora or is_bush or is_tree
+		var canopy_mode := 2 if is_tree else (1 if is_bush else 0)
 		var tint := _biome_flora_tint(biome_id, fname)
-		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint)
+		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint, canopy_mode)
 	return part
 
 func _biome_flora_tint(biome_id: StringName, fname: String) -> Color:

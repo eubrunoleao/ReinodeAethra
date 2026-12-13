@@ -170,17 +170,15 @@ func _build_materials() -> void:
 	_magma_mat = ShaderMaterial.new()
 	_magma_mat.shader = load("res://world/shaders/magma.gdshader")
 
-## Textura de detalhe procedural (pinceladas) gerada em memória.
+## Textura de detalhe procedural sem emendas (seamless 256×256 com mipmaps).
 func _make_detail_texture() -> Texture2D:
 	var noise := FastNoiseLite.new()
 	noise.seed = config.world_seed
-	noise.frequency = 0.035
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.028
 	noise.fractal_octaves = 4
-	var img := Image.create(128, 128, false, Image.FORMAT_L8)
-	for y in 128:
-		for x in 128:
-			var v := noise.get_noise_2d(x, y) * 0.5 + 0.5
-			img.set_pixel(x, y, Color(v, v, v))
+	var img := noise.get_seamless_image(256, 256)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 func _build_environment() -> void:

@@ -1304,10 +1304,16 @@ func _piece_parts(path: String, biome_id: StringName = &"") -> Array:
 	if is_nature:
 		var fname := path.get_file()
 		var is_grass := fname.begins_with("Grass")
-		var windy := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var is_ground := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var is_bush := fname.begins_with("Bush")
+		var is_tree := fname.begins_with("CommonTree") or fname.begins_with("BirchTree") \
+			or fname.begins_with("MapleTree") or fname.begins_with("Pine") \
+			or fname.begins_with("TwistedTree") or fname.begins_with("DeadTree")
+		var windy := is_ground or is_bush or is_tree
+		var canopy_mode := 2 if is_tree else (1 if is_bush else 0)
 		var tint := _biome_foliage_tint(biome_id)
 		for part in parts:
-			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, windy, tint)
+			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, windy, tint, canopy_mode)
 	_parts_cache[cache_key] = parts
 	return parts
 

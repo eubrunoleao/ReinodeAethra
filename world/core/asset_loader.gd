@@ -7,12 +7,22 @@ extends RefCounted
 static var _cache: Dictionary = {}
 static var _wind_shader: Shader
 static var _wind_materials: Array[ShaderMaterial] = []
+static var _all_wind_materials: Array[Dictionary] = []
 
-## Atualiza a posição do jogador/cavalo em todos os materiais de grama dinâmica (~12 uniforms/frame).
+## Atualiza a posição do jogador/cavalo nos materiais de flora rasteira/arbustos.
 static func update_wind_actor(world_pos: Vector3) -> void:
 	for mat in _wind_materials:
 		if is_instance_valid(mat):
 			mat.set_shader_parameter("actor_pos", world_pos)
+
+## Ajusta globalmente a força/velocidade do vento em toda a vegetação (usado pelo clima).
+static func set_global_wind_scale(strength_mult: float, speed_mult: float = 1.0) -> void:
+	for item in _all_wind_materials:
+		var mat: ShaderMaterial = item["mat"]
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("wind_strength", float(item["base_str"]) * strength_mult)
+			mat.set_shader_parameter("wind_speed", float(item["base_spd"]) * speed_mult)
+			mat.set_shader_parameter("flutter_strength", float(item["base_fl"]) * strength_mult)
 
 static func exists(path: String) -> bool:
 	if ResourceLoader.exists(path):
@@ -75,15 +85,18 @@ static func _find_mesh_part(node: Node, xf: Transform3D) -> Dictionary:
 ## Higieniza materiais de flora (árvores, arbustos, flores e grama):
 ## - remove emissão e brilho especular plástico (impede a flora de brilhar à noite);
 ## - converte folhas ALPHA BLEND (nature_ultimate) para ALPHA SCISSOR (early-Z rápido na GPU);
-## - aplica o shader leve de vento + dobra interativa na grama, flores e samambaias;
+## - aplica o shader leve de vento (+ dobra interativa em grama/arbustos, + balanço de copa em árvores);
 ## - suporta matiz temático por bioma (ex.: cinza-roxo na floresta morta Sombria).
+## canopy_mode: 0 = flora rasteira (grama/flores), 1 = arbusto, 2 = árvore.
 static func sanitize_foliage_mesh(mesh: Mesh, is_grass: bool = false,
-		enable_wind: bool = false, tint_override: Color = Color.WHITE) -> Mesh:
+		enable_wind: bool = false, tint_override: Color = Color.WHITE,
+		canopy_mode: int = 0) -> Mesh:
 	if not (mesh is ArrayMesh):
 		return mesh
 	if enable_wind and _wind_shader == null:
 		_wind_shader = load("res://world/shaders/foliage_wind.gdshader") as Shader
 	var dup: ArrayMesh = (mesh as ArrayMesh).duplicate()
+	var mesh_h := maxf(dup.get_aabb().size.y, 0.45)
 	for i in dup.get_surface_count():
 		var mat := dup.surface_get_material(i)
 		if mat is StandardMaterial3D:
@@ -97,10 +110,37 @@ static func sanitize_foliage_mesh(mesh: Mesh, is_grass: bool = false,
 				if tint_override != Color.WHITE:
 					base_tint = Color(base_tint.r * tint_override.r, base_tint.g * tint_override.g, base_tint.b * tint_override.b, 1.0)
 				wm.set_shader_parameter("albedo_tint", base_tint)
-				wm.set_shader_parameter("wind_strength", 0.22 if is_grass else 0.14)
-				wm.set_shader_parameter("height_scale", 1.15 if is_grass else 1.45)
-				wm.set_shader_parameter("alpha_cutoff", 0.38 if is_grass else 0.44)
-				_wind_materials.append(wm)
+				wm.set_shader_parameter("use_vertex_color", 1.0 if sm.vertex_color_use_as_albedo else 0.0)
+				var is_leaf := sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
+				var w_str := 0.22 if is_grass else 0.14
+				var w_spd := 1.9
+				var w_fl := 0.0
+				var b_str := 0.65
+				var h_scale := minf(mesh_h, 1.45) if canopy_mode == 0 else mesh_h
+				var cutoff := 0.38 if is_grass else 0.44
+				if canopy_mode == 1:
+					w_str = 0.11
+					w_spd = 1.55
+					w_fl = 0.035 if is_leaf else 0.015
+					b_str = 0.28
+					cutoff = 0.42
+				elif canopy_mode == 2:
+					w_str = 0.28
+					w_spd = 1.05
+					w_fl = 0.055 if is_leaf else 0.0
+					b_str = 0.0
+					cutoff = 0.44 if is_leaf else 0.10
+				wm.set_shader_parameter("wind_strength", w_str)
+				wm.set_shader_parameter("wind_speed", w_spd)
+				wm.set_shader_parameter("flutter_strength", w_fl)
+				wm.set_shader_parameter("height_scale", h_scale)
+				wm.set_shader_parameter("bend_strength", b_str)
+				wm.set_shader_parameter("alpha_cutoff", cutoff)
+				if b_str > 0.001:
+					_wind_materials.append(wm)
+				_all_wind_materials.append({
+					"mat": wm, "base_str": w_str, "base_spd": w_spd, "base_fl": w_fl,
+				})
 				dup.surface_set_material(i, wm)
 			else:
 				var m: StandardMaterial3D = sm.duplicate()
