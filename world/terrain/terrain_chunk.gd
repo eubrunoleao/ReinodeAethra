@@ -44,20 +44,13 @@ func rebuild() -> void:
 	var mesh := _build_mesh(segs)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = material
-	_mesh_instance.visibility_range_end = _lod_visibility_end()
-	_mesh_instance.visibility_range_end_margin = 64.0
-	_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# Sem dither fade por pixel: mantém o terreno no passe opaco mais rápido da GPU.
+	_mesh_instance.visibility_range_end = 0.0
+	_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	_mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_collision()
 	_built_lod = lod
-
-func _lod_visibility_end() -> float:
-	match lod:
-		0: return 320.0
-		1: return 640.0
-		2: return 1100.0
-		_: return 2000.0
 
 func _build_mesh(segs: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -66,58 +59,115 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	var origin_x := coord.x * size
 	var origin_z := coord.y * size
 	var cell := size / float(segs)
-	# Amostras de altura com vizinho extra para normais suaves.
+
+	# Grade estendida (segs + 3) com anel de 1 amostra ao redor:
+	# calcula normais suaves e contínuas entre chunks sem reamostrar 5x por vértice (~4,5x mais rápido).
+	var p_stride := segs + 3
+	var padded := PackedFloat32Array()
+	padded.resize(p_stride * p_stride)
+	var fast_lod := lod >= 2
+	for pj in p_stride:
+		var wz := origin_z + float(pj - 1) * cell
+		var row_off := pj * p_stride
+		for pi in p_stride:
+			var wx := origin_x + float(pi - 1) * cell
+			padded[row_off + pi] = world_map.get_height_fast(wx, wz) if fast_lod else world_map.get_height(wx, wz)
+
+	var stride := segs + 1
 	var heights := PackedFloat32Array()
-	heights.resize((segs + 1) * (segs + 1))
-	for j in segs + 1:
-		for i in segs + 1:
-			var wx := origin_x + i * cell
-			var wz := origin_z + j * cell
-			heights[j * (segs + 1) + i] = world_map.get_height(wx, wz)
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	heights.resize(stride * stride)
+	normals.resize(stride * stride)
+	colors.resize(stride * stride)
+	var two_cell := 2.0 * cell
+	for j in stride:
+		var wz := origin_z + float(j) * cell
+		var pj := j + 1
+		var p_row := pj * p_stride
+		var row := j * stride
+		for i in stride:
+			var wx := origin_x + float(i) * cell
+			var pi := i + 1
+			var idx := row + i
+			var h := padded[p_row + pi]
+			heights[idx] = h
+			var hx := padded[p_row + pi + 1] - padded[p_row + pi - 1]
+			var hz := padded[(pj + 1) * p_stride + pi] - padded[(pj - 1) * p_stride + pi]
+			var n := Vector3(-hx, two_cell, -hz).normalized()
+			normals[idx] = n
+			var slope := clampf((1.0 - n.y) * 2.2, 0.0, 1.0)
+			colors[idx] = world_map.get_terrain_color(wx, wz, h, slope)
+
+	var uv_scale := 0.25
 	for j in segs:
 		for i in segs:
-			var idx := j * (segs + 1) + i
-			var x0 := i * cell
-			var z0 := j * cell
+			var idx := j * stride + i
+			var x0 := float(i) * cell
+			var z0 := float(j) * cell
 			var x1 := x0 + cell
 			var z1 := z0 + cell
-			var h00 := heights[idx]
-			var h10 := heights[idx + 1]
-			var h01 := heights[idx + (segs + 1)]
-			var h11 := heights[idx + (segs + 1) + 1]
+			var i00 := idx
+			var i10 := idx + 1
+			var i01 := idx + stride
+			var i11 := idx + stride + 1
+			var a := Vector3(x0, heights[i00], z0)
+			var b := Vector3(x1, heights[i10], z0)
+			var c := Vector3(x1, heights[i11], z1)
+			var d := Vector3(x0, heights[i01], z1)
 			var wx0 := origin_x + x0
 			var wz0 := origin_z + z0
-			_add_quad(st, Vector3(x0, h00, z0), Vector3(x1, h10, z0),
-				Vector3(x1, h11, z1), Vector3(x0, h01, z1),
-				wx0, wz0, cell, h00, h10, h01)
-	st.generate_normals()
+			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
+			_emit_vertex(st, b, normals[i10], colors[i10], Vector2(wx0 + cell, wz0) * uv_scale)
+			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
+			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
+			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
+			_emit_vertex(st, d, normals[i01], colors[i01], Vector2(wx0, wz0 + cell) * uv_scale)
+
+	# Saias (skirts) nas 4 bordas: eliminam rachaduras T-junction entre chunks de LODs diferentes.
+	var skirt_drop := 12.0
+	for i in segs:
+		var x0 := float(i) * cell
+		var x1 := x0 + cell
+		var n0 := i
+		var n1 := i + 1
+		_add_skirt_quad(st, Vector3(x1, heights[n1], 0.0), Vector3(x0, heights[n0], 0.0),
+			normals[n1], normals[n0], colors[n1], colors[n0], skirt_drop)
+		var s0 := segs * stride + i
+		var s1 := s0 + 1
+		_add_skirt_quad(st, Vector3(x0, heights[s0], size), Vector3(x1, heights[s1], size),
+			normals[s0], normals[s1], colors[s0], colors[s1], skirt_drop)
+	for j in segs:
+		var z0 := float(j) * cell
+		var z1 := z0 + cell
+		var w0 := j * stride
+		var w1 := (j + 1) * stride
+		_add_skirt_quad(st, Vector3(0.0, heights[w0], z0), Vector3(0.0, heights[w1], z1),
+			normals[w0], normals[w1], colors[w0], colors[w1], skirt_drop)
+		var e0 := j * stride + segs
+		var e1 := (j + 1) * stride + segs
+		_add_skirt_quad(st, Vector3(size, heights[e1], z1), Vector3(size, heights[e0], z0),
+			normals[e1], normals[e0], colors[e1], colors[e0], skirt_drop)
+
+	st.index()
 	return st.commit()
 
-func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		wx: float, wz: float, s: float, ha: float, hb: float, hd: float) -> void:
-	# Duas triângulos (a, b, c) e (a, c, d), com cores pintadas por vértice.
-	var slope := _slope_of(ha, hb, hd, s)
-	var ca := world_map.get_terrain_color(wx, wz, ha, slope)
-	var cb := world_map.get_terrain_color(wx + s, wz, hb, slope)
-	var cd := world_map.get_terrain_color(wx, wz + s, hd, slope)
-	var cc := world_map.get_terrain_color(wx + s, wz + s, minf(hb, hd), slope)
-	var uv_scale := 0.25
-	_colored_vertex(st, a, ca, Vector2(wx, wz) * uv_scale)
-	_colored_vertex(st, b, cb, Vector2(wx + s, wz) * uv_scale)
-	_colored_vertex(st, c, cc, Vector2(wx + s, wz + s) * uv_scale)
-	_colored_vertex(st, a, ca, Vector2(wx, wz) * uv_scale)
-	_colored_vertex(st, c, cc, Vector2(wx + s, wz + s) * uv_scale)
-	_colored_vertex(st, d, cd, Vector2(wx, wz + s) * uv_scale)
-
-func _colored_vertex(st: SurfaceTool, v: Vector3, c: Color, uv: Vector2) -> void:
+func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2) -> void:
+	st.set_normal(n)
 	st.set_color(c)
 	st.set_uv(uv)
 	st.add_vertex(v)
 
-func _slope_of(ha: float, hb: float, hd: float, s: float) -> float:
-	var dx := (hb - ha) / s
-	var dz := (hd - ha) / s
-	return clampf(sqrt(dx * dx + dz * dz), 0.0, 1.0)
+func _add_skirt_quad(st: SurfaceTool, p0: Vector3, p1: Vector3,
+		n0: Vector3, n1: Vector3, c0: Color, c1: Color, drop: float) -> void:
+	var b0 := Vector3(p0.x, p0.y - drop, p0.z)
+	var b1 := Vector3(p1.x, p1.y - drop, p1.z)
+	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
+	_emit_vertex(st, p1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
+	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, b0, n0, c0, Vector2.ZERO)
 
 func _build_collision() -> void:
 	# Colisão só onde o jogador pode chegar (chunks próximos), em resolução
@@ -162,7 +212,11 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 		if bool(p.get("collide", false)):
 			solids.append(p)
 		if not groups.has(mesh):
-			groups[mesh] = {"xfs": [], "shadow": bool(p.get("shadow", true))}
+			groups[mesh] = {
+				"xfs": [],
+				"shadow": bool(p.get("shadow", true)),
+				"vis_end": float(p.get("vis_end", 680.0)),
+			}
 		groups[mesh]["xfs"].append(p["transform"])
 	for mesh in groups:
 		var group: Dictionary = groups[mesh]
@@ -177,12 +231,15 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if group["shadow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = 900.0
+		var vend: float = float(group["vis_end"])
+		mmi.visibility_range_end = vend
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_scatter_root.add_child(mmi)
 		_scatter_nodes.append(mmi)
 	_apply_scatter_collision(solids)
 
-## Troncos e rochas sólidos; arbustos, grama e flores continuam atravessáveis.
+## Troncos (cilindro no raio real do tronco) e rochas (caixa rotacionada no AABB real);
+## arbustos, grama e flores continuam atravessáveis.
 func _apply_scatter_collision(solids: Array[Dictionary]) -> void:
 	if solids.is_empty():
 		return
@@ -190,12 +247,23 @@ func _apply_scatter_collision(solids: Array[Dictionary]) -> void:
 	body.name = "ColisaoVegetacao"
 	for p in solids:
 		var shape := CollisionShape3D.new()
-		var cyl := CylinderShape3D.new()
-		cyl.radius = maxf(float(p["collider_radius"]), 0.15)
-		cyl.height = maxf(float(p["collider_height"]), 1.0)
-		shape.shape = cyl
 		var t: Transform3D = p["transform"]
-		shape.position = t.origin + Vector3(0, cyl.height * 0.5, 0)
+		var yaw: float = float(p.get("yaw", 0.0))
+		var rot_basis := Basis(Vector3.UP, yaw)
+		var local_off: Vector3 = p.get("collider_offset", Vector3.ZERO)
+		if String(p.get("collider_type", "cylinder")) == "box":
+			var box := BoxShape3D.new()
+			var sz: Vector3 = p.get("collider_size", Vector3(2.8, 2.0, 2.6))
+			box.size = Vector3(maxf(sz.x, 0.5), maxf(sz.y, 0.5), maxf(sz.z, 0.5))
+			shape.shape = box
+			shape.position = t.origin + rot_basis * local_off
+			shape.rotation.y = yaw
+		else:
+			var cyl := CylinderShape3D.new()
+			cyl.radius = maxf(float(p["collider_radius"]), 0.22)
+			cyl.height = maxf(float(p["collider_height"]), 1.5)
+			shape.shape = cyl
+			shape.position = t.origin + rot_basis * Vector3(local_off.x, cyl.height * 0.5, local_off.z)
 		body.add_child(shape)
 	_scatter_root.add_child(body)
 	_scatter_nodes.append(body)

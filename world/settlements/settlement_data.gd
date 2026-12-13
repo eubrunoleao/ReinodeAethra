@@ -70,6 +70,67 @@ static func settlements() -> Array[Dictionary]:
 			"tipo": "vila", "pos": Vector2(2700, -1900), "raio": 35.0,
 			"kit": "sombrio", "clima": "floresta_morta", "npcs": 5, "guarda": 2,
 		},
+		# --- Vilas menores (aldeias) espalhadas pelos 6 reinos (2 por reino) ---
+		{
+			"id": "aldeia_riacho", "nome": "Aldeia do Riacho", "raca": &"humano",
+			"tipo": "aldeia", "pos": Vector2(-1560, 1180), "raio": 28.0,
+			"kit": "medieval", "clima": "planicie", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_moinho", "nome": "Vila do Moinho", "raca": &"humano",
+			"tipo": "aldeia", "pos": Vector2(-2420, 1820), "raio": 28.0,
+			"kit": "medieval", "clima": "planicie", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_brasa", "nome": "Vila da Brasa", "raca": &"draconiano",
+			"tipo": "aldeia", "pos": Vector2(1620, 1480), "raio": 28.0,
+			"kit": "medieval", "clima": "vulcanico", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_obsidiana", "nome": "Recanto de Obsidiana", "raca": &"draconiano",
+			"tipo": "aldeia", "pos": Vector2(2320, 980), "raio": 28.0,
+			"kit": "medieval", "clima": "vulcanico", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_juncos", "nome": "Aldeia dos Juncos", "raca": &"orc",
+			"tipo": "aldeia", "pos": Vector2(-1820, -480), "raio": 26.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_lama", "nome": "Palafitas do Norte", "raca": &"orc",
+			"tipo": "aldeia", "pos": Vector2(-2720, -1780), "raio": 26.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_orvalho", "nome": "Clareira do Orvalho", "raca": &"elfo",
+			"tipo": "aldeia", "pos": Vector2(-180, -1720), "raio": 28.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_folha", "nome": "Vila Folha Prata", "raca": &"elfo",
+			"tipo": "aldeia", "pos": Vector2(-1380, -1240), "raio": 28.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_forja", "nome": "Vila da Forja Alta", "raca": &"anao",
+			"tipo": "aldeia", "pos": Vector2(1120, -1480), "raio": 28.0,
+			"kit": "medieval", "clima": "montanha", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_picareta", "nome": "Pouso da Picareta", "raca": &"anao",
+			"tipo": "aldeia", "pos": Vector2(1840, -1680), "raio": 28.0,
+			"kit": "medieval", "clima": "montanha", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_cinerea", "nome": "Aldeia Cinérea", "raca": &"sombrio",
+			"tipo": "aldeia", "pos": Vector2(2860, -240), "raio": 28.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 4, "guarda": 2,
+		},
+		{
+			"id": "aldeia_nevoa", "nome": "Vila da Névoa", "raca": &"sombrio",
+			"tipo": "aldeia", "pos": Vector2(3520, -320), "raio": 28.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 4, "guarda": 2,
+		},
 	]
 
 static func character_path(raca: String, genero: String) -> String:

@@ -6,9 +6,9 @@ extends Node3D
 
 signal chunk_loaded(coord: Vector2i)
 
-const LOD_BANDS := [288.0, 576.0, 1152.0]
-const SCATTER_DISTANCE := 640.0
-const SCATTER_LOD_COUNTS := [1.0, 0.55, 0.25]
+const LOD_BANDS := [220.0, 440.0, 840.0]
+const SCATTER_DISTANCE := 520.0
+const SCATTER_LOD_COUNTS := [1.0, 0.48, 0.22]
 
 var world_map: WorldMap
 var config: WorldConfig
@@ -28,7 +28,7 @@ var _pending: Dictionary = {}       # Vector2i -> {lod, dist}
 var _sorted_coords: Array[Vector2i] = []
 var _last_center := Vector2i(1 << 30, 1 << 30)
 var _loaded_count := 0
-var _mesh_cache: Dictionary = {}
+var _mesh_cache: Dictionary = {}   # path -> {mesh, xf}
 var _force_refresh := false
 
 func setup(p_map: WorldMap, p_config: WorldConfig, p_target: Node3D, p_material: Material) -> void:
@@ -125,78 +125,145 @@ func _build_or_update(c: Vector2i, lod: int, dist: float) -> void:
 func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 	var center_x := (chunk.coord.x + 0.5) * config.chunk_size
 	var center_z := (chunk.coord.y + 0.5) * config.chunk_size
-	var biome_id := world_map.get_biome_id(center_x, center_z)
-	var entries: Array = scatter_layers.get(biome_id, [])
-	if entries.is_empty():
-		chunk.clear_scatter()
-		return
+	# Identifica todos os biomas presentes nos 4 cantos + centro do chunk para
+	# eliminar fronteiras quadradas de 128 m entre territórios.
+	var chunk_biomes: Array[StringName] = []
+	var sample_pts := [
+		Vector2(center_x, center_z),
+		Vector2(chunk.position.x + 8.0, chunk.position.z + 8.0),
+		Vector2(chunk.position.x + config.chunk_size - 8.0, chunk.position.z + 8.0),
+		Vector2(chunk.position.x + 8.0, chunk.position.z + config.chunk_size - 8.0),
+		Vector2(chunk.position.x + config.chunk_size - 8.0, chunk.position.z + config.chunk_size - 8.0),
+	]
+	for sp in sample_pts:
+		var bid := world_map.get_biome_id(sp.x, sp.y)
+		if not chunk_biomes.has(bid):
+			chunk_biomes.append(bid)
+	var multi_biome := chunk_biomes.size() > 1
+	var near_settlement := world_map.chunk_near_settlement(chunk.position.x, chunk.position.z, config.chunk_size)
 	var count_mult: float = SCATTER_LOD_COUNTS[clampi(lod, 0, SCATTER_LOD_COUNTS.size() - 1)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(Vector3i(chunk.coord.x, chunk.coord.y, config.world_seed))
 	var placed: Array[Dictionary] = []
-	for entry in entries:
-		if dist > float(entry.get("max_dist", SCATTER_DISTANCE)) * lod_scale:
+	for biome_id in chunk_biomes:
+		var entries: Array = scatter_layers.get(biome_id, [])
+		if entries.is_empty():
 			continue
-		var mesh: Mesh = _mesh_cache.get(entry["path"])
-		if mesh == null:
-			mesh = _load_mesh(entry["path"])
-			if mesh == null:
+		for entry in entries:
+			var max_lod: int = int(entry.get("max_lod", 2))
+			if lod > max_lod:
 				continue
-			_mesh_cache[entry["path"]] = mesh
-		var count := int(float(entry["density"]) * count_mult * scatter_density)
-		for i in count:
-			var lx := rng.randf() * config.chunk_size
-			var lz := rng.randf() * config.chunk_size
-			var wx := chunk.position.x + lx
-			var wz := chunk.position.z + lz
-			var h := world_map.get_height(wx, wz)
-			if h < 2.5:
+			if dist > float(entry.get("max_dist", SCATTER_DISTANCE)) * lod_scale:
 				continue
-			var slope := _slope_at(wx, wz)
-			if slope > float(entry.get("max_slope", 0.55)):
-				continue
-			var s := rng.randf_range(entry.get("min_scale", 0.8), entry.get("max_scale", 1.3))
-			var xf_basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s, s))
-			var xf := Transform3D(xf_basis, Vector3(lx, h, lz))
-			placed.append({
-				"mesh": mesh, "transform": xf,
-				"shadow": bool(entry.get("shadow", true)) and vegetation_shadows,
-				# Colisão só no LOD mais próximo, para manter o custo baixo.
-				"collide": bool(entry.get("collide", false)) and lod == 0,
-				"collider_radius": float(entry.get("collider_radius", 0.35)) * s,
-				"collider_height": float(entry.get("collider_height", 3.0)) * s,
-			})
+			var cache_key := String(entry["path"]) + "|" + String(biome_id)
+			var part: Dictionary = _mesh_cache.get(cache_key, {})
+			if part.is_empty():
+				part = _load_mesh_part(String(entry["path"]), biome_id)
+				if part.is_empty():
+					continue
+				_mesh_cache[cache_key] = part
+			var mesh: Mesh = part["mesh"]
+			var local_xf: Transform3D = part["xf"]
+			var count := int(float(entry["density"]) * count_mult * scatter_density)
+			var cluster_min: float = float(entry.get("cluster_min", 0.0))
+			var cluster_max: float = float(entry.get("cluster_max", 1.0))
+			var min_h: float = float(entry.get("min_height", 2.5))
+			var max_h: float = float(entry.get("max_height", 999.0))
+			var max_slope: float = float(entry.get("max_slope", 0.58))
+			var min_s: float = float(entry.get("min_scale", 0.8))
+			var max_s: float = float(entry.get("max_scale", 1.3))
+			var cast_sh := bool(entry.get("shadow", true)) and vegetation_shadows and lod == 0
+			var do_col := bool(entry.get("collide", false)) and lod == 0
+			var col_type: String = String(entry.get("collider_type", "cylinder"))
+			var col_r: float = float(entry.get("collider_radius", 0.50))
+			var col_h: float = float(entry.get("collider_height", 3.5))
+			var col_size: Vector3 = entry.get("collider_size", Vector3(2.8, 2.0, 2.6))
+			var col_offset: Vector3 = entry.get("collider_offset", Vector3.ZERO)
+			var vis_end: float = float(entry.get("vis_end", 520.0)) * lod_scale
+			for i in count:
+				var lx := rng.randf() * config.chunk_size
+				var lz := rng.randf() * config.chunk_size
+				var wx := chunk.position.x + lx
+				var wz := chunk.position.z + lz
+				if multi_biome and world_map.get_biome_id(wx, wz) != biome_id:
+					continue
+				if near_settlement and world_map.is_in_settlement(wx, wz):
+					continue
+				if world_map.is_on_road(wx, wz, 2.5):
+					continue
+				if cluster_min > 0.0 or cluster_max < 1.0:
+					var gd := world_map.get_grove_density(wx, wz)
+					if gd < cluster_min or gd > cluster_max:
+						continue
+				var h := world_map.get_height(wx, wz)
+				if h < min_h or h > max_h:
+					continue
+				var slope := _slope_at(wx, wz)
+				if slope > max_slope:
+					continue
+				var s := rng.randf_range(min_s, max_s)
+				var yaw := rng.randf() * TAU
+				var xf_basis := Basis(Vector3.UP, yaw).scaled_local(Vector3(s, s, s))
+				var xf := Transform3D(xf_basis, Vector3(lx, h, lz)) * local_xf
+				placed.append({
+					"mesh": mesh, "transform": xf,
+					"shadow": cast_sh,
+					"vis_end": vis_end,
+					"collide": do_col,
+					"collider_type": col_type,
+					"collider_radius": col_r * s,
+					"collider_height": col_h * s,
+					"collider_size": col_size * s,
+					"collider_offset": col_offset * s,
+					"yaw": yaw,
+				})
+	if placed.is_empty():
+		chunk.clear_scatter()
+		return
 	chunk.apply_scatter(placed, "%d:%d:%d:%.2f:%s" % [
 		lod, chunk.coord.x, chunk.coord.y, scatter_density, str(vegetation_shadows)])
 
 func _slope_at(x: float, z: float) -> float:
 	var d := 4.0
-	var hx := world_map.get_height(x + d, z) - world_map.get_height(x - d, z)
-	var hz := world_map.get_height(x, z + d) - world_map.get_height(x, z - d)
+	var hx := world_map.get_height_fast(x + d, z) - world_map.get_height_fast(x - d, z)
+	var hz := world_map.get_height_fast(x, z + d) - world_map.get_height_fast(x, z - d)
 	return clampf(sqrt(hx * hx + hz * hz) / (2.0 * d), 0.0, 1.0)
 
-func _load_mesh(path: String) -> Mesh:
-	var mesh := AssetLoader.load_mesh(path)
-	if mesh != null and path.get_file().begins_with("Grass"):
-		mesh = _tinted_grass(mesh)
-	return mesh
+func _load_mesh_part(path: String, biome_id: StringName = &"humano") -> Dictionary:
+	var part := AssetLoader.load_mesh_part(path)
+	if not part.is_empty():
+		var fname := path.get_file()
+		var is_grass := fname.begins_with("Grass")
+		var is_windy := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") \
+			or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var tint := _biome_flora_tint(biome_id, fname)
+		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint)
+	return part
 
-## Grama em verde vivo e claro, com alto contraste (emissão leve nas sombras).
-func _tinted_grass(mesh: Mesh) -> Mesh:
-	if not (mesh is ArrayMesh):
-		return mesh
-	var dup: ArrayMesh = (mesh as ArrayMesh).duplicate()
-	for i in dup.get_surface_count():
-		var mat := dup.surface_get_material(i)
-		if mat is StandardMaterial3D:
-			var m: StandardMaterial3D = mat.duplicate()
-			m.albedo_color = Color(0.62, 1.0, 0.40)
-			m.roughness = 0.8
-			m.emission_enabled = true
-			m.emission = Color(0.18, 0.45, 0.10)
-			m.emission_energy_multiplier = 0.45
-			dup.surface_set_material(i, m)
-	return dup
+func _biome_flora_tint(biome_id: StringName, fname: String) -> Color:
+	match biome_id:
+		&"sombrio":
+			# Floresta morta acinzentada e roxa: desatura árvores/mato e tinge fungos de violeta.
+			if fname.begins_with("Mushroom"):
+				return Color(0.88, 0.52, 1.0)
+			if fname.begins_with("Grass") or fname.begins_with("Plant"):
+				return Color(0.62, 0.50, 0.78)
+			return Color(0.68, 0.64, 0.76)
+		&"draconiano":
+			# Cinzas vulcânicas e vegetação tostada/avermelhada.
+			if fname.begins_with("Rock") or fname.begins_with("Pebble"):
+				return Color(0.42, 0.36, 0.38)
+			return Color(0.76, 0.56, 0.44)
+		&"orc":
+			# Pântano musgoso escuro e carregado.
+			if fname.begins_with("Mushroom"):
+				return Color(0.75, 0.98, 0.52)
+			return Color(0.78, 0.88, 0.62)
+		&"elfo":
+			# Floresta mágica verde-esmeralda luminosa.
+			return Color(0.88, 1.06, 0.96)
+		_:
+			return Color.WHITE
 
 ## Aplica distância de visão, densidade de vegetação e sombras de vegetação
 ## vindas do sistema de qualidade. Reprocessa o streaming no próximo frame.
@@ -209,9 +276,9 @@ func apply_graphics_quality(p_view: float, p_density: float, p_shadows: bool) ->
 		or absf(density - scatter_density) >= 0.05 \
 		or p_shadows != vegetation_shadows
 	config.view_distance = view
-	config.unload_distance = maxf(view * 1.166, view + 128.0)
-	lod_scale = view / 1536.0
-	scatter_distance = view * (SCATTER_DISTANCE / 1536.0)
+	config.unload_distance = maxf(view * 1.18, view + 128.0)
+	lod_scale = clampf(view / 1024.0, 0.70, 1.50)
+	scatter_distance = minf(view * 0.52, SCATTER_DISTANCE * lod_scale)
 	scatter_density = density
 	vegetation_shadows = p_shadows
 	if changed:

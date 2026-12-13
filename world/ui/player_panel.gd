@@ -5,7 +5,7 @@ extends CanvasLayer
 ## O conteúdo de cada aba fica em CharacterTab e InventoryTab, que compartilham
 ## o mesmo PlayerProfile (fonte única de atributos, equipamentos e itens).
 
-const PANEL_SIZE := Vector2(1080, 622)
+const PANEL_SIZE := Vector2(1060, 644)
 
 ## Emitidos quando equipamento, atributos ou mochila mudam (para salvar e
 ## sincronizar o combate no WorldRoot).
@@ -65,10 +65,12 @@ func _build_ui() -> void:
 	_panel = panel
 	panel.custom_minimum_size = PANEL_SIZE
 	var panel_style := AethraTheme.panel_box(AethraTheme.BG_PANEL, AethraTheme.GOLD_DIM, 14, 2)
-	panel_style.content_margin_left = 18
-	panel_style.content_margin_right = 18
-	panel_style.content_margin_top = 14
-	panel_style.content_margin_bottom = 14
+	# Margem zerada no PanelContainer para que a textura e a moldura ornamental
+	# acompanhem a borda externa real; o conteúdo recebe margem própria interna.
+	panel_style.content_margin_left = 0
+	panel_style.content_margin_right = 0
+	panel_style.content_margin_top = 0
+	panel_style.content_margin_bottom = 0
 	panel.add_theme_stylebox_override("panel", panel_style)
 	center.add_child(panel)
 
@@ -77,15 +79,22 @@ func _build_ui() -> void:
 	texture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(texture)
 
+	var inner_margin := MarginContainer.new()
+	inner_margin.add_theme_constant_override("margin_left", 24)
+	inner_margin.add_theme_constant_override("margin_right", 24)
+	inner_margin.add_theme_constant_override("margin_top", 20)
+	inner_margin.add_theme_constant_override("margin_bottom", 20)
+	panel.add_child(inner_margin)
+
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
-	panel.add_child(vb)
+	inner_margin.add_child(vb)
 
 	_build_header(vb)
 	_build_tabs(vb)
 
 	var content := Control.new()
-	content.custom_minimum_size = Vector2(0, 470)
+	content.custom_minimum_size = Vector2(0, 488)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vb.add_child(content)
 
