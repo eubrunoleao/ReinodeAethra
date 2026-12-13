@@ -1,0 +1,53 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+Embedded window can't be resized.
+Armas: 10 · Habilidades: 40 · Status: 13
+  OK      nove famílias oficiais
+  OK      36 habilidades nas nove famílias oficiais
+Poder do cajado: 96.90
+Bola de Fogo: 184.11 (fogo)
+Após defesa e escudo: 111.36 (absorvido 37.12)
+Status ativos: ["queimadura", "congelado"] · velocidade x0.35 · dano recebido x1.00
+Espada: ["espada_corte_cruzado", "espada_investida", "espada_lamina_solar", "espada_guarda"]
+== Troca de armas e skills ==
+  OK      dois slots carregados da ficha
+  OK      quatro skills da arma atual
+  OK      exatamente quatro slots de skill
+  OK      troca inicia e trava pedidos simultâneos
+  OK      segunda troca é recusada durante a primeira
+  OK      arma aplicada no meio da troca
+  OK      skills atualizadas na troca
+  OK      troca finalizada no slot 2
+  OK      troca bloqueada atordoado
+== Conflito de entrada 1/2 × Alt+1..4 ==
+  OK      Alt+1 prioriza habilidade
+  OK      1 puro seleciona arma
+  OK      Alt segurado bloqueia a troca
+  OK      Ctrl não bloqueia quando o modificador é Alt
+  OK      Ctrl+1 prioriza habilidade quando configurado
+== Biblioteca de VFX ==
+  OK      impacto para luz
+  OK      runa para luz
+  OK      impacto para fogo
+  OK      runa para fogo
+  OK      impacto para vento
+  OK      runa para vento
+  OK      impacto para terra
+  OK      runa para terra
+  OK      impacto para sombrio
+  OK      runa para sombrio
+  OK      impacto para agua
+  OK      runa para agua
+  OK      gelo reutiliza a variante de água
+  OK      caminho de impacto existe
+  OK      cena de impacto carrega
+  OK      raiz do impacto é Node3D
+  OK      efeito de impacto instanciado
+  OK      efeito registrado no pool
+  OK      efeito expirado sai do pool
+  OK      efeito é reutilizado do pool
+COMBATE OK
