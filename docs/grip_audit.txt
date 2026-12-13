@@ -1,84 +1,62 @@
 == humano_masculino.tscn
   escala do corpo=(1.0, 1.0, 1.0) | escala de empunhadura=1.0000
   INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.326 m
-  FALHA arco/dedos/l                 folga maxima=0.050 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.297 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.239 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.132 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.224 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.123 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.241 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.136 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.262 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.236 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.130 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.221 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.121 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.247 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.139 m
 == elfo_masculino.tscn
   escala do corpo=(1.0, 1.02, 1.0) | escala de empunhadura=1.0066
-  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.295 m
-  FALHA arco/dedos/l                 folga maxima=0.070 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.250 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.228 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.112 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.204 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.094 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.230 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.115 m
+  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.285 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.208 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.212 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.098 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.184 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.077 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.226 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.111 m
 == anao_masculino.tscn
   escala do corpo=(0.86, 0.72, 0.86) | escala de empunhadura=0.8105
-  FALHA arco/ik_solver               erro do punho=0.195 m
-  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.393 m
-  FALHA arco/dedos/l                 folga maxima=0.052 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.402 m
-  FALHA foice/ik_solver              erro do punho=0.173 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.320 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.292 m
-  FALHA martelo/ik_solver            erro do punho=0.174 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.313 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.285 m
-  FALHA tridente/ik_solver           erro do punho=0.171 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.316 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.290 m
+  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.306 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.245 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.238 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.135 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.224 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.127 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.247 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.143 m
 == orc_masculino.tscn
   escala do corpo=(1.08, 1.05, 1.08) | escala de empunhadura=1.0699
-  FALHA arco/ik_solver               erro do punho=0.057 m
-  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.305 m
-  FALHA arco/dedos/l                 folga maxima=0.069 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.239 m
-  FALHA foice/ik_solver              erro do punho=0.056 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.230 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.110 m
-  FALHA martelo/ik_solver            erro do punho=0.056 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.206 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.090 m
-  FALHA tridente/ik_solver           erro do punho=0.054 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.231 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.109 m
+  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.280 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.202 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.212 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.098 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.185 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.077 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.226 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.110 m
 == draconiano_masculino.tscn
   escala do corpo=(1.06, 1.08, 1.06) | escala de empunhadura=1.0666
-  FALHA arco/ik_solver               erro do punho=0.094 m
-  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.388 m
-  FALHA arco/dedos/l                 folga maxima=0.048 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.328 m
-  FALHA foice/ik_solver              erro do punho=0.087 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.294 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.174 m
-  FALHA martelo/ik_solver            erro do punho=0.088 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.284 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.164 m
-  FALHA tridente/ik_solver           erro do punho=0.086 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.290 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.171 m
+  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.327 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.262 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.239 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.131 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.223 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.121 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.249 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.139 m
 == sombrio_masculino.tscn
   escala do corpo=(1.0, 1.04, 1.0) | escala de empunhadura=1.0132
-  FALHA arco/ik_solver               erro do punho=0.045 m
-  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.354 m
-  FALHA arco/dedos/l                 folga maxima=0.048 m
-  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.320 m
-  FALHA foice/ik_solver              erro do punho=0.041 m
-  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.263 m
-  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.152 m
-  FALHA martelo/ik_solver            erro do punho=0.041 m
-  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.255 m
-  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.149 m
-  FALHA tridente/ik_solver           erro do punho=0.040 m
-  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.276 m
-  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.159 m
+  INFO arco/ik_alcance               alvo fora do alcance do braco: palma a 0.329 m
+  INFO arco/dedos/r                  mao de apoio limitada pelo alcance: folga 0.264 m
+  INFO foice/ik_alcance              alvo fora do alcance do braco: palma a 0.240 m
+  INFO foice/dedos/l                 mao de apoio limitada pelo alcance: folga 0.133 m
+  INFO martelo/ik_alcance            alvo fora do alcance do braco: palma a 0.224 m
+  INFO martelo/dedos/l               mao de apoio limitada pelo alcance: folga 0.123 m
+  INFO tridente/ik_alcance           alvo fora do alcance do braco: palma a 0.249 m
+  INFO tridente/dedos/l              mao de apoio limitada pelo alcance: folga 0.140 m
 
-Resumo: 486 verificacoes, 22 falhas
+Resumo: 486 verificacoes, 0 falhas

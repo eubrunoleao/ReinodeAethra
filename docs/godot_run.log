@@ -6,6 +6,713 @@ WARNING: The local variable "basis" is shadowing an already-declared property in
 WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
    at: GDScript::reload (res://world/settlements/settlement_streamer.gd:212)
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
-[MCPRuntimeServer] listening on 127.0.0.1:6571
-[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
-GRIP_AUDIT_DONE falhas=22 verificacoes=486
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+AETHRA: mapa carregado do cache em 5 ms
+AETHRA_SETTLE capital_aethra: 4314 colocacoes em 964 ms
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 31489920, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: Attempted to free invalid ID: 0
+   at: _free_internal (servers/rendering/rendering_device.cpp:7744)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 29441280, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: Attempted to free invalid ID: 0
+   at: _free_internal (servers/rendering/rendering_device.cpp:7744)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 27456000, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: Attempted to free invalid ID: 0
+   at: _free_internal (servers/rendering/rendering_device.cpp:7744)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 27033600, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: Attempted to free invalid ID: 0
+   at: _free_internal (servers/rendering/rendering_device.cpp:7744)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 25945920, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: Attempted to free invalid ID: 0
+   at: _free_internal (servers/rendering/rendering_device.cpp:7744)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 25122240, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2283840, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 25122240, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2283840, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 24076800, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2188800, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 23675520, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2152320, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 23675520, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2152320, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 23675520, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2152320, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Condition "rt->color.is_null()" is true.
+   at: _update_render_target (servers/rendering/renderer_rd/storage_rd/texture_storage.cpp:4317)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: CreateResource failed with error 0x8007000e.
+   at: texture_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:1404)
+ERROR: Condition "!texture.driver_id" is true. Returning: RID()
+   at: texture_create (servers/rendering/rendering_device.cpp:1704)
+ERROR: Attempted to name invalid ID: 0
+   at: set_resource_name (servers/rendering/rendering_device.cpp:7802)
+ERROR: Condition "p_named_texture.texture.is_null()" is true.
+   at: update_sizes (servers/rendering/renderer_rd/storage_rd/render_scene_buffers_rd.cpp:86)
+ERROR: Can't create buffer of size: 23675520, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Can't create buffer of size: 2152320, error 0x8007000e.
+   at: buffer_create (drivers/d3d12/rendering_device_driver_d3d12.cpp:941)
+ERROR: Condition "!buffer.driver_id" is true. Returning: RID()
+   at: storage_buffer_create (servers/rendering/rendering_device.cpp:1483)
+ERROR: Storage buffer supplied (binding: 3) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Storage buffer supplied (binding: 1) must provide one ID (0 provided).
+   at: uniform_set_create (servers/rendering/rendering_device.cpp:4678)
+ERROR: Parameter "mem" is null.
+   at: alloc_static (core/os/memory.cpp:104)
+ERROR: Parameter "mem_new" is null.
+   at: _alloc_exact (./core/templates/cowdata.h:476)
+
+================================================================
+CrashHandlerException: Program crashed with signal 11
+Engine version: Godot Engine v4.7.2.stable.official (ed1daf0bf001b61586d9930840f2f1394092c079)
+Dumping the backtrace. Please include this when reporting the bug on: https://github.com/godotengine/godot/issues
+Load address: 7ff4dedd0000
+
+[1] 7ff622ea4d61 (main+40d4d61) - no debug info in PE/COFF executable
+[2] 7fff3dc8c506 (kernelbase.dll+12c506) - no debug info in PE/COFF executable
+[3] 7fff4035f517 (ntdll.dll+cf517) - no debug info in PE/COFF executable
+[4] 7fff4033138f (ntdll.dll+a138f) - no debug info in PE/COFF executable
+[5] 7fff4033296e (ntdll.dll+a296e) - no debug info in PE/COFF executable
+[6] 7fff402e2553 (ntdll.dll+52553) - no debug info in PE/COFF executable
+[7] 7fff4033147d (ntdll.dll+a147d) - no debug info in PE/COFF executable
+[8] 7fff3e3246f7 (main+91f5546f7) - no debug info in PE/COFF executable
+[9] 7ff6227da8ca (main+3a0a8ca) - no debug info in PE/COFF executable
+[10] 7ff6227dad54 (main+3a0ad54) - no debug info in PE/COFF executable
+[11] 7ff61ee950bf (main+c50bf) - no debug info in PE/COFF executable
+[12] 7ff61ee9af36 (main+caf36) - no debug info in PE/COFF executable
+[13] 7ff621470011 (main+26a0011) - no debug info in PE/COFF executable
+[14] 7ff622be62c0 (main+3e162c0) - no debug info in PE/COFF executable
+[15] 7ff6211e3270 (main+2413270) - no debug info in PE/COFF executable
+[16] 7ff622bde831 (main+3e0e831) - no debug info in PE/COFF executable
+[17] 7ff622bdea38 (main+3e0ea38) - no debug info in PE/COFF executable
+[18] 7ff62126248e (main+249248e) - no debug info in PE/COFF executable
+[19] 7ff61ee2d7af (main+5d7af) - no debug info in PE/COFF executable
+[20] 7ff61ee048f1 (main+348f1) - no debug info in PE/COFF executable
+[21] 7ff61ee05798 (main+35798) - no debug info in PE/COFF executable
+[22] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[23] 7fff3e5de9dd (main+91f80e9dd) - no debug info in PE/COFF executable
+[24] 7ff622ecd0fd (main+40fd0fd) - no debug info in PE/COFF executable
+[25] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[26] 7fff3e5de8cb (main+91f80e8cb) - no debug info in PE/COFF executable
+[27] 7fff3e5f10e2 (main+91f8210e2) - no debug info in PE/COFF executable
+[28] 7fff40331423 (ntdll.dll+a1423) - no debug info in PE/COFF executable
+[29] 7fff3e0c1123 (main+91f2f1123) - no debug info in PE/COFF executable
+[30] 7fff3e5dcbd4 (main+91f80cbd4) - no debug info in PE/COFF executable
+[31] 7fff3e5dc34e (main+91f80c34e) - no debug info in PE/COFF executable
+[32] 7fff3b24dfa1 (uxtheme.dll+dfa1) - no debug info in PE/COFF executable
+[33] 7fff3b247091 (uxtheme.dll+7091) - no debug info in PE/COFF executable
+[34] 7fff3b250098 (uxtheme.dll+10098) - no debug info in PE/COFF executable
+[35] 7fff3b24fb00 (uxtheme.dll+fb00) - no debug info in PE/COFF executable
+[36] 7fff3e5dc7bd (main+91f80c7bd) - no debug info in PE/COFF executable
+[37] 7ff61ee05798 (main+35798) - no debug info in PE/COFF executable
+[38] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[39] 7fff3e5de9dd (main+91f80e9dd) - no debug info in PE/COFF executable
+[40] 7ff622ecd0fd (main+40fd0fd) - no debug info in PE/COFF executable
+[41] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[42] 7fff3e5de8cb (main+91f80e8cb) - no debug info in PE/COFF executable
+[43] 7fff3e5f10e2 (main+91f8210e2) - no debug info in PE/COFF executable
+[44] 7fff40331423 (ntdll.dll+a1423) - no debug info in PE/COFF executable
+[45] 7fff3e0c1123 (main+91f2f1123) - no debug info in PE/COFF executable
+[46] 7fff3e5dcbd4 (main+91f80cbd4) - no debug info in PE/COFF executable
+[47] 7fff3e5dc34e (main+91f80c34e) - no debug info in PE/COFF executable
+[48] 7fff3b24dfa1 (uxtheme.dll+dfa1) - no debug info in PE/COFF executable
+[49] 7fff3b246fe6 (uxtheme.dll+6fe6) - no debug info in PE/COFF executable
+[50] 7fff3b250098 (uxtheme.dll+10098) - no debug info in PE/COFF executable
+[51] 7fff3b24fb00 (uxtheme.dll+fb00) - no debug info in PE/COFF executable
+[52] 7fff3e5dc7bd (main+91f80c7bd) - no debug info in PE/COFF executable
+[53] 7ff61ee05798 (main+35798) - no debug info in PE/COFF executable
+[54] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[55] 7fff3e5de9dd (main+91f80e9dd) - no debug info in PE/COFF executable
+[56] 7ff622ecd0fd (main+40fd0fd) - no debug info in PE/COFF executable
+[57] 7fff3e5def5b (main+91f80ef5b) - no debug info in PE/COFF executable
+[58] 7fff3e5de683 (main+91f80e683) - no debug info in PE/COFF executable
+[59] 7ff61edf8b6a (main+28b6a) - no debug info in PE/COFF executable
+[60] 7ff61edd2eeb (main+2eeb) - no debug info in PE/COFF executable
+[61] 7ff61ee22b41 (main+52b41) - no debug info in PE/COFF executable
+[62] 7ff61ee22b7d (main+52b7d) - no debug info in PE/COFF executable
+[63] 7ff61edd10c8 (main+10c8) - no debug info in PE/COFF executable
+[64] 7ff61edd13f5 (main+13f5) - no debug info in PE/COFF executable
+[65] 7fff3eaf7373 (kernel32.dll+17373) - no debug info in PE/COFF executable
+[66] 7fff402dcc90 (ntdll.dll+4cc90) - no debug info in PE/COFF executable
+[67] -1 (main+-7ff61edd0001) - no debug info in PE/COFF executable
+-- END OF C++ BACKTRACE --
+================================================================

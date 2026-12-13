@@ -57,7 +57,7 @@ const GRIPS := {
 		"scale": 0.80, "shaft": Vector3.RIGHT, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.0, 0.0),
 		"secondary": HAND_RIGHT, "secondary_offset": Vector3(0.0, 0.0, -0.18),
-		"curl": 0.35, "grip_radius": 0.016,
+		"curl": 0.5, "grip_radius": 0.016,
 	},
 	"manoplas": {
 		"path": KAYKIT + "fistweapon_A_stacked.gltf", "hand": HAND_RIGHT,
@@ -328,17 +328,19 @@ func _update_ik(delta: float) -> void:
 			"hand_" + side, _last_ik_target, _last_ik_pole, _ik_weight)
 		return
 	var desired_palm := _primary_grip * (def.get("secondary_offset", Vector3.ZERO) as Vector3)
-	var shoulder := _bone_world("upperarm_" + side)
-	var body := global_transform.basis
+	# O IK é resolvido no espaço do esqueleto: o mundo pode ter escala não
+	# uniforme (corpo de cada raça), o que distorce distâncias e círculos.
+	var inverse := _skeleton.global_transform.affine_inverse()
+	var desired_palm_local := inverse * desired_palm
+	var shoulder := _bone_pose("upperarm_" + side).origin
 	var outward := 1.0 if side == "l" else -1.0
-	var pole := shoulder + body.x.normalized() * 0.55 * outward \
-		- body.z.normalized() * 0.20 - Vector3.UP * 0.12
+	var pole := shoulder + Vector3(0.55 * outward, -0.12, -0.20)
 	_last_ik_pole = pole
 	for iteration in 4:
-		var hand_pos := _bone_world("hand_" + side)
-		var middle_pos := _bone_world("middle_01_" + side)
-		var wrist_target := desired_palm - (middle_pos - hand_pos)
-		var elbow := _bone_world("lowerarm_" + side)
+		var hand_pos := _bone_pose("hand_" + side).origin
+		var middle_pos := _bone_pose("middle_01_" + side).origin
+		var wrist_target := desired_palm_local - (middle_pos - hand_pos)
+		var elbow := _bone_pose("lowerarm_" + side).origin
 		var reach := (elbow - shoulder).length() + (hand_pos - elbow).length()
 		var to_target := wrist_target - shoulder
 		_last_ik_clamped = to_target.length() > reach * 0.97
@@ -346,9 +348,9 @@ func _update_ik(delta: float) -> void:
 			wrist_target = shoulder + to_target.normalized() * reach * 0.97
 		GripSolver.solve_two_bone(_skeleton, "upperarm_" + side, "lowerarm_" + side,
 			"hand_" + side, wrist_target, pole, _ik_weight)
-		_last_ik_wrist_error = _bone_world("hand_" + side).distance_to(wrist_target)
-	_last_ik_target = desired_palm
-	_last_ik_error = _bone_world("middle_01_" + side).distance_to(desired_palm)
+		_last_ik_wrist_error = _bone_pose("hand_" + side).origin.distance_to(wrist_target)
+	_last_ik_target = desired_palm_local
+	_last_ik_error = _bone_pose("middle_01_" + side).origin.distance_to(desired_palm_local)
 
 # --- Pose dos dedos --------------------------------------------------------
 
@@ -391,6 +393,12 @@ func _bone_world(bone_name: String) -> Vector3:
 	if index < 0:
 		return _skeleton.global_position
 	return (_skeleton.global_transform * _skeleton.get_bone_global_pose(index)).origin
+
+func _bone_pose(bone_name: String) -> Transform3D:
+	var index := _skeleton.find_bone(bone_name)
+	if index < 0:
+		return Transform3D.IDENTITY
+	return _skeleton.get_bone_global_pose(index)
 
 func _find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D:
