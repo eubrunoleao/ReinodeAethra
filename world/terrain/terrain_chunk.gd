@@ -54,10 +54,10 @@ func rebuild() -> void:
 
 func _lod_visibility_end() -> float:
 	match lod:
-		0: return 320.0
-		1: return 640.0
-		2: return 1100.0
-		_: return 2000.0
+		0: return 380.0
+		1: return 720.0
+		2: return 1300.0
+		_: return 2400.0
 
 func _build_mesh(segs: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
