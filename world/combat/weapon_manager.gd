@@ -68,30 +68,25 @@ func _process(delta: float) -> void:
 ## em execução. force ignora a checagem de estado (usado pelo servidor).
 func select_slot(index: int, force := false) -> bool:
 	if index < 0 or index >= slots.size():
-		switch_blocked.emit("slot inválido")
-		return false
+		return _block_switch("slot inválido")
 	if switching:
-		switch_blocked.emit("troca em andamento")
-		return false
+		return _block_switch("troca em andamento")
 	if index == active_index:
 		return false
 	if slots[index] == "":
-		switch_blocked.emit("slot vazio")
-		return false
+		return _block_switch("slot vazio")
 	if not force and fighter != null and not fighter.can_act():
-		switch_blocked.emit("estado de combate")
-		return false
+		return _block_switch("estado de combate")
 	if not force and controller != null and controller.has_method("is_busy") and controller.is_busy():
-		switch_blocked.emit("executando ação")
-		return false
+		return _block_switch("executando ação")
 	if not force and not allow_switch_in_combat and fighter != null and fighter.blocking:
-		switch_blocked.emit("bloqueando")
-		return false
+		return _block_switch("bloqueando")
 	switching = true
 	_timer = 0.0
 	_target_index = index
 	_applied = false
 	switch_started.emit(slots[active_index], slots[index])
+	Sfx.play("pouch", _sound_position(), -2.0)
 	_play_sheathe()
 	return true
 
@@ -159,6 +154,7 @@ func _play_sheathe() -> void:
 		_play_actor_animation(_weapon_animation(false), 0.26)
 
 func _play_draw() -> void:
+	Sfx.play("weapon_draw", _sound_position())
 	if visual != null and visual.has_method("play_draw"):
 		visual.play_draw()
 	else:
@@ -182,6 +178,18 @@ func _play_actor_animation(animation: String, duration: float) -> void:
 		return
 	if fighter.actor.has_method("play_oneshot_animation"):
 		fighter.actor.play_oneshot_animation(animation, duration)
+
+## Avisa a HUD e toca o som de ação negada.
+func _block_switch(reason: String) -> bool:
+	switch_blocked.emit(reason)
+	Sfx.play("ui_denied", _sound_position(), -4.0)
+	return false
+
+## Posição do ator para o som 3D (2D quando não existe corpo no mundo).
+func _sound_position() -> Vector3:
+	if fighter != null and fighter.actor != null:
+		return fighter.actor.global_position
+	return Vector3.INF
 
 func _weapon_in_slot(slot: String) -> String:
 	if profile == null:

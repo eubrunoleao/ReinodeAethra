@@ -61,7 +61,7 @@ eficiência, nunca bloqueio.
 | Arco | Elfo | `bow_A_withString` |
 | Manoplas | Dracônico | `fistweapon_A_stacked` |
 | Foice | Sombrio | alabarde (adaptação documentada) |
-| Martelo Gigante | Anão | `hammer_C` |
+| Martelo | Anão | `hammer_C` |
 | Clava | Orc | `hammer_A` (adaptação) |
 | Duas Adagas | uso geral | `dagger_A` (uma em cada mão) |
 | Varinha Mágica | uso geral | `wand_A` |

@@ -14,7 +14,7 @@ extends CharacterBody3D
 
 const IDLES := [
 	"UAL1/Idle", "UAL2/Idle_FoldArms", "UAL1/Idle_Talking",
-	"UAL2/Idle_Lantern", "UAL1/Sitting_Idle",
+	"UAL2/Idle_Lantern",
 ]
 const GUARD_IDLES := [
 	"UAL1/Idle", "UAL2/Idle_FoldArms", "UAL2/Idle_Lantern",
@@ -61,8 +61,6 @@ func _pick_target() -> void:
 	_target = home + Vector3(cos(a) * r, 0.0, sin(a) * r)
 	_idle_time = _rng.randf_range(1.5, 5.0)
 	_idle_anim = IDLES[_rng.randi() % IDLES.size()]
-	if _idle_time > 3.5:
-		_idle_anim = "UAL1/Sitting_Idle"
 	_stuck_time = 0.0
 
 func _physics_process(delta: float) -> void:

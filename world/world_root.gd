@@ -56,6 +56,7 @@ var _sky_mat: ShaderMaterial
 var _map_texture: ImageTexture
 var _toast: Label
 var _toast_time := 0.0
+var _map_overlay
 var _autosave_time := 0.0
 
 func _ready() -> void:
@@ -525,6 +526,14 @@ func _build_map_overlay() -> void:
 	add_child(overlay)
 	overlay.setup(world_map, camera_rig, _map_texture)
 	overlay.fast_travel_requested.connect(_fast_travel_to)
+	overlay.map_toggled.connect(_on_map_toggled)
+	_map_overlay = overlay
+
+## Ao abrir o mapa, esconde as demais interfaces: a tela fica só para ele.
+func _on_map_toggled(open: bool) -> void:
+	for child in get_children():
+		if child is CanvasLayer and child != _map_overlay:
+			(child as CanvasLayer).visible = not open
 
 func _build_hud_extras() -> void:
 	hud_extras = WorldHudExtrasUI.new()
@@ -540,6 +549,7 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 	var dest_z := pos2.y + 11.0
 	var gh := world_map.get_height(dest_x, dest_z)
 	camera_rig.global_position = Vector3(dest_x, gh + 1.5, dest_z)
+	Sfx.play("cast_magic", Vector3(dest_x, gh + 1.5, dest_z))
 	if player != null:
 		player.velocity = Vector3.ZERO
 	_show_toast("Viagem rápida: " + settlement_name)

@@ -96,6 +96,7 @@ func _physics_process(delta: float) -> void:
 			if _attack_cd <= 0.0 and player.has_method("take_damage"):
 				player.take_damage(attack_damage)
 				_attack_cd = 1.1
+				Sfx.play("swing_light", global_position)
 				if _animator != null:
 					_animator.play_attack()
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z) + model_yaw_offset, delta * 8.0)

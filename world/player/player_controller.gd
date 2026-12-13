@@ -44,6 +44,8 @@ var _was_on_floor := true
 var _swimming := false
 var _water_level := -INF
 var _magma_tick := 0.0
+## Intervalo até o próximo passo (o som acompanha a velocidade real).
+var _step_timer := 0.0
 ## Trava breve de animação para golpes/troca de arma não serem sobrescritos
 ## pelo ciclo de locomoção em _animate().
 var _action_lock := 0.0
@@ -143,6 +145,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= _gravity * 1.2 * delta
 	elif not _was_on_floor and velocity.y < -5.0 and not _swimming:
 		_landing = 0.16
+		Sfx.play("land", global_position)
 	_was_on_floor = is_on_floor()
 
 	# Teletransporte (dash): salta alguns metros na direção do movimento.
@@ -159,6 +162,7 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_jump_start = 0.22
+		Sfx.play("jump", global_position)
 
 	var dir := _input_dir()
 	var speed_target := walk_speed
@@ -187,6 +191,7 @@ func _physics_process(delta: float) -> void:
 		var target_yaw := atan2(dir.x, dir.z) + PI + model_yaw_offset
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * 36.0, 0.0, 1.0))
 	move_and_slide()
+	_update_footsteps(delta)
 	# Dentro da água: nunca atravessa o leito/chão.
 	if _swimming and world_map != null:
 		var bed := world_map.get_height(global_position.x, global_position.z)
@@ -306,6 +311,7 @@ func _input_dir() -> Vector3:
 ## distance < 0 usa o alcance padrão do blink.
 func _blink(dir: Vector3, distance := -1.0) -> void:
 	var from := global_position
+	Sfx.play("dash", from)
 	var travel := blink_distance if distance < 0.0 else distance
 	var target := from + dir * travel
 	var space := get_world_3d().direct_space_state
@@ -495,6 +501,30 @@ static func _soft_particle_texture() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, a * a))
 	_soft_tex = ImageTexture.create_from_image(img)
 	return _soft_tex
+
+## --- Passos e sons de locomoção ---------------------------------------------
+
+## Toca o passo no intervalo certo para a velocidade atual, com variação
+## aleatória de tom (cada passo soa levemente diferente).
+func _update_footsteps(delta: float) -> void:
+	var planar_speed := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and not _swimming and planar_speed > 1.0:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = clampf(2.2 / planar_speed, 0.26, 0.46)
+			Sfx.play(_footstep_id(), global_position, 2.0 if planar_speed > 11.0 else 0.0)
+	else:
+		_step_timer = 0.0
+
+## Material do passo: pedra dentro dos assentamentos, grama no campo aberto.
+func _footstep_id() -> String:
+	if world_map != null:
+		var here := Vector2(global_position.x, global_position.z)
+		for def in SettlementData.settlements():
+			var center: Vector2 = def["pos"]
+			if here.distance_to(center) <= float(def["raio"]) + 10.0:
+				return "footstep_stone"
+	return "footstep_grass"
 
 func _animate(moving: bool) -> void:
 	if _anim == null:

@@ -219,6 +219,7 @@ func _combo_ability(entry: Dictionary) -> Dictionary:
 
 func _spawn_cast(ability: Dictionary, aim_dir: Vector3) -> void:
 	_play_attack_animation(ability)
+	_play_attack_sound(ability)
 	var cast := AbilityCast.new()
 	cast.setup(self, ability, weapon(), aim_dir)
 	var parent: Node = get_tree().current_scene
@@ -334,6 +335,35 @@ func _play_attack_animation(ability: Dictionary) -> void:
 			2: animation = "Sword_Regular_C"
 	var duration := maxf(float(ability.get("preparo", 0.1)) + 0.18, 0.22)
 	fighter.actor.play_oneshot_animation(animation, duration)
+
+## Som do golpe/conjuração coerente com a família da arma.
+func _play_attack_sound(ability: Dictionary) -> void:
+	var pos := _sound_position()
+	var family := str(weapon().get("familia", ""))
+	var element := str(ability.get("elemento", "fisico"))
+	if family.begins_with("magia") or (element != "fisico" and family != "distancia"):
+		Sfx.play("cast_magic", pos)
+		return
+	match family:
+		"distancia":
+			Sfx.play("bow_draw", pos)
+		"punho":
+			Sfx.play("swing_fist", pos)
+		"impacto", "impacto_pesado":
+			Sfx.play("swing_heavy", pos)
+		"lamina_pesada":
+			Sfx.play("swing_heavy", pos, -3.0, 1.05)
+		"haste":
+			Sfx.play("swing_light", pos, -2.0, 0.9)
+		"lamina_dupla":
+			Sfx.play("swing_light", pos, 0.0, 1.1)
+		_:
+			Sfx.play("swing_light", pos)
+
+## Posição do ator dono para o som 3D (2D quando não é um Node3D).
+func _sound_position() -> Vector3:
+	var actor := _owner_actor()
+	return (actor as Node3D).global_position if actor is Node3D else Vector3.INF
 
 func _find_fighter() -> Fighter:
 	var parent := get_parent()

@@ -74,7 +74,6 @@ const GRIPS := {
 		"path": KAYKIT + "hammer_C.gltf", "hand": HAND_RIGHT,
 		"scale": 0.90, "shaft": Vector3.UP, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.04, 0.0),
-		"secondary": HAND_LEFT, "secondary_offset": Vector3(0.0, -0.14, 0.0),
 	},
 	"clava": {
 		"path": KAYKIT + "hammer_A.gltf", "hand": HAND_RIGHT,

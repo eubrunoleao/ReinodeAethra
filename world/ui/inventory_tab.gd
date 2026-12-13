@@ -306,6 +306,7 @@ func _on_slot_pressed(index: int) -> void:
 		profile.inventory.move_item(_move_source, index)
 		_selected = index
 		_move_source = -1
+		Sfx.play("item_move")
 		refresh()
 		inventory_changed.emit()
 		return
@@ -334,15 +335,18 @@ func _update_filter_styles() -> void:
 func _on_equip(index: int) -> void:
 	if profile.equip_from_inventory(index):
 		_selected = -1
+		Sfx.play("item_equip")
 		refresh()
 		equipment_changed.emit()
 
 func _on_organize() -> void:
 	profile.inventory.compact()
+	Sfx.play("item_move")
 	refresh()
 
 func _on_expand() -> void:
 	profile.inventory.expand(5)
+	Sfx.play("pouch")
 	_rebuild_grid()
 	refresh()
 
@@ -360,6 +364,7 @@ func _on_split(index: int) -> void:
 		_notice_dialog.dialog_text = "Não há espaço livre para separar a pilha."
 		_notice_dialog.popup_centered()
 		return
+	Sfx.play("item_move")
 	refresh()
 	inventory_changed.emit()
 
@@ -381,6 +386,7 @@ func _on_book_confirmed() -> void:
 	var result := profile.apply_book(book_id)
 	if bool(result["ok"]):
 		_selected = -1
+		Sfx.play("book_flip")
 		refresh()
 		inventory_changed.emit()
 		equipment_changed.emit()

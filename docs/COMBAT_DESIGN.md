@@ -106,8 +106,8 @@ movimento, dano e IA.
 | **Varinha** | Uma mão | Magia + Agilidade | 10 | 1,25 | 16 m | Toque Rápido: -20% recarga. |
 | **Tridente** | Duas mãos | Força + Magia | 16 | 0,9 | 4,2 m | Maré: acertos aplicam Molhado. |
 | **Adagas (Duas Adagas)** | Dupla | Agilidade + Força | 9 | 1,6 | 2,1 m | Dança Dupla: +15% velocidade. |
-| **Clava (Clavas)** | Duas mãos | Força + Defesa | 19 | 0,62 | 3,0 m | Impacto Bruto: 30% de splash. |
-| **Martelo Gigante** | Duas mãos | Força + Defesa | 21 | 0,55 | 3,2 m | Quebra-Guarda: 20% do dano ignora defesa. |
+| **Clava** | Uma mão | Força + Defesa | 19 | 0,62 | 3,0 m | Impacto Bruto: 30% de splash. |
+| **Martelo** | Uma mão | Força + Defesa | 21 | 0,55 | 3,2 m | Quebra-Guarda: 20% do dano ignora defesa. |
 
 Cada arma tem um **combo básico** próprio (2 a 4 golpes), com o último golpe
 mais forte e às vezes aplicando status. O combo reseta após 1,2 s.
@@ -164,13 +164,13 @@ mais forte e às vezes aplicando status. O combo reseta após 1,2 s.
 - **Toxina Letal** — corte leve que garante envenenamento.
 - **Passo Fantasma** — dash curto com esquiva.
 
-### Clavas
+### Clava
 - **Golpe Demolidor** — pancada pesada com atordoamento.
 - **Terremoto** — golpe no chão em área circular.
 - **Fúria Selvagem** — +25% de dano por 8 s.
 - **Esmagar** — golpe brutal com alto crítico e vulnerável.
 
-### Martelo Gigante
+### Martelo
 - **Onda de Choque** — impacto no chão que atordoa em área.
 - **Pilar de Terra** — coluna de pedra sob o alvo marcado.
 - **Quebra-Guarda** — ignora 40% da defesa e aplica vulnerável.

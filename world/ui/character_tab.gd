@@ -600,6 +600,7 @@ func _on_book_confirmed() -> void:
 	var result := profile.apply_book(book_id)
 	if bool(result["ok"]):
 		_book_feedback = "%s aplicado permanentemente." % BookData.get_book(book_id).get("nome", book_id)
+		Sfx.play("book_flip")
 		equipment_changed.emit()
 		refresh()
 	else:
@@ -716,22 +717,26 @@ func _build_weapon_popup_content() -> void:
 func _on_weapon_chosen(slot_id: String, weapon_id: String) -> void:
 	if profile.equip_weapon(slot_id, weapon_id):
 		_close_weapon_popup()
+		Sfx.play("weapon_draw")
 		equipment_changed.emit()
 		refresh()
 		_show_weapon_summary(slot_id)
 
 func _on_unequip(slot_id: String) -> void:
 	if profile.unequip_to_inventory(slot_id):
+		Sfx.play("item_equip")
 		equipment_changed.emit()
 		refresh()
 		_show_item_details(slot_id)
 
 func _on_class_chosen(id: String) -> void:
 	if profile.choose_class(id):
+		Sfx.play("book_flip")
 		refresh()
 
 func _on_subclass_chosen(id: String) -> void:
 	if profile.choose_subclass(id):
+		Sfx.play("book_flip")
 		refresh()
 
 # --- Retrato 3D --------------------------------------------------------------

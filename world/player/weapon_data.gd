@@ -74,10 +74,10 @@ const WEAPONS := {
 		"progressao": "Giros, ceifas amplas e marcas que amplificam a drenagem.",
 	},
 	"martelo": {
-		"nome": "Martelo Gigante",
-		"familia": "Martelos Gigantes",
+		"nome": "Martelo",
+		"familia": "Martelos",
 		"visual": "Cabeça maciça de metal dourado com runas, cabo de couro trançado e energia âmbar.",
-		"descricao": "Arma pesada de duas mãos, feita para esmagar e quebrar guarda.",
+		"descricao": "Arma contundente de uma mão, de cabeça maciça, feita para esmagar e quebrar guarda.",
 		"estilo": "Golpes lentos e devastadores, com impacto em área.",
 		"alcance": "curto",
 		"velocidade": "lenta",
@@ -179,7 +179,7 @@ static func all_ids() -> Array:
 static func get_weapon(id: String) -> Dictionary:
 	return WEAPONS.get(id, {})
 
-## Nome de exibição ("Duas Adagas", "Martelo Gigante"...).
+## Nome de exibição ("Duas Adagas", "Martelo"...).
 static func name_of(id: String) -> String:
 	var def: Dictionary = WEAPONS.get(id, {})
 	return str(def.get("nome", id.capitalize()))

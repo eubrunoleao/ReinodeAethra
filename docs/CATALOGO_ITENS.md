@@ -6,7 +6,7 @@
 | Arco | Elfo | longo | média | Tiro carregado, reposicionamento constante e controle de distância. |
 | Manoplas | Draconiano | curto | média | Corpo a corpo agressivo: jabs, ganchos e golpes carregados. |
 | Foice | Sombrio | médio | lenta | Golpes amplos em arco, corte de grupos e drenagem de vida. |
-| Martelo Gigante | Anão | curto | lenta | Golpes lentos e devastadores, com impacto em área. |
+| Martelo | Anão | curto | lenta | Golpes lentos e devastadores, com impacto em área. |
 | Clava | Orc | curto | média | Golpes violentos e pressão constante, sem floreio. |
 | Duas Adagas | uso geral | curto | rápida | Rápido e furtivo: golpes duplos, esquiva e mobilidade. |
 | Varinha Mágica | uso geral | médio | média | Magia à distância: projéteis, buffs, controle e elementos. |

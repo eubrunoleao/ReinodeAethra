@@ -55,6 +55,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		_select_weapon(1 - weapon_manager.active_index)
 	elif event.is_action_pressed("target_lock") and target_lock != null:
 		target_lock.toggle()
+		Sfx.play("ui_click", Vector3.INF, -3.0)
 	elif event.is_action_pressed("ability_1"):
 		_use_skill(0)
 	elif event.is_action_pressed("ability_2"):

@@ -201,6 +201,8 @@ func _style_small_button(button: Button) -> void:
 
 func _set_tab(index: int) -> void:
 	_active_tab = index
+	if _root != null and _root.visible:
+		Sfx.play("ui_tab")
 	_character_tab.visible = index == 0
 	_inventory_tab.visible = index == 1
 	for i in _tab_buttons.size():
@@ -264,6 +266,7 @@ func _open() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_root.visible = true
+	Sfx.play("book_open")
 	if profile != null:
 		profile.player_name = Settings.player_name
 	_refresh_all()
@@ -271,6 +274,7 @@ func _open() -> void:
 
 func _close() -> void:
 	_root.visible = false
+	Sfx.play("book_close")
 	_character_tab.clear_portrait()
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

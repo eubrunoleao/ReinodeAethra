@@ -215,6 +215,9 @@ func _on_died() -> void:
 func _grant_player_reward() -> void:
 	var loot_text := ""
 	var players := get_tree().get_nodes_in_group("player")
+	var player_pos := global_position
+	if not players.is_empty() and players[0] is Node3D:
+		player_pos = (players[0] as Node3D).global_position
 	if not players.is_empty():
 		var world := get_tree().current_scene
 		if world != null and world.get("player_profile") != null:
@@ -228,8 +231,10 @@ func _grant_player_reward() -> void:
 					var gd: Dictionary = g
 					names.append(String(gd.get("item", "")))
 				loot_text = "  ·  Drop: " + ", ".join(names)
+				Sfx.play("coins", player_pos, -2.0)
 			if lvls > 0:
 				loot_text += "  ·  SUBIU PARA NV. %d!" % pprof.level
+				Sfx.play("level_up", player_pos)
 			if world.has_method("_show_toast"):
 				world.call("_show_toast", "+%d XP (%s)%s" % [xp_reward, display_name, loot_text])
 	defeated.emit(display_name, xp_reward, loot_text)
@@ -352,6 +357,7 @@ func _perform_attack(target_player: Node3D) -> void:
 	_lunge_t = 0.25
 	if _animator != null:
 		_animator.play_attack()
+	Sfx.play("swing_heavy" if species == "Puglin" else "swing_light", global_position)
 	var pf := target_player.get_node_or_null("Fighter") as Fighter
 	if pf != null and not pf.dead:
 		var dir := (target_player.global_position - global_position).normalized()

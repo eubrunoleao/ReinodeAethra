@@ -301,9 +301,9 @@ const WEAPONS := {
 		"habilidades": ["adagas_danca", "adagas_sombras", "adagas_toxina", "adagas_passo_fantasma"],
 	},
 	"clava": {
-		"nome": "Clavas",
+		"nome": "Clava",
 		"familia": "impacto",
-		"empunhadura": "duas_maos",
+		"empunhadura": "uma_mao",
 		"dano_base": 19.0,
 		"velocidade": 0.62,
 		"alcance": 3.0,
@@ -322,9 +322,9 @@ const WEAPONS := {
 		"habilidades": ["clavas_golpe_demolidor", "clavas_terremoto", "clavas_furia", "clavas_esmagar"],
 	},
 	"martelo": {
-		"nome": "Martelo Gigante",
+		"nome": "Martelo",
 		"familia": "impacto_pesado",
-		"empunhadura": "duas_maos",
+		"empunhadura": "uma_mao",
 		"dano_base": 21.0,
 		"velocidade": 0.55,
 		"alcance": 3.2,

@@ -18,7 +18,7 @@ correspondente. Não existem armas bloqueadas por raça.
 | Arcos | Elfos | Tiro carregado e mobilidade | Longo | Média |
 | Manoplas | Dracônicos | Socos, cargas e agarres | Curto | Média |
 | Foices | Sombrios | Golpes amplos e dreno de vida | Médio | Lenta |
-| Martelos Gigantes | Anões | Impacto pesado e quebra de guarda | Curto | Lenta |
+| Martelos | Anões | Impacto pesado e quebra de guarda | Curto | Lenta |
 | Clavas | Orcs | Pressão bruta e espinhos | Curto | Média |
 | Duas Adagas | Uso geral | Golpes duplos e furtividade | Curto | Rápida |
 | Varinha Mágica | Uso geral | Conjuração, buffs e controle | Médio | Média |
@@ -40,7 +40,7 @@ vantagens, limitações, sinergias sugeridas e progressão) em
 |---|---|---|
 | Humano | Asmeridios | Espada |
 | Elfo | Elysiania | Arco |
-| Anão | Eldros | Martelo Gigante |
+| Anão | Eldros | Martelo |
 | Orc | Oritio | Clava |
 | Dracônico | Ragnar | Manoplas |
 | Sombrio | Samodyr | Foice |

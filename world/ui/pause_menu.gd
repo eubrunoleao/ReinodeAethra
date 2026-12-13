@@ -170,6 +170,7 @@ func open() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_root.visible = true
+	Sfx.play("ui_tab")
 	get_tree().paused = true
 	_show_main()
 
@@ -177,6 +178,7 @@ func close() -> void:
 	if _settings != null:
 		_settings.commit()
 	_root.visible = false
+	Sfx.play("ui_tab")
 	get_tree().paused = false
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

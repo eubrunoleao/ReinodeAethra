@@ -647,10 +647,12 @@ func _on_ability_used(id: String) -> void:
 
 func _on_ability_failed(id: String, reason: String) -> void:
 	_add_feed("%s: %s" % [str(CombatData.ability(id).get("nome", id)), reason], Color(0.80, 0.40, 0.40))
+	Sfx.play("ui_denied")
 
 func _on_skill_failed(id: String, _slot: int, reason: String) -> void:
 	var skill_name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
 	_add_feed("%s: %s" % [skill_name, reason], Color(0.80, 0.40, 0.40))
+	Sfx.play("ui_denied")
 
 func _on_skill_used(_id: String, slot: int) -> void:
 	if slot < 0 or slot >= _skill_slots.size():

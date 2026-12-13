@@ -182,6 +182,7 @@ func receive_hit(payload: Dictionary, _attacker: Node, _hit_position: Vector3,
 	var source := str(payload.get("origem", ""))
 	var dot_damage := source.begins_with("status:")
 	if not dot_damage and (invulnerable or (dodging and _iframe_time > 0.0)):
+		Sfx.play("dodge", _sound_position())
 		damage_taken.emit(0.0, str(payload.get("elemento", "fisico")), false, false, true, str(payload.get("parte", "")))
 		return {"atingido": true, "dano": 0.0, "bloqueado": false, "esquivado": true, "parte": str(payload.get("parte", ""))}
 	var incoming := float(payload.get("dano", 0.0))
@@ -205,6 +206,11 @@ func receive_hit(payload: Dictionary, _attacker: Node, _hit_position: Vector3,
 		incoming -= absorbed
 		status_manager.remove("escudo")
 	var applied := clampf(incoming, 0.0, max_health * 2.0)
+	if applied > 0.0:
+		if blocked:
+			Sfx.play("block", _sound_position())
+		else:
+			_play_hit_sound(str(payload.get("elemento", "fisico")), applied)
 	health = maxf(health - applied, 0.0)
 	posture = maxf(posture - posture_damage, 0.0)
 	if blocked and posture <= 0.0:
@@ -226,9 +232,32 @@ func _apply_payload_status(payload: Dictionary, power: float) -> void:
 			continue
 		apply_status(str(entry.get("id", "")), float(entry.get("duracao", 0.0)), power)
 
+## Posição do dono para o som 3D (2D quando o Fighter não tem corpo).
+func _sound_position() -> Vector3:
+	return actor.global_position if actor != null else Vector3.INF
+
+## Impacto adequado ao elemento e à força do golpe.
+func _play_hit_sound(element: String, amount: float) -> void:
+	var pos := _sound_position()
+	var heavy := amount >= max_health * 0.18
+	match element:
+		"fogo":
+			Sfx.play("hit_wood" if heavy else "hit_soft", pos, 0.0, 1.1)
+		"gelo":
+			Sfx.play("hit_glass", pos, 0.0, 0.95)
+		"luz":
+			Sfx.play("hit_glass", pos, 0.0, 1.15)
+		"sombrio":
+			Sfx.play("hit_soft", pos, 0.0, 0.85)
+		"vento":
+			Sfx.play("hit_soft", pos, 0.0, 1.15)
+		_:
+			Sfx.play("hit_heavy" if heavy else "hit_flesh", pos)
+
 func _guard_break() -> void:
 	blocking = false
 	_guard_break_time = 1.2
+	Sfx.play("guard_break", _sound_position())
 	apply_status("atordoado", 1.2, max_posture)
 	guard_broken.emit()
 	block_changed.emit(false)
@@ -237,6 +266,7 @@ func _die() -> void:
 	if dead:
 		return
 	dead = true
+	Sfx.play("death", _sound_position())
 	blocking = false
 	dodging = false
 	invulnerable = false
@@ -293,6 +323,8 @@ func set_blocking(value: bool, direction: Vector3) -> void:
 	if blocking == value:
 		return
 	blocking = value
+	if blocking:
+		Sfx.play("guard_latch", _sound_position())
 	block_changed.emit(blocking)
 
 func movement_multiplier() -> float:

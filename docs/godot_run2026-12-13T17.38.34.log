@@ -1,0 +1,365 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+== Catálogo ==
+OK    9 famílias oficiais de armas
+OK    40 Livros de Adição cadastrados
+OK    20 livros comuns
+OK    16 livros épicos
+OK    4 livros lendários
+OK    catálogo de livros consistente
+OK    nome de livro único: Grimório da Gema Serena
+OK    nome de livro único: Tomo do Sol Nascente
+OK    nome de livro único: Herbário de Elysiania
+OK    nome de livro único: Pegada do Predador
+OK    nome de livro único: Manual da Lâmina Iniciática
+OK    nome de livro único: Códice do Baluarte
+OK    nome de livro único: Livro do Vento Espiral
+OK    nome de livro único: Almanaque do Elixir Rubro
+OK    nome de livro único: Tomo do Crânio Ritual
+OK    nome de livro único: Códice do Sol Menor
+OK    nome de livro único: Fragmento do Relâmpago
+OK    nome de livro único: Livro do Inverno Brando
+OK    nome de livro único: Tratado da Chama Viva
+OK    nome de livro único: Compêndio da Árvore Anciã
+OK    nome de livro único: Diário da Lua Crescente
+OK    nome de livro único: Registro da Ampulheta
+OK    nome de livro único: Bússola do Viajante
+OK    nome de livro único: Nó do Destino
+OK    nome de livro único: Conto do Coração Valente
+OK    nome de livro único: Crônica da Coroa Dourada
+OK    nome de livro único: Grimório da Lasca Prismática
+OK    nome de livro único: Códice do Dragão Dourado
+OK    nome de livro único: Tomo do Orbe Arcano
+OK    nome de livro único: Livro da Estrela Flamejante
+OK    nome de livro único: Compêndio do Vórtice
+OK    nome de livro único: Pena de Cristal Azul
+OK    nome de livro único: Códice da Estrela Sombria
+OK    nome de livro único: Tomo do Gelo Eterno
+OK    nome de livro único: Grimório do Crânio Coral
+OK    nome de livro único: Gema Verde da Vida
+OK    nome de livro único: Livro da Fênix Rubra
+OK    nome de livro único: Olho do Vidente
+OK    nome de livro único: Ametista do Véu
+OK    nome de livro único: Códice do Selo Dourado
+OK    nome de livro único: Crescente de Prata
+OK    nome de livro único: Tomo da Chama Alada
+OK    nome de livro único: Códice da Coroa Solar
+OK    nome de livro único: Orbe das Marés Eternas
+OK    nome de livro único: Gema do Vazio
+OK    nome de livro único: Tomo do Dragão Primordial
+OK    ícone individual de cada livro (0 ausentes)
+OK    família 'espada' tem 3 armas (comum/épica/lendária)
+OK    arma 'espada_comum' aponta para a família 'espada'
+OK    arma 'espada_epica' aponta para a família 'espada'
+OK    arma 'espada_lendaria' aponta para a família 'espada'
+OK    ícone da família 'espada' existe
+OK    família 'arco' tem 3 armas (comum/épica/lendária)
+OK    arma 'arco_comum' aponta para a família 'arco'
+OK    arma 'arco_epica' aponta para a família 'arco'
+OK    arma 'arco_lendaria' aponta para a família 'arco'
+OK    ícone da família 'arco' existe
+OK    família 'manoplas' tem 3 armas (comum/épica/lendária)
+OK    arma 'manoplas_comum' aponta para a família 'manoplas'
+OK    arma 'manoplas_epica' aponta para a família 'manoplas'
+OK    arma 'manoplas_lendaria' aponta para a família 'manoplas'
+OK    ícone da família 'manoplas' existe
+OK    família 'foice' tem 3 armas (comum/épica/lendária)
+OK    arma 'foice_comum' aponta para a família 'foice'
+OK    arma 'foice_epica' aponta para a família 'foice'
+OK    arma 'foice_lendaria' aponta para a família 'foice'
+OK    ícone da família 'foice' existe
+OK    família 'martelo' tem 3 armas (comum/épica/lendária)
+OK    arma 'martelo_comum' aponta para a família 'martelo'
+OK    arma 'martelo_epica' aponta para a família 'martelo'
+OK    arma 'martelo_lendaria' aponta para a família 'martelo'
+OK    ícone da família 'martelo' existe
+OK    família 'clava' tem 3 armas (comum/épica/lendária)
+OK    arma 'clava_comum' aponta para a família 'clava'
+OK    arma 'clava_epica' aponta para a família 'clava'
+OK    arma 'clava_lendaria' aponta para a família 'clava'
+OK    ícone da família 'clava' existe
+OK    família 'adagas' tem 3 armas (comum/épica/lendária)
+OK    arma 'adagas_comum' aponta para a família 'adagas'
+OK    arma 'adagas_epica' aponta para a família 'adagas'
+OK    arma 'adagas_lendaria' aponta para a família 'adagas'
+OK    ícone da família 'adagas' existe
+OK    família 'varinha' tem 3 armas (comum/épica/lendária)
+OK    arma 'varinha_comum' aponta para a família 'varinha'
+OK    arma 'varinha_epica' aponta para a família 'varinha'
+OK    arma 'varinha_lendaria' aponta para a família 'varinha'
+OK    ícone da família 'varinha' existe
+OK    família 'tridente' tem 3 armas (comum/épica/lendária)
+OK    arma 'tridente_comum' aponta para a família 'tridente'
+OK    arma 'tridente_epica' aponta para a família 'tridente'
+OK    arma 'tridente_lendaria' aponta para a família 'tridente'
+OK    ícone da família 'tridente' existe
+OK    27 armas individuais no catálogo
+OK    id único: espada_comum
+OK    definição com nome: espada_comum
+OK    id único: espada_epica
+OK    definição com nome: espada_epica
+OK    id único: espada_lendaria
+OK    definição com nome: espada_lendaria
+OK    id único: arco_comum
+OK    definição com nome: arco_comum
+OK    id único: arco_epica
+OK    definição com nome: arco_epica
+OK    id único: arco_lendaria
+OK    definição com nome: arco_lendaria
+OK    id único: manoplas_comum
+OK    definição com nome: manoplas_comum
+OK    id único: manoplas_epica
+OK    definição com nome: manoplas_epica
+OK    id único: manoplas_lendaria
+OK    definição com nome: manoplas_lendaria
+OK    id único: foice_comum
+OK    definição com nome: foice_comum
+OK    id único: foice_epica
+OK    definição com nome: foice_epica
+OK    id único: foice_lendaria
+OK    definição com nome: foice_lendaria
+OK    id único: martelo_comum
+OK    definição com nome: martelo_comum
+OK    id único: martelo_epica
+OK    definição com nome: martelo_epica
+OK    id único: martelo_lendaria
+OK    definição com nome: martelo_lendaria
+OK    id único: clava_comum
+OK    definição com nome: clava_comum
+OK    id único: clava_epica
+OK    definição com nome: clava_epica
+OK    id único: clava_lendaria
+OK    definição com nome: clava_lendaria
+OK    id único: adagas_comum
+OK    definição com nome: adagas_comum
+OK    id único: adagas_epica
+OK    definição com nome: adagas_epica
+OK    id único: adagas_lendaria
+OK    definição com nome: adagas_lendaria
+OK    id único: varinha_comum
+OK    definição com nome: varinha_comum
+OK    id único: varinha_epica
+OK    definição com nome: varinha_epica
+OK    id único: varinha_lendaria
+OK    definição com nome: varinha_lendaria
+OK    id único: tridente_comum
+OK    definição com nome: tridente_comum
+OK    id único: tridente_epica
+OK    definição com nome: tridente_epica
+OK    id único: tridente_lendaria
+OK    definição com nome: tridente_lendaria
+OK    id único: livro_comum_01
+OK    definição com nome: livro_comum_01
+OK    id único: livro_comum_02
+OK    definição com nome: livro_comum_02
+OK    id único: livro_comum_03
+OK    definição com nome: livro_comum_03
+OK    id único: livro_comum_04
+OK    definição com nome: livro_comum_04
+OK    id único: livro_comum_05
+OK    definição com nome: livro_comum_05
+OK    id único: livro_comum_06
+OK    definição com nome: livro_comum_06
+OK    id único: livro_comum_07
+OK    definição com nome: livro_comum_07
+OK    id único: livro_comum_08
+OK    definição com nome: livro_comum_08
+OK    id único: livro_comum_09
+OK    definição com nome: livro_comum_09
+OK    id único: livro_comum_10
+OK    definição com nome: livro_comum_10
+OK    id único: livro_comum_11
+OK    definição com nome: livro_comum_11
+OK    id único: livro_comum_12
+OK    definição com nome: livro_comum_12
+OK    id único: livro_comum_13
+OK    definição com nome: livro_comum_13
+OK    id único: livro_comum_14
+OK    definição com nome: livro_comum_14
+OK    id único: livro_comum_15
+OK    definição com nome: livro_comum_15
+OK    id único: livro_comum_16
+OK    definição com nome: livro_comum_16
+OK    id único: livro_comum_17
+OK    definição com nome: livro_comum_17
+OK    id único: livro_comum_18
+OK    definição com nome: livro_comum_18
+OK    id único: livro_comum_19
+OK    definição com nome: livro_comum_19
+OK    id único: livro_comum_20
+OK    definição com nome: livro_comum_20
+OK    id único: livro_epica_01
+OK    definição com nome: livro_epica_01
+OK    id único: livro_epica_02
+OK    definição com nome: livro_epica_02
+OK    id único: livro_epica_03
+OK    definição com nome: livro_epica_03
+OK    id único: livro_epica_04
+OK    definição com nome: livro_epica_04
+OK    id único: livro_epica_05
+OK    definição com nome: livro_epica_05
+OK    id único: livro_epica_06
+OK    definição com nome: livro_epica_06
+OK    id único: livro_epica_07
+OK    definição com nome: livro_epica_07
+OK    id único: livro_epica_08
+OK    definição com nome: livro_epica_08
+OK    id único: livro_epica_09
+OK    definição com nome: livro_epica_09
+OK    id único: livro_epica_10
+OK    definição com nome: livro_epica_10
+OK    id único: livro_epica_11
+OK    definição com nome: livro_epica_11
+OK    id único: livro_epica_12
+OK    definição com nome: livro_epica_12
+OK    id único: livro_epica_13
+OK    definição com nome: livro_epica_13
+OK    id único: livro_epica_14
+OK    definição com nome: livro_epica_14
+OK    id único: livro_epica_15
+OK    definição com nome: livro_epica_15
+OK    id único: livro_epica_16
+OK    definição com nome: livro_epica_16
+OK    id único: livro_lendaria_01
+OK    definição com nome: livro_lendaria_01
+OK    id único: livro_lendaria_02
+OK    definição com nome: livro_lendaria_02
+OK    id único: livro_lendaria_03
+OK    definição com nome: livro_lendaria_03
+OK    id único: livro_lendaria_04
+OK    definição com nome: livro_lendaria_04
+OK    livro é consumível permanente
+OK    livro não é equipável
+OK    id desconhecido devolve null
+== Ícones nos slots ==
+OK    slot usa o ícone PNG do livro
+OK    ícone do inventário (80 px) reduzido para 30.4 px
+OK    ícone ocupa menos da metade do slot
+OK    ícone de arma/livro (56 px) reduzido para 21.3 px
+== Afinidade não bloqueia ==
+OK    humano pode usar espada
+OK    humano pode usar arco
+OK    humano pode usar manoplas
+OK    humano pode usar foice
+OK    humano pode usar martelo
+OK    humano pode usar clava
+OK    humano pode usar adagas
+OK    humano pode usar varinha
+OK    humano pode usar tridente
+OK    humano pode usar cajado
+OK    elfo pode usar espada
+OK    elfo pode usar arco
+OK    elfo pode usar manoplas
+OK    elfo pode usar foice
+OK    elfo pode usar martelo
+OK    elfo pode usar clava
+OK    elfo pode usar adagas
+OK    elfo pode usar varinha
+OK    elfo pode usar tridente
+OK    elfo pode usar cajado
+OK    anao pode usar espada
+OK    anao pode usar arco
+OK    anao pode usar manoplas
+OK    anao pode usar foice
+OK    anao pode usar martelo
+OK    anao pode usar clava
+OK    anao pode usar adagas
+OK    anao pode usar varinha
+OK    anao pode usar tridente
+OK    anao pode usar cajado
+OK    orc pode usar espada
+OK    orc pode usar arco
+OK    orc pode usar manoplas
+OK    orc pode usar foice
+OK    orc pode usar martelo
+OK    orc pode usar clava
+OK    orc pode usar adagas
+OK    orc pode usar varinha
+OK    orc pode usar tridente
+OK    orc pode usar cajado
+OK    draconiano pode usar espada
+OK    draconiano pode usar arco
+OK    draconiano pode usar manoplas
+OK    draconiano pode usar foice
+OK    draconiano pode usar martelo
+OK    draconiano pode usar clava
+OK    draconiano pode usar adagas
+OK    draconiano pode usar varinha
+OK    draconiano pode usar tridente
+OK    draconiano pode usar cajado
+OK    sombrio pode usar espada
+OK    sombrio pode usar arco
+OK    sombrio pode usar manoplas
+OK    sombrio pode usar foice
+OK    sombrio pode usar martelo
+OK    sombrio pode usar clava
+OK    sombrio pode usar adagas
+OK    sombrio pode usar varinha
+OK    sombrio pode usar tridente
+OK    sombrio pode usar cajado
+OK    sem afinidade não há penalidade
+OK    afinidade melhora a eficiência
+== Inventário ==
+OK    primeiro item entra no espaço 0
+OK    item empilhável junta na mesma pilha
+OK    total empilhado = 5
+OK    has_item enxerga a pilha
+OK    remoção insuficiente é recusada
+OK    recusa não perde itens
+OK    remoção parcial funciona
+OK    sobram 3 após remover 2
+OK    separar pilha move metade
+OK    mover entre espaços
+OK    espaço de origem fica vazio
+OK    instância de arma tem id próprio
+OK    duas instâncias do mesmo tipo são distintas
+== Equipamento ==
+OK    equipa instância de arco
+OK    família equipada = arco
+OK    instância preservada no slot
+OK    modificador de dano da arma aplicado
+OK    arma equipada aumenta agilidade nos atributos
+OK    controlador de combate sincroniza a arma
+OK    instância + afinidade aumentam o poder de combate
+== Modelo 3D ==
+OK    cena do personagem carrega para o teste 3D
+OK    modelo 3D segue a arma equipada
+OK    espada presa ao osso da mão
+OK    adagas equipam uma lâmina em cada mão
+== Livros de Adição ==
+OK    aplica livro existente na mochila
+OK    livro registrado como aplicado
+OK    contagem de livros = 1
+OK    livro foi consumido
+OK    bônus permanente de magia aplicado uma vez
+OK    bônus permanente de defesa aplicado uma vez
+OK    mesmo livro não aplica duas vezes
+OK    duplicata recusada sem novo registro
+OK    livro fora da mochila é recusado
+OK    livro desconhecido é recusado
+OK    recálculo reproduz o mesmo bônus (sem duplicar)
+== Drops ==
+OK    monstro comum: 30% comum
+OK    monstro comum: 10% épico
+OK    monstro comum: 0,001% lendário
+OK    PvP: 0,001% lendário
+OK    monstro antigo: 60% lendário
+OK    60% lendário medido em 10 mil rolagens (0.601)
+OK    primeira recompensa do evento é processada
+OK    mesma recompensa não é entregue duas vezes
+OK    4 Monstros Antigos preparados
+== Serialização ==
+OK    snapshot é JSON válido
+OK    raça restaurada
+OK    nível e XP restaurados
+OK    livros aplicados restaurados
+OK    bônus permanentes restaurados
+OK    livro consumido não volta para a mochila
+OK    arma da mochila restaurada
+OK    instância de arma equipada restaurada
+OK    atributos idênticos após ida e volta
+---
+ITENS OK (349 verificações)

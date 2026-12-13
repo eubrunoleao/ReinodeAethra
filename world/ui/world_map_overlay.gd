@@ -4,6 +4,8 @@ extends CanvasLayer
 ## viagem rápida ao clicar nas capitais (Waystones).
 
 signal fast_travel_requested(world_pos: Vector2, settlement_name: String)
+## Emitido ao abrir/fechar o mapa (para esconder o restante da interface).
+signal map_toggled(open: bool)
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 
@@ -52,7 +54,7 @@ func setup(map, p_player: Node3D, p_texture: ImageTexture = null) -> void:
 	_build_ui()
 
 func _build_ui() -> void:
-	layer = 5
+	layer = 100
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -204,9 +206,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _root.visible:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			_layout_markers()
+			Sfx.play("book_open", Vector3.INF, -4.0)
+		else:
+			Sfx.play("book_close", Vector3.INF, -4.0)
+		map_toggled.emit(_root.visible)
 		get_viewport().set_input_as_handled()
 	elif _root.visible and event.is_action_pressed("ui_cancel"):
 		_root.visible = false
+		Sfx.play("book_close", Vector3.INF, -4.0)
+		map_toggled.emit(false)
 		get_viewport().set_input_as_handled()
 
 func _process(_delta: float) -> void:
