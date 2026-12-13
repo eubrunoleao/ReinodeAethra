@@ -35,6 +35,10 @@ world/
     settlement_streamer.gd   Carrega/descarrega cidades + NPCs
   npc/
     wanderer.gd              NPC que perambula com animações UAL
+  creatures/
+    monster.gd               Monstro com Fighter, IA de perseguição e animações
+    creature_spawner.gd      Spawn/despawn de criaturas por território
+    monster_animator.gd      Injeta as animações UAL nos GLBs do bestiário
   combat/
     combat_data.gd           Armas, 40 habilidades, elementos e status
     combat_calculator.gd     Fórmulas de dano, crítico, mitigação e cura
@@ -140,6 +144,17 @@ world/
 - `VFXManager`: efeitos 3D reais, qualidade por preset e pool de instâncias.
 - `CombatHUD`: retrato circular, arcos de vida/mana sem percentuais, dois slots
   de arma, quatro de habilidade, alvo travado e números de dano.
+
+## Criaturas e monstros
+
+- `CreatureSpawner` cria Imp/Puglin ao redor do jogador por território, com
+  limite de 8 ativos e descarregamento por distância.
+- `Monster` integra `Fighter` (vida, hurtbox, time 2), perseguição, ataque de
+  contato, XP e morte.
+- `MonsterAnimator` detecta que os GLBs do bestiário vêm sem `AnimationPlayer`,
+  injeta as bibliotecas UAL no esqueleto de 55 ossos e remapeia as trilhas para
+  idle, andar, correr, atacar, levar dano e morrer.
+- Monstros ambientais dos assentamentos também recebem o animador (idle).
 
 ## Como executar
 

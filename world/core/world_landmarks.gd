@@ -53,17 +53,17 @@ func _build_bridges() -> void:
 			var py := deck_y + arch
 			# Tabuleiro largo de 4 m (2 faixas de Floor_WoodDark lado a lado).
 			for lane in [-1.0, 1.0]:
-				var lp := p + side * lane
+				var lp: Vector3 = p + side * lane
 				HouseFactory.place(placements, "Floor_WoodDark", Vector3(lp.x, py, lp.z), rot)
 			# Guarda-corpos laterais em toda a extensão.
 			for edge_s in [-1.95, 1.95]:
-				var rp := p + side * edge_s
+				var rp: Vector3 = p + side * edge_s
 				HouseFactory.place_grounded(placements, "Prop_WoodenFence_Single",
 					Vector3(rp.x, py, rp.z), rail_rot)
 			# Pilares de apoio a cada 4 m descendo até o leito do rio.
 			if i % 2 == 0:
 				for pier_s in [-1.7, 1.7]:
-					var pp := p + side * pier_s
+					var pp: Vector3 = p + side * pier_s
 					var bed := world_map.get_height(pp.x, pp.z)
 					var pier_h := maxf(py - bed + 1.5, 3.0)
 					HouseFactory.place_scaled_xyz(placements, "Corner_ExteriorWide_Wood",
@@ -76,7 +76,7 @@ func _build_bridges() -> void:
 			"rot": rot,
 		})
 		for edge_s in [-2.0, 2.0]:
-			var rail_c := Vector3(pos2.x, deck_y + 0.7, pos2.y) + side * edge_s
+			var rail_c: Vector3 = Vector3(pos2.x, deck_y + 0.7, pos2.y) + side * edge_s
 			colliders.append({
 				"pos": rail_c,
 				"size": Vector3(0.25, 0.9, span),
@@ -106,11 +106,11 @@ func _build_central_lake_dock() -> void:
 	for i in pier_steps:
 		var x := dock_origin.x + float(i) * 2.0
 		for iz in [-2.0, 0.0, 2.0]:
-			var z := dock_origin.z + iz
+			var z: float = dock_origin.z + iz
 			HouseFactory.place(placements, "Floor_WoodDark", Vector3(x, dock_origin.y, z), 0.0)
 		if i % 3 == 0:
 			for iz in [-2.7, 2.7]:
-				var z := dock_origin.z + iz
+				var z: float = dock_origin.z + iz
 				HouseFactory.place_scaled_xyz(placements, "Corner_ExteriorWide_Wood",
 					Vector3(x, dock_origin.y - 5.5, z), 0.0, Vector3(1.1, 2.0, 1.1))
 		if i > 1 and i < pier_steps - 1:

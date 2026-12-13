@@ -45,6 +45,10 @@ const FILES := [
 	"res://tools/test_combat.gd",
 	"res://tools/test_pvp.gd",
 	"res://tools/animation_inventory.gd",
+	"res://world/creatures/monster.gd",
+	"res://world/creatures/creature_spawner.gd",
+	"res://world/creatures/monster_animator.gd",
+	"res://tools/test_monster_animation.gd",
 ]
 
 func _ready() -> void:
