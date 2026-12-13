@@ -215,7 +215,7 @@ func _make_weapon_slot(index: int) -> Dictionary:
 	vb.add_theme_constant_override("separation", 0)
 	panel.add_child(vb)
 	var icon := TextureRect.new()
-	icon.custom_minimum_size = Vector2(28, 28)
+	icon.custom_minimum_size = Vector2(24, 24)
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(icon)
@@ -239,7 +239,7 @@ func _make_skill_slot(_index: int) -> Dictionary:
 	vb.add_theme_constant_override("separation", 0)
 	panel.add_child(vb)
 	var icon_box := Control.new()
-	icon_box.custom_minimum_size = Vector2(50, 50)
+	icon_box.custom_minimum_size = Vector2(32, 32)
 	icon_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(icon_box)
 	var icon := TextureRect.new()
@@ -269,7 +269,7 @@ func _make_skill_slot(_index: int) -> Dictionary:
 
 func _slot_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(68, 92)
+	panel.custom_minimum_size = Vector2(56, 76)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_theme_stylebox_override("panel", _slot_style(false))
 	return panel

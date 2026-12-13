@@ -49,6 +49,7 @@ tools/            utilitários de build/preparo
 - `docs/COMBAT_DESIGN.md` — armas, ataques, magias, fórmulas e integração.
 - `docs/PVP_IMPLEMENTATION.md` — arquitetura PvP, hitboxes, balanceamento e testes.
 - `docs/COMBAT_ACTION_IMPLEMENTATION.md` — troca de armas, quatro habilidades, VFX e HUD.
+- `docs/MONSTER_ANIMATION.md` — animações UAL injetadas nos monstros do bestiário.
 - `docs/ASSET_CATALOG.md` — catálogo integral dos packs e do que foi usado.
 - `docs/SETTINGS_SYSTEM.md` — configurações (gráficos, áudio, conta Google e salvamento).
 - `world/README.md` e `characters/README.md` — módulos.

@@ -5,38 +5,6 @@ Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 [MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
 CHECK res://world/settlements/settlement_streamer.gd -> OK
 CHECK res://world/settlements/house_factory.gd -> OK
-SCRIPT ERROR: Parse Error: Cannot infer the type of "lp" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:56)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Parse Error: Cannot infer the type of "rp" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:60)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Parse Error: Cannot infer the type of "pp" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:66)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Parse Error: Cannot infer the type of "rail_c" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:79)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Parse Error: Cannot infer the type of "z" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:109)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Parse Error: Cannot infer the type of "z" variable because the value doesn't have a set type.
-   at: GDScript::reload (res://world/core/world_landmarks.gd:113)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-SCRIPT ERROR: Compile Error: Failed to compile depended scripts.
-   at: GDScript::reload (res://world/world_root.gd:0)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
-ERROR: Failed to load script "res://world/world_root.gd" with error "Compilation failed".
-   at: load (modules/gdscript/gdscript_resource_format.cpp:46)
-   GDScript backtrace (most recent call first):
-       [0] _ready (res://tools/check_scripts.gd:53)
 CHECK res://world/world_root.gd -> OK
 CHECK res://world/core/world_map.gd -> OK
 CHECK res://world/core/chunk_manager.gd -> OK
@@ -77,4 +45,8 @@ CHECK res://world/ui/combat_arc_gauge.gd -> OK
 CHECK res://tools/test_combat.gd -> OK
 CHECK res://tools/test_pvp.gd -> OK
 CHECK res://tools/animation_inventory.gd -> OK
+CHECK res://world/creatures/monster.gd -> OK
+CHECK res://world/creatures/creature_spawner.gd -> OK
+CHECK res://world/creatures/monster_animator.gd -> OK
+CHECK res://tools/test_monster_animation.gd -> OK
 CHECK_DONE fails=0

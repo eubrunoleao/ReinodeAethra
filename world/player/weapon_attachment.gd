@@ -15,20 +15,21 @@ extends Node3D
 ##    UNIFORME calculada a partir da escala do corpo;
 ## 3. cada família tem seu próprio perfil (eixo do cabo, eixo de rolagem,
 ##    escala, offset, mão de apoio e ponto de apoio);
-## 4. armas de duas mãos usam TwoBoneIK3D para a mão secundária alcançar o
-##    cabo sem sair da animação.
+## 4. armas de duas mãos usam IK analítico de dois ossos para a mão
+##    secundária alcançar o cabo;
+## 5. os dedos são fechados por CCD leve em torno do cabo (GripSolver).
 ##
 ## Modelos: assets/weapons/kaykit (KayKit Fantasy Weapons Bits, CC0).
 
 const HAND_RIGHT := "hand_r"
 const HAND_LEFT := "hand_l"
 
+const KAYKIT := "res://assets/weapons/kaykit/"
+
 ## O cabo fica no vazio da palma, um pouco atrás dos nós dos dedos e à frente
 ## da superfície da palma (em metros, antes da escala da raça).
 const PALM_INSET := 0.035
 const PALM_DEPTH := 0.012
-
-const KAYKIT := "res://assets/weapons/kaykit/"
 
 ## Perfis por família. Campos:
 ##   path        modelo glTF;
@@ -42,6 +43,8 @@ const KAYKIT := "res://assets/weapons/kaykit/"
 ##   secondary   mão de apoio (opcional);
 ##   secondary_offset  ponto de apoio no espaço local do modelo da arma;
 ##   offhand_roll      rolagem da arma da mão secundária (adagas duplas);
+##   curl        intensidade do fechamento dos dedos (0 desliga);
+##   grip_radius raio aproximado do cabo para o CCD dos dedos;
 ##   dual        a mesma família é empunhada nas duas mãos.
 const GRIPS := {
 	"espada": {
@@ -114,15 +117,14 @@ var _hand_profiles: Dictionary = {}   # String(hand) -> Dictionary
 var _current := ""
 var _race_scale := 1.0
 var _primary_grip := Transform3D.IDENTITY
-
-## Rigs de IK por lado ("l"/"r"): {ik, target, pole}. Só o lado da mão de
-## apoio fica ativo; o outro é mantido em influência zero.
-var _iks: Dictionary = {}
+## IK da mão de apoio: rampa de peso e último alvo (para soltar suave).
 var _ik_active_side := ""
 var _ik_weight := 0.0
 var _ik_wanted := 0.0
-## Modificadores de pose dos dedos por lado ("l"/"r").
-var _grip_modifiers: Dictionary = {}
+var _last_ik_pole := Vector3.ZERO
+var _last_ik_target := Vector3.ZERO
+## Diagnóstico: erro entre a palma de apoio e o ponto desejado no cabo.
+var _last_ik_error := 0.0
 
 func setup(actor: Node, p_profile: PlayerProfile) -> void:
 	profile = p_profile
@@ -134,8 +136,6 @@ func setup(actor: Node, p_profile: PlayerProfile) -> void:
 	# cada raça sem herdar sua deformação não uniforme.
 	var body_scale := _skeleton.global_transform.basis.get_scale()
 	_race_scale = clampf(pow(absf(body_scale.x * body_scale.y * body_scale.z), 1.0 / 3.0), 0.78, 1.15)
-	_build_ik()
-	_build_grip_pose()
 	_current = ""
 	refresh()
 
@@ -166,10 +166,10 @@ func set_weapon(family: String) -> void:
 	var def: Dictionary = GRIPS.get(family, {})
 	if def.is_empty() or _skeleton == null:
 		return
-	_attach(HAND_RIGHT if str(def.get("hand", HAND_RIGHT)) == HAND_RIGHT else HAND_LEFT, def)
+	var primary := HAND_RIGHT if str(def.get("hand", HAND_RIGHT)) == HAND_RIGHT else HAND_LEFT
+	_attach(primary, def)
 	if bool(def.get("dual", false)):
-		var other := HAND_LEFT if str(def.get("hand", HAND_RIGHT)) == HAND_RIGHT else HAND_RIGHT
-		_attach(other, def)
+		_attach(HAND_LEFT if primary == HAND_RIGHT else HAND_RIGHT, def)
 	if str(def.get("secondary", "")) != "":
 		_ik_wanted = 1.0
 		_ik_active_side = "r" if str(def.get("secondary", "")).ends_with("_r") else "l"
@@ -183,6 +183,10 @@ func attached_model_count() -> int:
 	for hand in _pivots:
 		count += (_pivots[hand] as Node3D).get_child_count()
 	return count
+
+## Erro da última solução de IK (metros). Útil para QA.
+func secondary_ik_error() -> float:
+	return _last_ik_error
 
 # --- Fixação ---------------------------------------------------------------
 
@@ -221,7 +225,7 @@ func _clear_models() -> void:
 			child.queue_free()
 
 ## Referencial da palma a partir dos ossos reais:
-## - origem: centro dos quatro nós dos dedos;
+## - origem: vazio da palma (atrás dos nós dos dedos);
 ## - eixo Y (cabo): do dedo mínimo para o indicador (por onde a lâmina sai);
 ## - eixo Z (normal): perpendicular à palma, apontando para o lado da palma;
 ## - eixo X: completado pela base ortonormal.
@@ -297,82 +301,44 @@ func _source_basis(def: Dictionary) -> Basis:
 	var across := shaft.cross(up).normalized()
 	return Basis(across, shaft, up)
 
-# --- IK da segunda mão -------------------------------------------------------
-
-func _build_ik() -> void:
-	for side in ["l", "r"]:
-		if _skeleton.find_bone("hand_" + side) < 0 \
-				or _skeleton.find_bone("lowerarm_" + side) < 0 \
-				or _skeleton.find_bone("upperarm_" + side) < 0:
-			continue
-		var target := Marker3D.new()
-		target.name = "SecondaryHandTarget_" + side
-		add_child(target)
-		var pole := Marker3D.new()
-		pole.name = "SecondaryHandPole_" + side
-		add_child(pole)
-		var ik := TwoBoneIK3D.new()
-		ik.name = "SecondaryHandIK_" + side
-		_skeleton.add_child(ik)
-		ik.setting_count = 1
-		ik.set_root_bone_name(0, "upperarm_" + side)
-		ik.set_middle_bone_name(0, "lowerarm_" + side)
-		ik.set_end_bone_name(0, "hand_" + side)
-		ik.set_target_node(0, ik.get_path_to(target))
-		ik.set_pole_node(0, ik.get_path_to(pole))
-		ik.set_use_virtual_end(0, false)
-		ik.influence = 0.0
-		_iks[side] = {"ik": ik, "target": target, "pole": pole}
+# --- IK da segunda mão ------------------------------------------------------
 
 func _update_ik(delta: float) -> void:
-	if _iks.is_empty():
-		return
 	_ik_weight = move_toward(_ik_weight, _ik_wanted, delta * 8.0)
-	for side in _iks:
-		var modifier: TwoBoneIK3D = _iks[side]["ik"]
-		modifier.influence = _ik_weight if side == _ik_active_side else 0.0
-	if _ik_weight <= 0.001 or not _iks.has(_ik_active_side):
+	if _ik_weight <= 0.001 or _ik_active_side == "":
 		return
-	var rig: Dictionary = _iks[_ik_active_side]
+	var side := _ik_active_side
 	var def: Dictionary = GRIPS.get(_current, {})
 	var secondary := str(def.get("secondary", ""))
 	if secondary == "":
+		# Solta o IK suavemente de volta para a animação.
+		GripSolver.solve_two_bone(_skeleton, "upperarm_" + side, "lowerarm_" + side,
+			"hand_" + side, _last_ik_target, _last_ik_pole, _ik_weight)
 		return
-	var local_point: Vector3 = def.get("secondary_offset", Vector3.ZERO)
-	var desired_palm := _primary_grip * local_point
-	var side := "r" if secondary.ends_with("_r") else "l"
-	var hand_pos := _bone_world("hand_" + side)
-	var middle_pos := _bone_world("middle_01_" + side)
-	var wrist_target := desired_palm - (middle_pos - hand_pos)
+	var desired_palm := _primary_grip * (def.get("secondary_offset", Vector3.ZERO) as Vector3)
 	var shoulder := _bone_world("upperarm_" + side)
-	var elbow := _bone_world("lowerarm_" + side)
-	var reach := (elbow - shoulder).length() + (hand_pos - elbow).length()
-	var to_target := wrist_target - shoulder
-	if to_target.length() > reach * 0.97 and to_target.length() > 0.0001:
-		wrist_target = shoulder + to_target.normalized() * reach * 0.97
-	(rig["target"] as Marker3D).global_position = wrist_target
 	var body := global_transform.basis
 	var outward := 1.0 if side == "l" else -1.0
 	var pole := shoulder + body.x.normalized() * 0.55 * outward \
 		- body.z.normalized() * 0.20 - Vector3.UP * 0.12
-	(rig["pole"] as Marker3D).global_position = pole
+	_last_ik_pole = pole
+	for iteration in 2:
+		var hand_pos := _bone_world("hand_" + side)
+		var middle_pos := _bone_world("middle_01_" + side)
+		var wrist_target := desired_palm - (middle_pos - hand_pos)
+		var elbow := _bone_world("lowerarm_" + side)
+		var reach := (elbow - shoulder).length() + (hand_pos - elbow).length()
+		var to_target := wrist_target - shoulder
+		if to_target.length() > reach * 0.97 and to_target.length() > 0.0001:
+			wrist_target = shoulder + to_target.normalized() * reach * 0.97
+		GripSolver.solve_two_bone(_skeleton, "upperarm_" + side, "lowerarm_" + side,
+			"hand_" + side, wrist_target, pole, _ik_weight)
+	_last_ik_target = desired_palm
+	_last_ik_error = _bone_world("middle_01_" + side).distance_to(desired_palm)
 
-# --- Pose dos dedos ---------------------------------------------------------
+# --- Pose dos dedos --------------------------------------------------------
 
-func _build_grip_pose() -> void:
-	for side in ["l", "r"]:
-		var modifier := GripPoseModifier.new()
-		modifier.name = "GripPose_" + side
-		modifier.side = side
-		modifier.curl = 0.0
-		_skeleton.add_child(modifier)
-		_grip_modifiers[side] = modifier
-
-## Atualiza o alvo dos dedos no cabo. Roda depois do pivô e do IK; o
-## modificador aplica a correção no próximo avanço do esqueleto.
 func _update_grip_pose() -> void:
-	for side in _grip_modifiers:
-		(_grip_modifiers[side] as GripPoseModifier).curl = 0.0
 	var def: Dictionary = GRIPS.get(_current, {})
 	if def.is_empty():
 		return
@@ -389,20 +355,17 @@ func _update_grip_pose() -> void:
 func _configure_grip(hand: String, grip_transform: Transform3D, center: Vector3,
 		def: Dictionary) -> void:
 	var side := "r" if hand.ends_with("_r") else "l"
-	var modifier: GripPoseModifier = _grip_modifiers.get(side)
-	if modifier == null:
-		return
 	var shaft: Vector3 = def.get("shaft", Vector3.UP)
 	if shaft.length_squared() < 0.000001:
 		shaft = Vector3.UP
 	shaft = shaft.normalized()
 	var from := grip_transform * (center - shaft * 0.06)
 	var to := grip_transform * (center + shaft * 0.10)
-	modifier.handle_from = _to_skeleton_space(from)
-	modifier.handle_to = _to_skeleton_space(to)
-	modifier.handle_radius = float(def.get("grip_radius", 0.022)) \
+	var radius := float(def.get("grip_radius", 0.022)) \
 		* float(def.get("scale", 1.0)) * _race_scale
-	modifier.curl = float(def.get("curl", 0.7))
+	var curl := float(def.get("curl", 0.7))
+	GripSolver.curl_fingers(_skeleton, side, _to_skeleton_space(from),
+		_to_skeleton_space(to), radius, curl)
 
 func _to_skeleton_space(world_point: Vector3) -> Vector3:
 	return _skeleton.global_transform.affine_inverse() * world_point

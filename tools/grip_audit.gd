@@ -3,10 +3,11 @@ extends Node3D
 ##
 ## Para cada combinação (6 raças x 9 famílias oficiais) verifica:
 ## - escala da arma uniforme (sem herdar a deformação não uniforme do corpo);
-## - origem do cabo no centro da palma;
+## - origem do cabo no vazio da palma;
 ## - eixo do cabo alinhado à linha dos nós dos dedos;
 ## - normal do modelo alinhada à normal da palma;
-## - mão de apoio (IK) ativa no lado correto e dentro do alcance do braço;
+## - mão de apoio (IK) no lado correto e com a palma no ponto do cabo;
+## - dedos fechando em torno do cabo;
 ## - nenhuma transformação inválida (NaN/Inf).
 ##
 ## Escreve res://docs/grip_audit.txt.
@@ -63,14 +64,11 @@ func _audit_race(race_path: String) -> void:
 	await _frames(2)
 	for family in FAMILIES:
 		attachment.set_weapon(family)
-		await _frames(1)
-		var pivots: Dictionary = attachment.get("_pivots")
-		for hand in pivots:
-			attachment.call("_update_pivot", str(hand))
-		attachment.call("_update_ik", 1.0)
-		_audit_family(family, attachment, skeleton)
+		var def: Dictionary = WeaponAttachment.GRIPS.get(family, {})
+		# Garante o IK no alvo máximo (ou desligado) durante a medição.
+		attachment.set("_ik_weight", 1.0 if str(def.get("secondary", "")) != "" else 0.0)
 		await _frames(8)
-		_audit_fingers(family, attachment, skeleton)
+		_audit_family(family, attachment, skeleton)
 	character.queue_free()
 	await _frames(1)
 
@@ -119,60 +117,54 @@ func _audit_family(family: String, attachment: WeaponAttachment, skeleton: Skele
 		var wanted_side := "r" if secondary.ends_with("_r") else "l"
 		_check(family + "/ik_lado", str(attachment.get("_ik_active_side")) == wanted_side,
 			"esperado=%s obtido=%s" % [wanted_side, str(attachment.get("_ik_active_side"))])
-		_check(family + "/ik_peso", float(attachment.get("_ik_weight")) > 0.99,
-			"peso=%.2f" % float(attachment.get("_ik_weight")))
-		var iks: Dictionary = attachment.get("_iks")
-		if iks.has(wanted_side):
-			var rig: Dictionary = iks[wanted_side]
-			var target: Marker3D = rig["target"]
-			var shoulder := _bone_world(skeleton, "upperarm_" + wanted_side)
-			var elbow := _bone_world(skeleton, "lowerarm_" + wanted_side)
-			var hand := _bone_world(skeleton, "hand_" + wanted_side)
-			var reach := (elbow - shoulder).length() + (hand - elbow).length()
-			var distance := shoulder.distance_to(target.global_position)
-			_check(family + "/ik_alcance", distance <= reach * 0.98,
-				"dist=%.3f alcance=%.3f" % [distance, reach])
+		_check(family + "/ik_palma", attachment.secondary_ik_error() < 0.03,
+			"erro=%.3f m" % attachment.secondary_ik_error())
+	_audit_fingers(family, attachment, skeleton, def)
 
-func _audit_fingers(family: String, attachment: WeaponAttachment, skeleton: Skeleton3D) -> void:
-	var modifiers: Dictionary = attachment.get("_grip_modifiers")
-	for side in modifiers:
-		var modifier: GripPoseModifier = modifiers[side]
-		if modifier == null or modifier.curl <= 0.01:
-			continue
-		var hand_index := skeleton.find_bone("hand_" + str(side))
-		var hand_gap := -1.0
-		if hand_index >= 0:
-			var hand_pos := skeleton.get_bone_global_pose(hand_index).origin
-			var hand_closest := Geometry3D.get_closest_point_to_segment(
-				hand_pos, modifier.handle_from, modifier.handle_to)
-			hand_gap = hand_pos.distance_to(hand_closest)
-		lines.append("  INFO  %s/mao/%s               distancia mao-cabo=%.3f m" % [
-			family, str(side), hand_gap])
+func _audit_fingers(family: String, attachment: WeaponAttachment,
+		skeleton: Skeleton3D, def: Dictionary) -> void:
+	if float(def.get("curl", 0.7)) <= 0.01:
+		return
+	var grips: Array = []
+	var pivots: Dictionary = attachment.get("_pivots")
+	for hand in pivots:
+		var pivot: Node3D = pivots[hand]
+		if pivot.get_child_count() > 0:
+			grips.append([str(hand), pivot.global_transform, Vector3.ZERO])
+	var secondary := str(def.get("secondary", ""))
+	if secondary != "":
+		grips.append([secondary, attachment.get("_primary_grip"),
+			def.get("secondary_offset", Vector3.ZERO)])
+	var shaft: Vector3 = def.get("shaft", Vector3.UP)
+	shaft = shaft.normalized()
+	var radius := float(def.get("grip_radius", 0.022)) \
+		* float(def.get("scale", 1.0)) * float(attachment.get("_race_scale"))
+	for grip in grips:
+		var hand: String = grip[0]
+		var grip_transform: Transform3D = grip[1]
+		var center: Vector3 = grip[2]
+		var side := "r" if hand.ends_with("_r") else "l"
+		var from := _to_skeleton_space(skeleton, grip_transform * (center - shaft * 0.06))
+		var to := _to_skeleton_space(skeleton, grip_transform * (center + shaft * 0.10))
 		var worst := 0.0
-		var valid := true
 		for finger in ["index", "middle", "ring"]:
-			var tip_index := skeleton.find_bone(finger + "_04_leaf_" + str(side))
+			var tip_index := skeleton.find_bone(finger + "_04_leaf_" + side)
 			if tip_index < 0:
 				continue
 			var tip := skeleton.get_bone_global_pose(tip_index).origin
-			valid = valid and not (is_nan(tip.x) or is_nan(tip.y) or is_nan(tip.z))
-			var closest := Geometry3D.get_closest_point_to_segment(
-				tip, modifier.handle_from, modifier.handle_to)
-			worst = maxf(worst, tip.distance_to(closest) - modifier.handle_radius)
-		_check(family + "/dedos/" + str(side), valid and worst < 0.03,
+			var closest := Geometry3D.get_closest_point_to_segment(tip, from, to)
+			worst = maxf(worst, tip.distance_to(closest) - radius)
+		_check(family + "/dedos/" + side, worst < 0.03,
 			"folga maxima=%.3f m" % worst)
+
+func _to_skeleton_space(skeleton: Skeleton3D, world_point: Vector3) -> Vector3:
+	return skeleton.global_transform.affine_inverse() * world_point
 
 func _check(label: String, ok: bool, detail: String) -> void:
 	checks += 1
 	if not ok:
 		failures += 1
 		lines.append("  FALHA %-28s %s" % [label, detail])
-
-func _bone_world(skeleton: Skeleton3D, bone_name: String) -> Vector3:
-	var index := skeleton.find_bone(bone_name)
-	if index < 0:
-		return skeleton.global_position
-	return (skeleton.global_transform * skeleton.get_bone_global_pose(index)).origin
 
 func _frames(count: int) -> void:
 	for i in count:
