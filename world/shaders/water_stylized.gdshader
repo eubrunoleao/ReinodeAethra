@@ -14,9 +14,10 @@ uniform sampler2D depth_tex : hint_depth_texture, filter_linear_mipmap;
 varying float v_wave;
 
 void vertex() {
-	float w = sin(VERTEX.x * wave_scale + TIME * wave_speed)
-			* cos(VERTEX.z * wave_scale * 0.9 + TIME * wave_speed * 0.8);
-	float w2 = sin((VERTEX.x + VERTEX.z) * wave_scale * 2.1 + TIME * wave_speed * 1.7);
+	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float w = sin(wp.x * wave_scale + TIME * wave_speed)
+			* cos(wp.z * wave_scale * 0.9 + TIME * wave_speed * 0.8);
+	float w2 = sin((wp.x + wp.z) * wave_scale * 2.1 + TIME * wave_speed * 1.7);
 	VERTEX.y += (w + w2 * 0.35) * wave_strength;
 	v_wave = w;
 }

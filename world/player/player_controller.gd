@@ -90,6 +90,7 @@ var _was_on_floor := true
 var _ground_grace := 0.0
 var _swimming := false
 var _water_level := -INF
+var _magma_tick := 0.0
 ## Trava breve de animação para golpes/troca de arma não serem sobrescritos
 ## pelo ciclo de locomoção em _animate().
 var _action_lock := 0.0
@@ -297,115 +298,55 @@ func _desired_speed() -> float:
 		target = jog_speed
 	target *= clampf(combat_speed_multiplier, 0.1, 2.0)
 	if _swimming:
-		target = minf(target, 4.0)
-	return target
-
-## Aceleração/frenagem vetorial, independente da taxa de quadros.
-func _apply_planar_motion(delta: float, dir: Vector3, speed_target: float, moving: bool) -> void:
-	var current := Vector2(velocity.x, velocity.z)
-	if _swimming:
-		var swim_target := Vector2(dir.x, dir.z) * speed_target
-		current = current.move_toward(swim_target, acceleration * 0.7 * delta)
-		velocity.x = current.x
-		velocity.z = current.y
-		return
-	if _dodge_time > 0.0:
-		# Esquiva: sem esterço, mantendo o embalo do dash com atrito baixo.
-		current = current.move_toward(Vector2.ZERO, dodge_deceleration * delta)
-		velocity.x = current.x
-		velocity.z = current.y
-		return
-	if not moving:
-		var brake := _deceleration_for_state()
-		current = current.move_toward(Vector2.ZERO, brake * delta)
-		if current.length() < stop_speed_threshold:
-			current = Vector2.ZERO
-		velocity.x = current.x
-		velocity.z = current.y
-		return
-	var target := Vector2(dir.x, dir.z) * speed_target
-	var rate := _acceleration_for_state()
-	if current.length() > 0.05 and target.length() > 0.05:
-		var dot := current.normalized().dot(target.normalized())
-		if dot < -0.5:
-			# Inversão: remove na hora a componente que aponta para o lado
-			# errado. Não há deslize no sentido antigo, mas a aceleração no
-			# novo sentido continua progressiva.
-			var desired := target.normalized()
-			var along := current.dot(desired)
-			if along < 0.0:
-				current -= desired * along
-			rate = _turn_rate()
-		elif dot < 0.85:
-			# Curva fechada: mais firme que acelerar reto, sem ser brusco.
-			rate = lerpf(rate, _turn_rate(), (0.85 - dot) / 0.85)
-	current = current.move_toward(target, rate * delta)
-	velocity.x = current.x
-	velocity.z = current.y
-
-func _acceleration_for_state() -> float:
-	if not is_on_floor():
-		return air_acceleration
-	if _action_lock > 0.0:
-		return combat_acceleration
-	return acceleration
-
-func _deceleration_for_state() -> float:
-	if not is_on_floor():
-		return air_deceleration
-	if _action_lock > 0.0:
-		return combat_deceleration
-	return ground_deceleration
-
-func _turn_rate() -> float:
-	return turn_acceleration if is_on_floor() else air_turn_acceleration
-
-## Rotação do corpo centralizada aqui. Prioridade:
-## 1. direção imposta por golpe/esquiva (_facing_hold);
-## 2. embalo de esquiva;
-## 3. direção do input.
-func _update_facing(delta: float, dir: Vector3, moving: bool) -> void:
-	var target := NAN
-	var rate := turn_speed
-	if _facing_hold > 0.0:
-		target = _facing_target
-		rate = facing_turn_speed
-	elif _dodge_time > 0.0 and _dodge_dir.length_squared() > 0.0001:
-		target = _yaw_for_direction(_dodge_dir)
-		rate = facing_turn_speed
-	elif moving:
-		target = _yaw_for_direction(dir)
-		if not is_on_floor():
-			rate = air_turn_speed
-	if is_nan(target):
-		return
-	_rotate_toward_yaw(target, rate * delta)
-
-## Ângulo de corpo necessário para o modelo olhar na direção indicada.
-func _yaw_for_direction(dir: Vector3) -> float:
-	return wrapf(atan2(dir.x, dir.z) + PI + model_yaw_offset, -PI, PI)
-
-## Giro pelo caminho mais curto, com passo máximo por tick e trava de
-## estabilidade perto de ±π. Sem isso, lerp_angle oscila em inversões.
-func _rotate_toward_yaw(target: float, max_step: float) -> void:
-	var diff := wrapf(target - rotation.y, -PI, PI)
-	if absf(diff) <= 0.001 or max_step <= 0.0:
-		if absf(diff) <= 0.001:
-			rotation.y = wrapf(target, -PI, PI)
-		return
-	if absf(diff) > PI - 0.05:
-		diff = (PI - 0.05) * _turn_sign
-	else:
-		_turn_sign = signf(diff)
-	rotation.y = wrapf(rotation.y + clampf(diff, -max_step, max_step), -PI, PI)
-
-## Posição e rotação da câmera no mesmo tick do corpo, sem interpolação
-## dupla. O SpringArm cuida apenas da colisão da câmera.
-func _update_camera_transform() -> void:
-	if _spring == null:
-		return
-	_spring.global_position = global_position + Vector3(0, camera_height, 0)
-	_spring.rotation = Vector3(_pitch, _yaw, 0.0)
+		speed_target = minf(speed_target, 4.0)
+	var accel := acceleration if is_on_floor() else air_acceleration
+	var planar := Vector2(velocity.x, velocity.z)
+	var moving := dir.length_squared() > 0.01
+	if moving and planar.length() > 1.0:
+		# Inversão de tecla: troca o sentido na hora, sem pausa no meio.
+		if planar.normalized().dot(Vector2(dir.x, dir.z)) < -0.3:
+			var magnitude := maxf(planar.length(), walk_speed)
+			velocity.x = dir.x * magnitude
+			velocity.z = dir.z * magnitude
+	velocity.x = move_toward(velocity.x, dir.x * speed_target, accel * delta)
+	velocity.z = move_toward(velocity.z, dir.z * speed_target, accel * delta)
+	if moving:
+		facing_dir = dir
+		# Giro rápido: o corpo acompanha a direção sem "travar".
+		var target_yaw := atan2(dir.x, dir.z) + PI + model_yaw_offset
+		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * 36.0, 0.0, 1.0))
+	move_and_slide()
+	# Dentro da água: nunca atravessa o leito/chão.
+	if _swimming and world_map != null:
+		var bed := world_map.get_height(global_position.x, global_position.z)
+		if global_position.y < bed + 0.25:
+			global_position.y = bed + 0.25
+			velocity.y = maxf(velocity.y, 0.0)
+	# No chão, zera a velocidade vertical residual: evita tremer ao correr.
+	if is_on_floor() and not _swimming:
+		velocity.y = 0.0
+	# Rede de segurança contra queda sob chunks ainda em carregamento.
+	if world_map != null:
+		var terrain_h := world_map.get_height(global_position.x, global_position.z)
+		if global_position.y < terrain_h - 3.5:
+			global_position.y = terrain_h + 1.2
+			velocity.y = 0.0
+		# Risco ambiental do Rio de Magma: repulsão e dano de fogo periódico.
+		_magma_tick = maxf(_magma_tick - delta, 0.0)
+		var magma_y := world_map.get_magma_level(global_position.x, global_position.z)
+		if magma_y != -INF and global_position.y < magma_y + 0.6:
+			velocity.y = maxf(velocity.y, 4.8)
+			if _magma_tick <= 0.0:
+				_magma_tick = 0.75
+				var f := get_node_or_null("Fighter") as Fighter
+				if f != null and not f.dead:
+					f.take_damage({
+						"dano": 12.0,
+						"elemento": "fogo",
+						"origem": "ambiente:magma",
+						"status": [{"id": "queimadura", "duracao": 3.0, "chance": 0.6}],
+					})
+	_animate(moving)
 
 ## Está dentro de água (oceano, lago ou rio)?
 ## Estado estável na superfície (sem piscar entre nadar/pular) e só onde
@@ -568,6 +509,10 @@ func _spawn_ribbons(from: Vector3, to: Vector3) -> void:
 	_spawn_ring(to)
 	_spawn_path_orbs(from, to)
 
+func _vfx_parent() -> Node3D:
+	var p := get_parent() as Node3D
+	return p if p != null else self
+
 func _spawn_ribbon(from: Vector3, to: Vector3, variant: int) -> void:
 	var segments := 14
 	var st := SurfaceTool.new()
@@ -576,8 +521,8 @@ func _spawn_ribbon(from: Vector3, to: Vector3, variant: int) -> void:
 	if side.length_squared() < 0.01:
 		side = Vector3.RIGHT
 	for i in segments + 1:
-		var t := float(i) / segments
-		var p := from.lerp(to, t) + Vector3(0, sin(t * PI) * (0.5 + variant * 0.12), 0)
+		var t := float(i) / float(segments)
+		var p := from.lerp(to, t) + Vector3(0, sin(t * PI) * (0.5 + float(variant) * 0.12), 0)
 		var w := lerpf(0.34, 0.03, t)
 		st.set_color(Color(1, 1, 1, 1.0 - t * 0.4))
 		st.add_vertex(p - side * w)
@@ -587,11 +532,12 @@ func _spawn_ribbon(from: Vector3, to: Vector3, variant: int) -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.emission_energy_multiplier = 4.0
 	var mi := MeshInstance3D.new()
+	mi.top_level = true
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var tween := create_tween()
+	_vfx_parent().add_child(mi)
+	var tween := mi.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.45)
 	tween.tween_property(mat, "emission_energy_multiplier", 0.0, 0.45)
@@ -603,18 +549,19 @@ func _spawn_ring(at: Vector3) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in segments + 1:
-		var a := TAU * i / segments
+		var a := TAU * float(i) / float(segments)
 		var radial := Vector3(cos(a), 0, sin(a))
 		st.add_vertex(radial * 0.55)
 		st.add_vertex(radial * 0.82)
 	var mi := MeshInstance3D.new()
+	mi.top_level = true
 	mi.mesh = st.commit()
 	var mat := _additive_light_material(Color(0.75, 0.9, 1.0, 0.95))
 	mi.material_override = mat
-	mi.position = at - Vector3(0, 0.9, 0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var tween := create_tween()
+	_vfx_parent().add_child(mi)
+	mi.global_position = at - Vector3(0, 0.9, 0)
+	var tween := mi.create_tween()
 	tween.set_parallel(true)
 	tween.tween_property(mi, "scale", Vector3(3.4, 1.0, 3.4), 0.35)
 	tween.tween_property(mat, "albedo_color:a", 0.0, 0.35)
@@ -624,18 +571,19 @@ func _spawn_ring(at: Vector3) -> void:
 ## Orbes de luz ao longo do caminho percorrido.
 func _spawn_path_orbs(from: Vector3, to: Vector3) -> void:
 	for i in 3:
-		var t := (i + 1) / 4.0
+		var t := float(i + 1) / 4.0
 		var orb := MeshInstance3D.new()
+		orb.top_level = true
 		var sphere := SphereMesh.new()
 		sphere.radius = 0.11
 		sphere.height = 0.22
 		orb.mesh = sphere
 		var mat := _additive_light_material(Color(0.8, 0.92, 1.0, 1.0))
 		orb.material_override = mat
-		orb.position = from.lerp(to, t)
 		orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(orb)
-		var tween := create_tween()
+		_vfx_parent().add_child(orb)
+		orb.global_position = from.lerp(to, t)
+		var tween := orb.create_tween()
 		tween.set_parallel(true)
 		tween.tween_property(orb, "scale", Vector3.ZERO, 0.3)
 		tween.tween_property(mat, "albedo_color:a", 0.0, 0.3)
@@ -692,8 +640,9 @@ func _spawn_blink_burst(at: Vector3) -> void:
 	quad.material = sm
 	p.process_material = mat
 	p.draw_pass_1 = quad
-	p.position = at
-	add_child(p)
+	p.top_level = true
+	_vfx_parent().add_child(p)
+	p.global_position = at
 	p.emitting = true
 	get_tree().create_timer(1.2).timeout.connect(p.queue_free)
 

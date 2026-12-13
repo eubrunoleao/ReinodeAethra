@@ -19,6 +19,7 @@ const STYLES := {
 		"wall": "Wall_Plaster_Straight",
 		"window": "Wall_Plaster_Window_Wide_Flat",
 		"window_pane": "Window_Wide_Flat1",
+		"window_shutter": "WindowShutters_Wide_Flat_Open",
 		"door": "Wall_Plaster_Door_Flat",
 		"door_frame": "DoorFrame_Flat_WoodDark",
 		"door_leaf": "Door_1_Flat",
@@ -30,6 +31,7 @@ const STYLES := {
 		"wall": "Wall_UnevenBrick_Straight",
 		"window": "Wall_UnevenBrick_Window_Wide_Flat",
 		"window_pane": "Window_Wide_Flat1",
+		"window_shutter": "",
 		"door": "Wall_UnevenBrick_Door_Flat",
 		"door_frame": "DoorFrame_Flat_WoodDark",
 		"door_leaf": "Door_2_Flat",
@@ -41,6 +43,7 @@ const STYLES := {
 		"wall": "Wall_Plaster_Straight",
 		"window": "Wall_Plaster_Window_Wide_Round",
 		"window_pane": "Window_Wide_Round1",
+		"window_shutter": "WindowShutters_Wide_Round_Open",
 		"door": "Wall_Plaster_Door_Round",
 		"door_frame": "DoorFrame_Round_WoodDark",
 		"door_leaf": "Door_4_Round",
@@ -52,6 +55,7 @@ const STYLES := {
 		"wall": "Wall_UnevenBrick_Straight",
 		"window": "Wall_UnevenBrick_Window_Thin_Round",
 		"window_pane": "Window_Thin_Round1",
+		"window_shutter": "WindowShutters_Thin_Round_Open",
 		"door": "Wall_UnevenBrick_Door_Round",
 		"door_frame": "DoorFrame_Round_Brick",
 		"door_leaf": "Door_8_Round",
@@ -208,9 +212,11 @@ static func build_house(out: Array, base: Vector3, rot_y: float, style_id: Strin
 	var wall_piece: String = style["wall"]
 	var win_piece: String = style["window"]
 	var win_pane: String = style["window_pane"]
+	var win_shutter: String = String(style.get("window_shutter", ""))
 	var door_wall: String = style["door"]
 	var door_frame: String = style["door_frame"]
 	var corner_piece: String = style["corner"]
+	var has_vines := (style_id == "elfico" or style_id == "sombrio")
 
 	for f in floors:
 		var y := float(f) * h
@@ -224,8 +230,13 @@ static func build_house(out: Array, base: Vector3, rot_y: float, style_id: Strin
 			elif (ix + variant + f) % 2 == 0:
 				place(out, win_piece, fpos, rot_y)
 				place(out, win_pane, fpos, rot_y)
+				if win_shutter != "":
+					place(out, win_shutter, fpos, rot_y)
 			else:
 				place(out, wall_piece, fpos, rot_y)
+				if has_vines and f == 0 and (ix + variant) % 2 == 1:
+					var vine := "Prop_Vine1" if variant % 2 == 0 else "Prop_Vine2"
+					place(out, vine, house_base + basis * Vector3(x, y + 2.45, half + 0.03), rot_y)
 			# Parede traseira (-Z)
 			var bpos := house_base + basis * Vector3(x, y, -half)
 			if (ix + variant + f + 1) % 3 == 0:
@@ -354,6 +365,7 @@ static func _build_roof(out: Array, house_base: Vector3, basis: Basis, rot_y: fl
 	place(out, "Roof_RoundTiles_6x6", house_base + basis * Vector3(0.0, roof_y, 0.0), rot_y)
 	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, half), rot_y)
 	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, -half), rot_y + PI)
+	place(out, "Roof_Dormer_RoundTile", house_base + basis * Vector3(1.15, roof_y + 0.55, 0.0), rot_y)
 	place(out, "Prop_Chimney", house_base + basis * Vector3(half * 0.45, roof_y + 1.4, -0.3), rot_y)
 	return 4.90
 
