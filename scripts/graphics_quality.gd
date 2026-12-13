@@ -86,15 +86,16 @@ func _apply_sun() -> void:
 	_sun.shadow_enabled = quality > 0
 	if quality <= 0:
 		return
+	# 2 splits para Baixo/Médio (metade dos passes de sombra na GPU); 4 splits só em Alto/Ultra.
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
-		if quality >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		if quality >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_blend_splits = quality >= 3
 	_sun.directional_shadow_max_distance = Settings.shadow_distance * _auto_factor(AUTO_SHADOW)
 	match quality:
-		1: _sun.shadow_blur = 1.0
-		2: _sun.shadow_blur = 1.0   # valor original do projeto
-		3: _sun.shadow_blur = 1.6
-		_: _sun.shadow_blur = 2.2
+		1: _sun.shadow_blur = 0.8
+		2: _sun.shadow_blur = 1.0
+		3: _sun.shadow_blur = 1.5
+		_: _sun.shadow_blur = 2.0
 
 func _apply_environment() -> void:
 	if _env == null:

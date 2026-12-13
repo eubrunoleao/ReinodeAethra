@@ -23,7 +23,8 @@ void vertex() {
 }
 
 void fragment() {
-	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float f_inv = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float fresnel = f_inv * f_inv * f_inv;
 	float depth_raw = texture(depth_tex, SCREEN_UV).x;
 	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, depth_raw);
 	vec4 view_pos = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);

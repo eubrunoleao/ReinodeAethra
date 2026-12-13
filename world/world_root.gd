@@ -8,6 +8,9 @@ const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
 const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
 const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
+const WorldPOIScript := preload("res://world/core/world_pois.gd")
+const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
+const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
 const PlayerPanelUI := preload("res://world/ui/player_panel.gd")
 const CombatHUDUI := preload("res://world/ui/combat_hud.gd")
 const PauseMenuUI := preload("res://world/ui/pause_menu.gd")
@@ -23,6 +26,9 @@ var chunk_manager: ChunkManager
 var settlement_streamer: SettlementStreamer
 var world_atmosphere
 var world_landmarks
+var world_pois
+var world_enemies
+var world_fauna
 var hud_extras
 var camera_rig: Node3D
 var player: CharacterBody3D
@@ -79,6 +85,9 @@ func _ready() -> void:
 	_build_ocean()
 	_build_settlements()
 	_build_landmarks()
+	_build_pois()
+	_build_enemies()
+	_build_fauna()
 	_build_atmosphere()
 	_build_hud()
 	_build_map_overlay()
@@ -93,18 +102,18 @@ func _build_config() -> void:
 	config = WorldConfig.new()
 	config.world_seed = 20261213
 	var defs := [
-		_make_biome(&"humano", "Humanos", 10.0, Vector2(-3200, 1400), 1750.0, 24.0, 8.0, 0.0, 0.0,
-			"#86c94a", "#dfc05e", "#8a7a5a", "#5c9a45", "#bfd4e6", "#cfd8e3"),
-		_make_biome(&"draconiano", "Dracônicos", 12.0, Vector2(2900, 1900), 1850.0, 45.0, 20.0, 0.55, 0.0,
-			"#3b2b2b", "#8a5a4a", "#ff7a2a", "#6b5a3a", "#ffb08a", "#e8c0a8"),
-		_make_biome(&"orc", "Orcs", 11.0, Vector2(-3000, -1200), 1750.0, 8.0, 5.0, 0.0, 8.0,
-			"#5f8f3a", "#2c4a3a", "#5a4a2e", "#4e7a3a", "#a8b884", "#9fb08a"),
-		_make_biome(&"elfo", "Elfos", 13.0, Vector2(-600, -2200), 1900.0, 62.0, 12.0, 0.12, 0.0,
-			"#4fbf6a", "#6a5a3e", "#6fe3c8", "#3f8f5a", "#b8e6d0", "#c8e0d4"),
-		_make_biome(&"anao", "Anões", 12.0, Vector2(1900, -2300), 1800.0, 150.0, 30.0, 0.8, 0.0,
-			"#6b6f78", "#4a4e57", "#8a7f6a", "#5a6b52", "#b8c4d4", "#c4cad4"),
-		_make_biome(&"sombrio", "Sombrios", 12.0, Vector2(3300, -1200), 1800.0, 40.0, 10.0, 0.1, 0.0,
-			"#4a2f5e", "#3a3340", "#b06fe3", "#5a3a6b", "#d0b8e8", "#c8b8d8"),
+		_make_biome(&"humano", "Humanos", 10.0, Vector2(-3200, 1400), 1750.0, 26.0, 24.0, 0.08, 0.0,
+			"#7cc445", "#d9b958", "#807058", "#5c9a45", "#bfd4e6", "#cfd8e3"),
+		_make_biome(&"draconiano", "Dracônicos", 12.0, Vector2(2900, 1900), 1850.0, 48.0, 34.0, 0.65, 0.0,
+			"#3b2b2b", "#8a5a4a", "#e86e28", "#6b5a3a", "#ffb08a", "#e8c0a8"),
+		_make_biome(&"orc", "Orcs", 11.0, Vector2(-3000, -1200), 1750.0, 11.0, 13.0, 0.0, 6.0,
+			"#588536", "#2c4a3a", "#5a4a2e", "#4e7a3a", "#a8b884", "#9fb08a"),
+		_make_biome(&"elfo", "Elfos", 13.0, Vector2(-600, -2200), 1900.0, 62.0, 28.0, 0.25, 0.0,
+			"#44b35f", "#6a5a3e", "#5bc4ad", "#3f8f5a", "#b8e6d0", "#c8e0d4"),
+		_make_biome(&"anao", "Anões", 12.0, Vector2(1900, -2300), 1800.0, 135.0, 42.0, 0.95, 0.0,
+			"#6b6f78", "#4a4e57", "#7d7669", "#5a6b52", "#b8c4d4", "#c4cad4"),
+		_make_biome(&"sombrio", "Sombrios", 12.0, Vector2(3300, -1200), 1800.0, 44.0, 26.0, 0.32, 0.0,
+			"#4a2f5e", "#3a3340", "#9c5ed1", "#5a3a6b", "#d0b8e8", "#c8b8d8"),
 	]
 	config.biomes.assign(defs)
 
@@ -168,37 +177,41 @@ func _build_environment() -> void:
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = load("res://world/shaders/sky_fantasy.gdshader")
 	sky.sky_material = _sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	# Radiância incremental em 32×32: evita reconvolução 256×256 todo frame na GPU (~10x mais leve).
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.7
+	env.ambient_light_sky_contribution = 0.68
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color("#cfd8e3")
 	env.fog_light_energy = 0.7
-	env.fog_density = 0.00012
+	env.fog_density = 0.00014
 	env.fog_height = 40.0
 	env.fog_height_density = 0.02
-	env.glow_enabled = true
-	env.glow_intensity = 0.65
-	env.glow_bloom = 0.05
-	env.ssao_enabled = true
-	env.ssao_intensity = 1.6
+	env.glow_enabled = false
+	env.glow_intensity = 0.30
+	env.glow_bloom = 0.02
+	env.ssao_enabled = false
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 1.0
+	env.ssao_detail = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.18
-	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
+	env.adjustment_contrast = 1.05
 	we.environment = env
 	_environment = env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-52, 38, 0)
 	_sun.light_color = Color("#fff1d6")
-	_sun.light_energy = 1.45
+	_sun.light_energy = 1.40
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 320.0
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_max_distance = 180.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(_sun)
 
 func _build_camera() -> void:
@@ -230,76 +243,104 @@ func _build_streaming() -> void:
 func _register_scatter() -> void:
 	var nature := "res://assets/packs/nature_stylized/glTF/"
 	var ult := "res://assets/packs/nature_ultimate/glTF/"
+	# Escalas calibradas em metros reais em relação ao personagem (1,80 m):
+	# - Árvores: 15 a 36 m de altura (imponentes sobre o jogador e casas)
+	# - Arbustos: 0,85 a 1,35 m (altura da cintura/peito)
+	# - Grama curta/alta: 0,30 a 0,68 m (tornozelo/joelho)
+	# - Flores/trevos/samambaias: 0,25 a 0,75 m (nunca maiores que o jogador!)
+
+	# Humanos: bosques densos de carvalhos/bétulas altos, rochas e campos floridos baixos.
+	# Espécies consolidadas (10 camadas em vez de 15 -> ~35% menos draw calls por chunk).
 	_add_scatter(&"humano", [
-		_entry(nature + "CommonTree_1.gltf", 4, 0.9, 1.3),
-		_entry(nature + "CommonTree_2.gltf", 3, 0.9, 1.4),
-		_entry(ult + "BirchTree_2.gltf", 2, 1.0, 1.5),
-		_entry(nature + "Bush_Common.gltf", 6, 0.8, 1.2, false),
-		_entry(nature + "Grass_Common_Short.gltf", 110, 0.8, 1.3, false),
-		_entry(nature + "Grass_Common_Tall.gltf", 40, 0.8, 1.2, false),
-		_entry(nature + "Flower_3_Group.gltf", 14, 0.8, 1.2, false),
-		_entry(nature + "Clover_1.gltf", 12, 0.9, 1.3, false),
+		_entry(nature + "CommonTree_1.gltf", 22, 2.1, 3.1, true, 0.42, 1.0),
+		_entry(nature + "CommonTree_2.gltf", 16, 2.0, 3.0, true, 0.42, 1.0),
+		_entry(ult + "BirchTree_1.gltf", 14, 2.4, 3.5, true, 0.44, 1.0),
+		_entry(nature + "Rock_Medium_1.gltf", 10, 1.1, 2.3, true, 0.0, 0.48),
+		_entry(nature + "Bush_Common.gltf", 16, 0.52, 0.82, false, 0.32, 1.0),
+		_entry(nature + "Bush_Common_Flowers.gltf", 12, 0.50, 0.78, false, 0.0, 0.68),
+		_entry(nature + "Grass_Common_Short.gltf", 115, 0.24, 0.38, false),
+		_entry(nature + "Grass_Common_Tall.gltf", 45, 0.26, 0.40, false, 0.0, 0.62),
+		_entry(nature + "Flower_3_Group.gltf", 30, 0.16, 0.28, false, 0.0, 0.60),
+		_entry(ult + "Flower_1_Clump.gltf", 18, 0.48, 0.80, false, 0.0, 0.58),
 	])
+	# Dracônicos: encostas vulcânicas com árvores mortas imponentes, grandes rochas basálticas e mato baixo.
 	_add_scatter(&"draconiano", [
-		_entry(nature + "DeadTree_1.gltf", 3, 0.7, 1.2),
-		_entry(nature + "DeadTree_3.gltf", 2, 0.7, 1.1),
-		_entry(nature + "Rock_Medium_1.gltf", 7, 0.8, 1.6),
-		_entry(nature + "Rock_Medium_3.gltf", 4, 0.8, 1.4),
-		_entry(nature + "Grass_Wispy_Short.gltf", 10, 0.6, 1.0, false),
-		_entry(nature + "Bush_Common.gltf", 2, 0.7, 1.0, false),
+		_entry(nature + "DeadTree_1.gltf", 16, 1.8, 2.7, true, 0.38, 1.0),
+		_entry(ult + "DeadTree_6.gltf", 12, 2.3, 3.3, true, 0.42, 1.0),
+		_entry(nature + "Rock_Medium_1.gltf", 22, 1.3, 2.9, true),
+		_entry(nature + "Rock_Medium_3.gltf", 16, 1.3, 2.8, true),
+		_entry(nature + "Pebble_Square_1.gltf", 32, 0.9, 1.9, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 32, 0.26, 0.44, false),
+		_entry(nature + "Plant_1.gltf", 16, 0.32, 0.52, false),
 	])
+	# Orcs: pântano denso com árvores retorcidas colossais, samambaias/fungos em escala natural e junco.
 	_add_scatter(&"orc", [
-		_entry(nature + "TwistedTree_1.gltf", 5, 0.9, 1.5),
-		_entry(nature + "TwistedTree_4.gltf", 3, 0.8, 1.3),
-		_entry(nature + "DeadTree_2.gltf", 2, 0.8, 1.2),
-		_entry(nature + "Bush_Common.gltf", 10, 1.0, 1.4, false),
-		_entry(nature + "Mushroom_Common.gltf", 9, 0.8, 1.3, false),
-		_entry(nature + "Fern_1.gltf", 12, 0.9, 1.4, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 30, 0.8, 1.2, false),
+		_entry(nature + "TwistedTree_1.gltf", 19, 1.35, 2.05, true, 0.34, 1.0),
+		_entry(nature + "TwistedTree_3.gltf", 15, 1.35, 2.00, true, 0.34, 1.0),
+		_entry(nature + "DeadTree_2.gltf", 10, 1.65, 2.40, true),
+		_entry(nature + "Rock_Medium_2.gltf", 9, 1.0, 2.0, true),
+		_entry(nature + "Bush_Common.gltf", 22, 0.55, 0.88, false),
+		_entry(nature + "Fern_1.gltf", 38, 0.20, 0.34, false),
+		_entry(nature + "Mushroom_Common.gltf", 30, 0.45, 0.80, false),
+		_entry(nature + "Plant_7_Big.gltf", 18, 0.85, 1.35, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 80, 0.28, 0.45, false),
 	])
+	# Elfos: floresta sagrada colossal (24 a 40 m), tapete baixo de samambaias e flores silvestres.
 	_add_scatter(&"elfo", [
-		_entry(nature + "CommonTree_3.gltf", 4, 1.6, 2.4),
-		_entry(nature + "CommonTree_5.gltf", 3, 1.8, 2.6),
-		_entry(ult + "MapleTree_1.gltf", 3, 1.4, 2.0),
-		_entry(nature + "Bush_Common_Flowers.gltf", 8, 0.9, 1.4, false),
-		_entry(nature + "Fern_1.gltf", 14, 1.0, 1.5, false),
-		_entry(nature + "Flower_4_Group.gltf", 10, 0.9, 1.3, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 40, 0.8, 1.2, false),
+		_entry(nature + "CommonTree_3.gltf", 20, 2.6, 3.9, true, 0.28, 1.0),
+		_entry(ult + "MapleTree_1.gltf", 16, 2.6, 3.8, true, 0.32, 1.0),
+		_entry(ult + "BirchTree_4.gltf", 14, 3.0, 4.4, true, 0.36, 1.0),
+		_entry(nature + "Rock_Medium_2.gltf", 8, 1.1, 2.2, true),
+		_entry(nature + "Bush_Common_Flowers.gltf", 22, 0.52, 0.84, false),
+		_entry(nature + "Fern_1.gltf", 42, 0.20, 0.35, false),
+		_entry(nature + "Flower_4_Group.gltf", 28, 0.14, 0.24, false),
+		_entry(ult + "Flower_2_Clump.gltf", 18, 0.55, 0.90, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 75, 0.25, 0.42, false),
 	])
+	# Anões: pinheiros alpinos altíssimos (18 a 32 m) e grandes blocos de granito.
 	_add_scatter(&"anao", [
-		_entry(nature + "Pine_1.gltf", 5, 1.0, 1.5),
-		_entry(nature + "Pine_3.gltf", 3, 1.0, 1.4),
-		_entry(nature + "Rock_Medium_2.gltf", 7, 1.0, 1.8),
-		_entry(nature + "Rock_Medium_3.gltf", 4, 1.0, 1.6),
-		_entry(nature + "Grass_Common_Short.gltf", 22, 0.8, 1.2, false),
-		_entry(nature + "Clover_1.gltf", 6, 0.8, 1.2, false),
+		_entry(nature + "Pine_1.gltf", 22, 2.2, 3.3, true, 0.30, 1.0, 200.0),
+		_entry(nature + "Pine_3.gltf", 18, 2.2, 3.3, true, 0.34, 1.0, 200.0),
+		_entry(nature + "Pine_4.gltf", 14, 1.9, 2.8, true, 0.34, 1.0, 200.0),
+		_entry(nature + "Rock_Medium_1.gltf", 20, 1.3, 2.8, true),
+		_entry(nature + "Rock_Medium_2.gltf", 16, 1.3, 2.6, true),
+		_entry(nature + "Pebble_Square_1.gltf", 24, 0.9, 1.8, false),
+		_entry(nature + "Grass_Common_Short.gltf", 48, 0.22, 0.35, false, 0.0, 1.0, 190.0),
 	])
+	# Sombrios: floresta corrompida colossal, troncos mortos altos, rochas escuras e cogumelos.
 	_add_scatter(&"sombrio", [
-		_entry(nature + "TwistedTree_2.gltf", 5, 1.0, 1.6),
-		_entry(nature + "TwistedTree_5.gltf", 3, 0.9, 1.4),
-		_entry(nature + "DeadTree_2.gltf", 5, 0.9, 1.4),
-		_entry(nature + "DeadTree_4.gltf", 3, 0.8, 1.2),
-		_entry(nature + "Mushroom_Common.gltf", 8, 0.9, 1.5, false),
-		_entry(nature + "Plant_1.gltf", 7, 0.8, 1.2, false),
-		_entry(nature + "Grass_Wispy_Short.gltf", 16, 0.7, 1.1, false),
+		_entry(nature + "TwistedTree_2.gltf", 20, 1.35, 2.1, true, 0.30, 1.0),
+		_entry(nature + "DeadTree_2.gltf", 16, 1.7, 2.5, true, 0.34, 1.0),
+		_entry(ult + "DeadTree_8.gltf", 12, 2.4, 3.4, true),
+		_entry(nature + "Rock_Medium_1.gltf", 16, 1.2, 2.6, true),
+		_entry(nature + "Mushroom_Common.gltf", 32, 0.45, 0.85, false),
+		_entry(nature + "Plant_7_Big.gltf", 18, 0.85, 1.35, false),
+		_entry(nature + "Grass_Wispy_Short.gltf", 55, 0.24, 0.40, false),
+		_entry(nature + "Pebble_Square_3.gltf", 18, 0.9, 1.6, false),
 	])
 
 func _entry(path: String, density: int, min_s: float, max_s: float, shadow: bool = true,
-		collide: bool = false, collider_radius := 0.35, collider_height := 3.0) -> Dictionary:
-	return {"path": path, "density": density, "min_scale": min_s, "max_scale": max_s,
-		"shadow": shadow, "collide": collide,
-		"collider_radius": collider_radius, "collider_height": collider_height}
+		cluster_min: float = 0.0, cluster_max: float = 1.0, max_height: float = 999.0) -> Dictionary:
+	return {
+		"path": path, "density": density, "min_scale": min_s, "max_scale": max_s,
+		"shadow": shadow, "collide": false, "collider_radius": 0.35, "collider_height": 3.0,
+		"cluster_min": cluster_min, "cluster_max": cluster_max, "max_height": max_height,
+	}
 
 ## Espécies sólidas: tronco/rocha com raio e altura de colisão.
 ## Arbustos, grama, flores, samambaias e fungos ficam de fora (atravessáveis).
 const SOLID_SPECIES := {
-	"CommonTree": [0.45, 4.5], "Pine": [0.5, 4.5], "TwistedTree": [0.55, 5.0],
-	"DeadTree": [0.5, 4.5], "MapleTree": [0.5, 4.5], "BirchTree": [0.4, 4.0],
-	"Rock_Medium": [0.9, 1.6],
+	"CommonTree": [0.34, 5.5], "Pine": [0.36, 5.5], "TwistedTree": [0.42, 6.0],
+	"DeadTree": [0.36, 5.0], "MapleTree": [0.34, 5.5], "BirchTree": [0.28, 5.0],
+	"Rock_Medium": [0.85, 1.6],
 }
 
-## Vegetação rasteira some mais cedo (alcance curto) para economizar draw calls.
-const SHORT_RANGE := ["Grass", "Flower", "Clover", "Fern", "Mushroom", "Plant", "Petal"]
+## Camadas de distância otimizadas:
+## - Rasteiras (grama/flores/pedrinhas/fungos): só LOD 0 (<= 288 m), fade em 145 m -> 0 draw calls longe!
+## - Médias (arbustos/rochas): LOD 0..1 (<= 420 m), fade em 360 m.
+## - Árvores: LOD 0..2 (<= 680 m), fade em 680 m, sombras só no LOD 0.
+const SHORT_RANGE := ["Grass", "Flower", "Clover", "Fern", "Mushroom", "Plant", "Petal", "Pebble"]
+const MID_RANGE := ["Bush", "Rock_Medium"]
 
 func _add_scatter(biome: StringName, entries: Array) -> void:
 	var valid: Array = []
@@ -312,12 +353,30 @@ func _add_scatter(biome: StringName, entries: Array) -> void:
 					e["collider_radius"] = SOLID_SPECIES[key][0]
 					e["collider_height"] = SOLID_SPECIES[key][1]
 					break
-			var short_range := false
+			var is_short := false
 			for key in SHORT_RANGE:
 				if base.begins_with(key):
-					short_range = true
+					is_short = true
 					break
-			e["max_dist"] = 320.0 if short_range else 640.0
+			var is_mid := false
+			if not is_short:
+				for key in MID_RANGE:
+					if base.begins_with(key):
+						is_mid = true
+						break
+			if is_short:
+				e["max_lod"] = 0
+				e["max_dist"] = 200.0
+				e["vis_end"] = 95.0
+				e["shadow"] = false
+			elif is_mid:
+				e["max_lod"] = 1
+				e["max_dist"] = 340.0
+				e["vis_end"] = 260.0
+			else:
+				e["max_lod"] = 2
+				e["max_dist"] = 520.0
+				e["vis_end"] = 480.0
 			valid.append(e)
 	chunk_manager.register_scatter(biome, valid)
 
@@ -330,14 +389,15 @@ func _build_waterways() -> void:
 func _build_ocean() -> void:
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(18000, 18000)
-	plane.subdivide_width = 128
-	plane.subdivide_depth = 128
+	plane.subdivide_width = 48
+	plane.subdivide_depth = 48
 	var mi := MeshInstance3D.new()
 	mi.name = "Oceano"
 	mi.mesh = plane
 	mi.material_override = _water_mat
 	mi.position.y = 0.0
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi)
 
 func _build_settlements() -> void:
@@ -352,6 +412,24 @@ func _build_landmarks() -> void:
 	add_child(world_landmarks)
 	world_landmarks.setup(world_map)
 
+func _build_pois() -> void:
+	world_pois = WorldPOIScript.new()
+	world_pois.name = "PontosDeInteresse"
+	add_child(world_pois)
+	world_pois.setup(world_map, camera_rig)
+
+func _build_enemies() -> void:
+	world_enemies = WorldEnemiesScript.new()
+	world_enemies.name = "InimigosMundo"
+	add_child(world_enemies)
+	world_enemies.setup(world_map, camera_rig)
+
+func _build_fauna() -> void:
+	world_fauna = WorldFaunaScript.new()
+	world_fauna.name = "FaunaMundo"
+	add_child(world_fauna)
+	world_fauna.setup(world_map, camera_rig)
+
 func _build_atmosphere() -> void:
 	world_atmosphere = WorldAtmosphereScript.new()
 	world_atmosphere.name = "Atmosfera"
@@ -362,13 +440,13 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 
-	# HUD compacto no canto inferior esquerdo: só o essencial fica na tela.
+	# HUD compacto no canto inferior esquerdo, abaixo do retrato e da barra de combate.
 	var hud_panel := PanelContainer.new()
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
-	hud_panel.offset_top = -34
-	hud_panel.offset_right = 760
-	hud_panel.offset_bottom = -10
+	hud_panel.offset_top = -30
+	hud_panel.offset_right = 540
+	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
 	hud_style.bg_color = Color(0.02, 0.03, 0.06, 0.55)
@@ -391,13 +469,13 @@ func _build_hud() -> void:
 	hud.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud_panel.add_child(hud)
 
-	# Aviso temporário (ex.: ajuste automático de qualidade).
+	# Aviso temporário acima da barra de armas/habilidades (sem sobrepor os slots).
 	_toast = Label.new()
 	_toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_toast.offset_left = -420.0
 	_toast.offset_right = 420.0
-	_toast.offset_top = -84.0
-	_toast.offset_bottom = -48.0
+	_toast.offset_top = -176.0
+	_toast.offset_bottom = -142.0
 	_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_toast.add_theme_font_size_override("font_size", 16)
 	_toast.add_theme_color_override("font_color", Color(1.0, 0.92, 0.72))

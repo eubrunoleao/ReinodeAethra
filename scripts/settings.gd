@@ -91,12 +91,12 @@ const DEFAULT_MODIFIERS := {
 var bindings: Dictionary = {}
 var binding_modifiers: Dictionary = {}
 
-## Ordem crescente de qualidade. O MÍNIMO reproduz exatamente a qualidade
-## que o projeto já tinha antes deste sistema (referência obrigatória).
+## Ordem crescente de qualidade. Presets calibrados para bom desempenho em GPU intermediária.
+const GRAPHICS_CONFIG_VERSION := 2
 const PRESET_ORDER := ["minimo", "baixo", "medio", "alto", "ultra"]
 const PRESET_LABELS := {
-	"minimo": "Mínimo (referência atual)",
-	"baixo": "Baixo",
+	"minimo": "Mínimo (máximo FPS)",
+	"baixo": "Baixo (equilibrado)",
 	"medio": "Médio",
 	"alto": "Alto",
 	"ultra": "Ultra",
@@ -104,34 +104,34 @@ const PRESET_LABELS := {
 }
 const PRESETS := {
 	"minimo": {
-		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 320.0,
-		"view_distance": 1536.0, "vegetation": 1.0, "particles": 1.0,
-		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"render_scale": 1.0, "msaa": 0, "shadow_quality": 1, "shadow_distance": 130.0,
+		"view_distance": 896.0, "vegetation": 0.75, "particles": 0.75,
+		"ssao": false, "glow": false, "fog": true, "vegetation_shadows": false,
 	},
 	"baixo": {
-		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 384.0,
-		"view_distance": 1664.0, "vegetation": 1.1, "particles": 1.1,
-		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 180.0,
+		"view_distance": 1024.0, "vegetation": 1.0, "particles": 1.0,
+		"ssao": false, "glow": false, "fog": true, "vegetation_shadows": true,
 	},
 	"medio": {
-		"render_scale": 1.0, "msaa": 2, "shadow_quality": 3, "shadow_distance": 512.0,
-		"view_distance": 1792.0, "vegetation": 1.25, "particles": 1.25,
-		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 220.0,
+		"view_distance": 1152.0, "vegetation": 1.15, "particles": 1.1,
+		"ssao": false, "glow": true, "fog": true, "vegetation_shadows": true,
 	},
 	"alto": {
-		"render_scale": 1.25, "msaa": 4, "shadow_quality": 4, "shadow_distance": 768.0,
-		"view_distance": 2048.0, "vegetation": 1.5, "particles": 1.5,
+		"render_scale": 1.0, "msaa": 2, "shadow_quality": 3, "shadow_distance": 280.0,
+		"view_distance": 1408.0, "vegetation": 1.35, "particles": 1.3,
 		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
 	},
 	"ultra": {
-		"render_scale": 1.5, "msaa": 4, "shadow_quality": 4, "shadow_distance": 1024.0,
-		"view_distance": 2304.0, "vegetation": 1.8, "particles": 1.8,
+		"render_scale": 1.15, "msaa": 4, "shadow_quality": 4, "shadow_distance": 400.0,
+		"view_distance": 1664.0, "vegetation": 1.6, "particles": 1.6,
 		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
 	},
 }
 
 # --- Gráficos ---------------------------------------------------------------
-var quality_preset := "minimo"
+var quality_preset := "baixo"
 var window_mode: int = DisplayServer.WINDOW_MODE_WINDOWED
 var resolution := Vector2i(1280, 720)
 var vsync := true
@@ -139,13 +139,13 @@ var fps_limit := 0
 var render_scale := 1.0
 var msaa := 0
 var shadow_quality := 2
-var shadow_distance := 320.0
-var view_distance := 1536.0
+var shadow_distance := 180.0
+var view_distance := 1024.0
 var vegetation := 1.0
 var vegetation_shadows := true
 var particles := 1.0
-var ssao := true
-var glow := true
+var ssao := false
+var glow := false
 var fog := true
 var dynamic_resolution := false
 var smart_performance := false
@@ -190,6 +190,7 @@ func load_settings() -> void:
 	for action in DEFAULT_MODIFIERS:
 		binding_modifiers[action] = int(cfg.get_value("bindings", "%s_mod" % String(action), DEFAULT_MODIFIERS[action]))
 
+	var cfg_ver := int(cfg.get_value("graphics", "config_version", 1))
 	quality_preset = String(cfg.get_value("graphics", "quality_preset", quality_preset))
 	window_mode = int(cfg.get_value("graphics", "window_mode", window_mode))
 	var saved_resolution: Variant = cfg.get_value("graphics", "resolution", resolution)
@@ -197,17 +198,35 @@ func load_settings() -> void:
 		resolution = saved_resolution
 	vsync = bool(cfg.get_value("graphics", "vsync", vsync))
 	fps_limit = int(cfg.get_value("graphics", "fps_limit", fps_limit))
-	render_scale = float(cfg.get_value("graphics", "render_scale", render_scale))
-	msaa = int(cfg.get_value("graphics", "msaa", msaa))
-	shadow_quality = int(cfg.get_value("graphics", "shadow_quality", shadow_quality))
-	shadow_distance = float(cfg.get_value("graphics", "shadow_distance", shadow_distance))
-	view_distance = float(cfg.get_value("graphics", "view_distance", view_distance))
-	vegetation = float(cfg.get_value("graphics", "vegetation", vegetation))
-	vegetation_shadows = bool(cfg.get_value("graphics", "vegetation_shadows", vegetation_shadows))
-	particles = float(cfg.get_value("graphics", "particles", particles))
-	ssao = bool(cfg.get_value("graphics", "ssao", ssao))
-	glow = bool(cfg.get_value("graphics", "glow", glow))
-	fog = bool(cfg.get_value("graphics", "fog", fog))
+	if cfg_ver < GRAPHICS_CONFIG_VERSION and PRESETS.has(quality_preset):
+		# Migra presets antigos (que forçavam SSAO, 4 splits e 1536 m até no Mínimo)
+		# para o novo perfil otimizado sem precisar apagar user://settings.cfg.
+		var migrated_preset := "baixo" if quality_preset == "minimo" else quality_preset
+		var mv: Dictionary = PRESETS[migrated_preset]
+		quality_preset = migrated_preset
+		render_scale = float(mv["render_scale"])
+		msaa = int(mv["msaa"])
+		shadow_quality = int(mv["shadow_quality"])
+		shadow_distance = float(mv["shadow_distance"])
+		view_distance = float(mv["view_distance"])
+		vegetation = float(mv["vegetation"])
+		vegetation_shadows = bool(mv["vegetation_shadows"])
+		particles = float(mv["particles"])
+		ssao = bool(mv["ssao"])
+		glow = bool(mv["glow"])
+		fog = bool(mv["fog"])
+	else:
+		render_scale = float(cfg.get_value("graphics", "render_scale", render_scale))
+		msaa = int(cfg.get_value("graphics", "msaa", msaa))
+		shadow_quality = int(cfg.get_value("graphics", "shadow_quality", shadow_quality))
+		shadow_distance = float(cfg.get_value("graphics", "shadow_distance", shadow_distance))
+		view_distance = float(cfg.get_value("graphics", "view_distance", view_distance))
+		vegetation = float(cfg.get_value("graphics", "vegetation", vegetation))
+		vegetation_shadows = bool(cfg.get_value("graphics", "vegetation_shadows", vegetation_shadows))
+		particles = float(cfg.get_value("graphics", "particles", particles))
+		ssao = bool(cfg.get_value("graphics", "ssao", ssao))
+		glow = bool(cfg.get_value("graphics", "glow", glow))
+		fog = bool(cfg.get_value("graphics", "fog", fog))
 	dynamic_resolution = bool(cfg.get_value("graphics", "dynamic_resolution", dynamic_resolution))
 	smart_performance = bool(cfg.get_value("graphics", "smart_performance", smart_performance))
 	target_fps = int(cfg.get_value("graphics", "target_fps", target_fps))
@@ -225,6 +244,8 @@ func load_settings() -> void:
 
 	mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 	player_name = String(cfg.get_value("account", "player_name", player_name))
+	if cfg_ver < GRAPHICS_CONFIG_VERSION:
+		save_settings()
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -233,6 +254,7 @@ func save_settings() -> void:
 	for action in binding_modifiers:
 		cfg.set_value("bindings", "%s_mod" % String(action), int(binding_modifiers[action]))
 
+	cfg.set_value("graphics", "config_version", GRAPHICS_CONFIG_VERSION)
 	cfg.set_value("graphics", "quality_preset", quality_preset)
 	cfg.set_value("graphics", "window_mode", window_mode)
 	cfg.set_value("graphics", "resolution", resolution)
@@ -462,10 +484,10 @@ func apply_preset(preset: String) -> void:
 func set_quality_preset(preset: String) -> void:
 	apply_preset(preset)
 
-## Restaura o preset MÍNIMO, que é a qualidade de referência atual.
+## Restaura o preset equilibrado (Baixo).
 func restore_graphics_defaults() -> void:
-	quality_preset = "minimo"
-	apply_preset("minimo")
+	quality_preset = "baixo"
+	apply_preset("baixo")
 
 func _mark_custom() -> void:
 	quality_preset = "personalizado"

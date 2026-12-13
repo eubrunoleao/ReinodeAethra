@@ -24,11 +24,11 @@ const TEXT := Color(0.85, 0.89, 0.96)
 const DIM := Color(0.62, 0.68, 0.78)
 
 const PRESET_DESCRIPTIONS := {
-	"minimo": "A aparência atual do jogo, preservada como referência.",
-	"baixo": "Pequenos ganhos de vegetação, alcance e partículas.",
-	"medio": "Sombras melhores, mais vegetação e partículas.",
-	"alto": "Resolução interna maior, sombras de alta qualidade e mais densidade.",
-	"ultra": "O máximo suportado pelo renderizador atual.",
+	"minimo": "Máximo FPS: sombras simples, sem SSAO/glow e menor alcance.",
+	"baixo": "Equilibrado para GPUs intermediárias: bom visual com uso leve da placa.",
+	"medio": "Mais alcance de visão, mais vegetação e brilho suave.",
+	"alto": "Sombras em 4 divisões, SSAO, MSAA 2× e alcance estendido.",
+	"ultra": "Qualidade máxima com alta resolução interna, MSAA 4× e sombras longas.",
 	"personalizado": "Ajustes individuais fora dos presets.",
 }
 
@@ -272,8 +272,8 @@ func _build_graphics_tab() -> void:
 	_scale_option = _add_option(box, "Escala de resolução interna (3D)", scale_labels, 2, _on_scale_selected)
 	_msaa_option = _add_option(box, "Anti-aliasing (MSAA)", ["Desligado", "2×", "4×", "8×"], 0, _on_msaa_selected)
 	_shadow_option = _add_option(box, "Qualidade das sombras", SHADOW_LABELS, 2, _on_shadow_selected)
-	_shadow_distance = _add_slider(box, "Distância das sombras (m)", 320.0, 120.0, 1500.0, 20.0, _on_shadow_distance)
-	_view_distance = _add_slider(box, "Distância de visão do mundo (m)", 1536.0, 768.0, 3072.0, 64.0, _on_view_distance)
+	_shadow_distance = _add_slider(box, "Distância das sombras (m)", 180.0, 120.0, 1500.0, 20.0, _on_shadow_distance)
+	_view_distance = _add_slider(box, "Distância de visão do mundo (m)", 1024.0, 768.0, 3072.0, 64.0, _on_view_distance)
 	_vegetation = _add_slider(box, "Densidade da vegetação", 1.0, 0.2, 2.0, 0.05, _on_vegetation)
 	_vegetation_shadows = _add_check(box, "Sombras da vegetação", true, _on_vegetation_shadows)
 	_particles = _add_slider(box, "Densidade de partículas e efeitos", 1.0, 0.2, 2.0, 0.05, _on_particles)

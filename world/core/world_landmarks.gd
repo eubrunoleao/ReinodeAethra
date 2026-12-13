@@ -141,6 +141,9 @@ func _build_central_lake_dock() -> void:
 	lantern.light_color = Color(1.0, 0.85, 0.55)
 	lantern.light_energy = 2.0
 	lantern.omni_range = 24.0
+	lantern.distance_fade_enabled = true
+	lantern.distance_fade_begin = 95.0
+	lantern.distance_fade_length = 30.0
 	lantern.position = Vector3(dock_origin.x + pier_len - 2.0, dock_origin.y + 3.2, dock_origin.z)
 	root.add_child(lantern)
 
@@ -245,6 +248,9 @@ func _batch_static(root: Node3D, placements: Array) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mmi.visibility_range_end = 580.0
+		mmi.visibility_range_end_margin = 48.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		root.add_child(mmi)
 
 func _piece_parts(path: String) -> Array:
