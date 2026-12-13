@@ -1,0 +1,11 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+Embedded window can't be resized.
+AETHRA: mapa carregado do cache em 13 ms
+AETHRA_SETTLE capital_aethra: 4314 colocacoes em 1028 ms
+[MCPTools] execute.code: get_tree().get_nodes_in_group("monster").size()
+[MCPTools] execute.code: str(get_tree().get_nodes_in_group("monster")[0].equipped_loadout()) + " | animator=" + str(get_tree().get_nodes_in_group("monster")[0].animator() != null) + " | arma=" + str(get_tree().get_nodes_in_group("monster")[0].animator().has_weapon_model()) + " | a...[+92 chars]

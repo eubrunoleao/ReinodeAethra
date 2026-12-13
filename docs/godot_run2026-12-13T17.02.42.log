@@ -5,5 +5,5 @@ D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
 [MCPRuntimeServer] listening on 127.0.0.1:6570
 [MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
 Embedded window can't be resized.
-ARMA adagas pivo=(-1.257105, 1.252798, -0.018078) mao=(-1.153582, 1.266133, -0.029016) escala_modelo=1.000 arma=sim
-ARMA clava pivo=(-0.037309, 0.626446, 0.03081) mao=(0.063104, 0.646317, 0.007531) escala_modelo=1.000 arma=sim
+AETHRA: mapa carregado do cache em 14 ms
+AETHRA_SETTLE capital_aethra: 4314 colocacoes em 1022 ms

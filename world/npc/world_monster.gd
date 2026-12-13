@@ -21,6 +21,23 @@ const BESTIARY_TEX := "res://assets/packs/bestiary/Textures/"
 @export var xp_reward := 35
 @export var visual_scale := 1.0
 @export var ancient_id := ""
+## Arma e estilo de animação; vazio = derivado da espécie/variante.
+@export var weapon_id := ""
+@export var monster_style := ""
+
+## Cada variante de criatura empunha uma arma e usa um estilo próprio.
+const SPECIES_LOADOUTS := {
+	"Imp": [
+		{"arma": "adagas", "estilo": "agil"},
+		{"arma": "varinha", "estilo": "arcano"},
+		{"arma": "cajado", "estilo": "arcano"},
+	],
+	"Puglin": [
+		{"arma": "clava", "estilo": "bruto"},
+		{"arma": "martelo", "estilo": "pesado"},
+		{"arma": "manoplas", "estilo": "bruto"},
+	],
+}
 
 var world_map: WorldMap
 var fighter: Fighter
@@ -29,6 +46,7 @@ var profile: PlayerProfile
 var _home: Vector3 = Vector3.ZERO
 var _patrol_target: Vector3 = Vector3.ZERO
 var _visual_pivot: Node3D
+var _animator: MonsterAnimator
 var _label: Label3D
 var _attack_cd := 0.0
 var _patrol_wait := 0.0
@@ -99,6 +117,30 @@ func _build_visual() -> void:
 			var tex: Texture2D = load(tex_path)
 			if tex != null:
 				_apply_variant_texture(model, tex)
+	_build_animator(model)
+
+## Injeta as animações UAL e a arma da variante no GLB do bestiário.
+func _build_animator(model: Node3D) -> void:
+	var loadout := equipped_loadout()
+	_animator = MonsterAnimator.new()
+	_animator.name = "Animator"
+	add_child(_animator)
+	if not _animator.setup(model, str(loadout["arma"]), str(loadout["estilo"])):
+		_animator.queue_free()
+		_animator = null
+
+## Arma e estilo da criatura (público para a HUD e os testes).
+func equipped_loadout() -> Dictionary:
+	if weapon_id != "":
+		return {"arma": weapon_id, "estilo": monster_style if monster_style != "" else "feral"}
+	var table: Array = SPECIES_LOADOUTS.get(species, [])
+	if table.is_empty():
+		return {"arma": "", "estilo": "feral"}
+	return table[clampi(variant_index - 1, 0, table.size() - 1)]
+
+## Animador injetado no modelo (público para os testes).
+func animator() -> MonsterAnimator:
+	return _animator
 
 func _apply_variant_texture(node: Node, tex: Texture2D) -> void:
 	if node is MeshInstance3D:
@@ -154,13 +196,17 @@ func _on_health_changed(_cur: float, _mx: float) -> void:
 func _on_damage_taken(amount: float, _elem: String, _crit: bool, _blocked: bool, _dodged: bool, _part: String) -> void:
 	if amount > 0.0:
 		_hit_flash = 0.18
+		if _animator != null:
+			_animator.play_hit()
 	_update_label()
 
 func _on_died() -> void:
 	_respawn_timer = respawn_time
 	velocity = Vector3.ZERO
 	_update_label()
-	if _visual_pivot != null:
+	if _animator != null:
+		_animator.play_death()
+	elif _visual_pivot != null:
 		var tw := create_tween()
 		tw.tween_property(_visual_pivot, "rotation:x", -PI * 0.48, 0.35)
 		tw.parallel().tween_property(_visual_pivot, "position:y", -0.25, 0.35)
@@ -201,6 +247,8 @@ func _respawn() -> void:
 	if _visual_pivot != null:
 		_visual_pivot.rotation = Vector3.ZERO
 		_visual_pivot.position = Vector3.ZERO
+	if _animator != null:
+		_animator.play_idle()
 	_update_label()
 	_pick_patrol()
 
@@ -302,6 +350,8 @@ func _face_vector(dir: Vector3) -> void:
 func _perform_attack(target_player: Node3D) -> void:
 	_attack_cd = 1.65
 	_lunge_t = 0.25
+	if _animator != null:
+		_animator.play_attack()
 	var pf := target_player.get_node_or_null("Fighter") as Fighter
 	if pf != null and not pf.dead:
 		var dir := (target_player.global_position - global_position).normalized()
@@ -315,6 +365,9 @@ func _perform_attack(target_player: Node3D) -> void:
 
 func _animate_procedural(delta: float, moving: bool) -> void:
 	if _visual_pivot == null:
+		return
+	if _animator != null:
+		_animator.update_movement(Vector2(velocity.x, velocity.z).length())
 		return
 	_anim_phase += delta * (9.0 if moving else 2.6)
 	var bob := absf(sin(_anim_phase)) * 0.14 if moving else sin(_anim_phase) * 0.04

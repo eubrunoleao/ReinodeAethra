@@ -10,6 +10,7 @@ func _ready() -> void:
 		"Sword_Heavy_Combo")
 	await _test_model("res://assets/packs/bestiary/GLB/Imp.glb", "varinha", "arcano",
 		"Spell_Simple_Shoot")
+	await _test_world_monster()
 	var summary := "MONSTER ANIM %s (%d falha(s))" % ["OK" if falhas == 0 else "FALHOU", falhas]
 	print(summary)
 	var file := FileAccess.open("user://test_monster_animation.txt", FileAccess.WRITE)
@@ -63,3 +64,19 @@ func check(condition: bool, label: String) -> void:
 	else:
 		falhas += 1
 		print("  FALHOU  ", label)
+
+## O monstro vivo do mundo aberto também recebe animação e arma por variante.
+func _test_world_monster() -> void:
+	var m := WorldMonster.new()
+	m.setup_monster("Imp", "Diabrete Teste", 2, 5, null, 30)
+	add_child(m)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var animator := m.animator()
+	check(animator != null, "WorldMonster recebe animador")
+	check(animator != null and animator.has_weapon_model(), "WorldMonster empunha arma")
+	check(animator != null and animator.animation_player != null
+		and animator.animation_player.has_animation("MON/idle"), "WorldMonster tem idle")
+	check(str(m.equipped_loadout().get("arma", "")) == "varinha", "WorldMonster variante 2 usa varinha")
+	m.queue_free()
+	await get_tree().process_frame

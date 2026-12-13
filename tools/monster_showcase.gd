@@ -4,8 +4,8 @@ extends Node3D
 func _ready() -> void:
 	var cam := Camera3D.new()
 	add_child(cam)
-	cam.position = Vector3(0.85, 1.15, 1.15)
-	cam.look_at_from_position(Vector3(0.85, 1.15, 1.15), Vector3(-0.05, 1.05, 0.0))
+	cam.position = Vector3(-0.85, 1.15, 1.15)
+	cam.look_at_from_position(Vector3(-0.85, 1.15, 1.15), Vector3(0.05, 1.05, 0.0))
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-45.0, 35.0, 0.0)
 	light.light_energy = 1.4
