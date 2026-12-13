@@ -65,6 +65,64 @@ static func monster_camps() -> Array[Dictionary]:
 		{"id": "mcamp_draco_3", "nome": "Fornalha dos Diabretes",    "raca": &"draconiano", "pos": Vector2(3460, 1180)},
 	]
 
+## Catálogo estático dos 6 Acampamentos de Viajantes ao longo das estradas.
+static func traveler_camps() -> Array[Dictionary]:
+	return [
+		{"id": "camp_real_1",  "nome": "Acampamento da Estrada Real", "raca": &"humano",     "pos": Vector2(-2850, 820)},
+		{"id": "camp_real_2",  "nome": "Pouso dos Mercadores",        "raca": &"humano",     "pos": Vector2(-1480, 20)},
+		{"id": "camp_sul_1",   "nome": "Parada da Fronteira Sul",     "raca": &"humano",     "pos": Vector2(-1250, 1590)},
+		{"id": "camp_elfo_1",  "nome": "Acampamento dos Batedores",   "raca": &"elfo",       "pos": Vector2(-340, -1350)},
+		{"id": "camp_anao_1",  "nome": "Posto da Caravana Anã",       "raca": &"anao",       "pos": Vector2(1180, -1120)},
+		{"id": "camp_cinza_1", "nome": "Refúgio das Cinzas",          "raca": &"draconiano", "pos": Vector2(1380, 1460)},
+	]
+
+## Catálogo estático das 6 Torres de Vigia / Ruínas estratégicas.
+static func ruin_towers() -> Array[Dictionary]:
+	return [
+		{"id": "ruin_humano_1",  "nome": "Torre do Mirante",     "raca": &"humano",  "pos": Vector2(-2150, 950)},
+		{"id": "ruin_humano_2",  "nome": "Atalaia do Sul",       "raca": &"humano",  "pos": Vector2(-2050, 1780)},
+		{"id": "ruin_orc_1",     "nome": "Ruína do Brejo",       "raca": &"orc",     "pos": Vector2(-2250, -920)},
+		{"id": "ruin_elfo_1",    "nome": "Torre Musgosa",        "raca": &"elfo",    "pos": Vector2(-1180, -1720)},
+		{"id": "ruin_anao_1",    "nome": "Bastião da Serra",     "raca": &"anao",    "pos": Vector2(2180, -1480)},
+		{"id": "ruin_sombrio_1", "nome": "Torre do Crepúsculo",  "raca": &"sombrio", "pos": Vector2(2980, -760)},
+	]
+
+## Catálogo estático dos 6 Santuários Antigos.
+static func shrines() -> Array[Dictionary]:
+	return [
+		{"id": "shrine_lago_n",  "nome": "Santuário das Águas",    "raca": &"elfo",       "pos": Vector2(30, -640)},
+		{"id": "shrine_humano",  "nome": "Altar da Alvorada",      "raca": &"humano",     "pos": Vector2(-3580, 820)},
+		{"id": "shrine_elfo",    "nome": "Círculo da Árvore-Mãe",  "raca": &"elfo",       "pos": Vector2(-220, -2520)},
+		{"id": "shrine_anao",    "nome": "Pedra Rúnica Antiga",    "raca": &"anao",       "pos": Vector2(1280, -2420)},
+		{"id": "shrine_sombrio", "nome": "Obelisco do Véu",        "raca": &"sombrio",    "pos": Vector2(3620, -680)},
+		{"id": "shrine_draco",   "nome": "Altar da Chama",         "raca": &"draconiano", "pos": Vector2(2520, 1380)},
+	]
+
+## Catálogo estático dos 4 Covis de Monstros Antigos (World Bosses).
+static func ancient_bosses() -> Array[Dictionary]:
+	return [
+		{
+			"id": "boss_1", "tipo": "boss_antigo", "pos": Vector2(2850, 2080), "raca": &"draconiano",
+			"nome": "Guardião das Cinzas", "ancient_id": "monstro_antigo_1",
+			"species": "Imp", "variant": 3, "level": 30, "scale": 1.85, "xp": 350,
+		},
+		{
+			"id": "boss_2", "tipo": "boss_antigo", "pos": Vector2(3620, -1720), "raca": &"sombrio",
+			"nome": "Senhor do Véu", "ancient_id": "monstro_antigo_2",
+			"species": "Imp", "variant": 1, "level": 28, "scale": 1.85, "xp": 320,
+		},
+		{
+			"id": "boss_3", "tipo": "boss_antigo", "pos": Vector2(1420, -2520), "raca": &"anao",
+			"nome": "Titã da Serra", "ancient_id": "monstro_antigo_3",
+			"species": "Puglin", "variant": 3, "level": 26, "scale": 1.95, "xp": 290,
+		},
+		{
+			"id": "boss_4", "tipo": "boss_antigo", "pos": Vector2(-3520, -1480), "raca": &"orc",
+			"nome": "Devastador do Pântano", "ancient_id": "monstro_antigo_4",
+			"species": "Puglin", "variant": 2, "level": 24, "scale": 1.95, "xp": 260,
+		},
+	]
+
 ## Bando de pássaros em 1 único MultiMeshInstance3D.
 var _birds_mmi: MultiMeshInstance3D
 var _birds_data: Array[Dictionary] = []
@@ -87,50 +145,20 @@ func _build_poi_catalog() -> void:
 		_add_poi(String(mc["id"]), "acampamento_monstros", mc["pos"], mc["raca"], String(mc["nome"]))
 
 	# 6 Acampamentos de viajantes ao longo das estradas continentais.
-	_add_poi("camp_real_1", "acampamento", Vector2(-2850, 820), &"humano", "Acampamento da Estrada Real")
-	_add_poi("camp_real_2", "acampamento", Vector2(-1480, 20), &"humano", "Pouso dos Mercadores")
-	_add_poi("camp_sul_1", "acampamento", Vector2(-1250, 1590), &"humano", "Parada da Fronteira Sul")
-	_add_poi("camp_elfo_1", "acampamento", Vector2(-340, -1350), &"elfo", "Acampamento dos Batedores")
-	_add_poi("camp_anao_1", "acampamento", Vector2(1180, -1120), &"anao", "Posto da Caravana Anã")
-	_add_poi("camp_cinza_1", "acampamento", Vector2(1380, 1460), &"draconiano", "Refúgio das Cinzas")
+	for tc in traveler_camps():
+		_add_poi(String(tc["id"]), "acampamento", tc["pos"], tc["raca"], String(tc["nome"]))
 
 	# 6 Torres de vigia / ruínas em colinas estratégicas com patrulhas.
-	_add_poi("ruin_humano_1", "torre_ruina", Vector2(-2150, 950), &"humano", "Torre do Mirante")
-	_add_poi("ruin_humano_2", "torre_ruina", Vector2(-2050, 1780), &"humano", "Atalaia do Sul")
-	_add_poi("ruin_orc_1", "torre_ruina", Vector2(-2250, -920), &"orc", "Ruína do Brejo")
-	_add_poi("ruin_elfo_1", "torre_ruina", Vector2(-1180, -1720), &"elfo", "Torre Musgosa")
-	_add_poi("ruin_anao_1", "torre_ruina", Vector2(2180, -1480), &"anao", "Bastião da Serra")
-	_add_poi("ruin_sombrio_1", "torre_ruina", Vector2(2980, -760), &"sombrio", "Torre do Crepúsculo")
+	for rt in ruin_towers():
+		_add_poi(String(rt["id"]), "torre_ruina", rt["pos"], rt["raca"], String(rt["nome"]))
 
 	# 6 Santuários antigos com efeitos arcanos 3D.
-	_add_poi("shrine_lago_n", "santuario", Vector2(30, -640), &"elfo", "Santuário das Águas")
-	_add_poi("shrine_humano", "santuario", Vector2(-3580, 820), &"humano", "Altar da Alvorada")
-	_add_poi("shrine_elfo", "santuario", Vector2(-220, -2520), &"elfo", "Círculo da Árvore-Mãe")
-	_add_poi("shrine_anao", "santuario", Vector2(1280, -2420), &"anao", "Pedra Rúnica Antiga")
-	_add_poi("shrine_sombrio", "santuario", Vector2(3620, -680), &"sombrio", "Obelisco do Véu")
-	_add_poi("shrine_draco", "santuario", Vector2(2520, 1380), &"draconiano", "Altar da Chama")
+	for sh in shrines():
+		_add_poi(String(sh["id"]), "santuario", sh["pos"], sh["raca"], String(sh["nome"]))
 
 	# 4 Covis de Monstros Antigos (World Bosses ligados a RewardService.ANCIENT_MONSTERS).
-	_pois.append({
-		"id": "boss_1", "tipo": "boss_antigo", "pos": Vector2(2850, 2080), "raca": &"draconiano",
-		"nome": "Guardião das Cinzas", "ancient_id": "monstro_antigo_1",
-		"species": "Imp", "variant": 3, "level": 30, "scale": 1.85, "xp": 350,
-	})
-	_pois.append({
-		"id": "boss_2", "tipo": "boss_antigo", "pos": Vector2(3620, -1720), "raca": &"sombrio",
-		"nome": "Senhor do Véu", "ancient_id": "monstro_antigo_2",
-		"species": "Imp", "variant": 1, "level": 28, "scale": 1.85, "xp": 320,
-	})
-	_pois.append({
-		"id": "boss_3", "tipo": "boss_antigo", "pos": Vector2(1420, -2520), "raca": &"anao",
-		"nome": "Titã da Serra", "ancient_id": "monstro_antigo_3",
-		"species": "Puglin", "variant": 3, "level": 26, "scale": 1.95, "xp": 290,
-	})
-	_pois.append({
-		"id": "boss_4", "tipo": "boss_antigo", "pos": Vector2(-3520, -1480), "raca": &"orc",
-		"nome": "Devastador do Pântano", "ancient_id": "monstro_antigo_4",
-		"species": "Puglin", "variant": 2, "level": 24, "scale": 1.95, "xp": 260,
-	})
+	for boss in ancient_bosses():
+		_pois.append(boss.duplicate())
 
 func _add_poi(id: String, tipo: String, pos: Vector2, raca: StringName, nome: String) -> void:
 	_pois.append({"id": id, "tipo": tipo, "pos": pos, "raca": raca, "nome": nome})

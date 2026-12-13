@@ -285,5 +285,19 @@ func apply_graphics_quality(p_view: float, p_density: float, p_shadows: bool) ->
 		_force_refresh = true
 		_last_center = Vector2i(1 << 30, 1 << 30)
 
+## Garante que o chunk sob (wx, wz) e seus vizinhos imediatos tenham malha e colisão
+## prontos imediatamente (usado na viagem rápida para evitar quedas antes do streaming).
+func ensure_chunk_loaded(wx: float, wz: float) -> void:
+	if world_map == null or config == null:
+		return
+	var c := Vector2i(floori(wx / config.chunk_size), floori(wz / config.chunk_size))
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			var cc := c + Vector2i(dx, dz)
+			var dist := Vector2(dx, dz).length() * config.chunk_size
+			_pending.erase(cc)
+			_build_or_update(cc, 0 if dx == 0 and dz == 0 else 1, dist)
+	_last_center = Vector2i(1 << 30, 1 << 30)
+
 func loaded_chunks() -> int:
 	return _loaded_count

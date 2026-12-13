@@ -29,6 +29,7 @@ var world_landmarks
 var world_pois
 var world_enemies
 var world_fauna
+var map_overlay
 var hud_extras
 var camera_rig: Node3D
 var player: CharacterBody3D
@@ -556,16 +557,32 @@ func _process(delta: float) -> void:
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
-	var overlay := MapOverlay.new()
-	add_child(overlay)
-	overlay.setup(world_map, camera_rig, _map_texture)
-	overlay.fast_travel_requested.connect(_fast_travel_to)
+	map_overlay = MapOverlay.new()
+	add_child(map_overlay)
+	map_overlay.setup(world_map, camera_rig, _map_texture)
+	map_overlay.fast_travel_requested.connect(_fast_travel_to)
 
 func _build_hud_extras() -> void:
 	hud_extras = WorldHudExtrasUI.new()
 	hud_extras.name = "HudNavegacao"
 	add_child(hud_extras)
 	hud_extras.setup(world_map, camera_rig, world_atmosphere, _map_texture)
+	if map_overlay != null:
+		map_overlay.waypoint_changed.connect(hud_extras.set_waypoint)
+		hud_extras.waypoint_arrived.connect(_on_waypoint_arrived)
+	if world_landmarks != null and world_landmarks.has_signal("bridge_state_changed"):
+		world_landmarks.bridge_state_changed.connect(_on_bridge_state_changed)
+
+func _on_waypoint_arrived(label_name: String) -> void:
+	if map_overlay != null and map_overlay.has_method("clear_waypoint"):
+		map_overlay.clear_waypoint()
+	_show_toast("Destino alcançado: " + label_name)
+
+func _on_bridge_state_changed(bridge_id: String, broken: bool) -> void:
+	if map_overlay != null and map_overlay.has_method("set_bridge_broken"):
+		map_overlay.set_bridge_broken(bridge_id, broken)
+	if hud_extras != null and hud_extras.has_method("set_bridge_broken"):
+		hud_extras.set_bridge_broken(bridge_id, broken)
 
 ## Viagem rápida para a Waystone de uma capital a partir do mapamundi.
 func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
@@ -573,6 +590,8 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 		return
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
+	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
+		chunk_manager.ensure_chunk_loaded(dest_x, dest_z)
 	var gh := world_map.get_height(dest_x, dest_z)
 	camera_rig.global_position = Vector3(dest_x, gh + 1.5, dest_z)
 	if player != null:

@@ -688,59 +688,160 @@ func territory_centroids() -> Dictionary:
 	return out
 
 ## Gera a imagem do mapamundi a partir dos dados já calculados do continente.
-## Inclui linhas escuras nas fronteiras entre territórios.
+## Inclui relevo sombreado (hillshading), curvas de nível sutis, lago central,
+## batimetria costeira, fronteiras entre territórios, estradas e rios.
 func build_map_image() -> Image:
 	var img := Image.create(grid.x, grid.y, false, Image.FORMAT_RGBA8)
+	var light_dir := Vector3(-0.65, 0.56, -0.51).normalized()
+	var inv_two_step := 1.0 / (2.0 * step)
+	var z_exag := 2.6
+	var lake_center: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lake_rad: float = float(lake.get("raio", 420.0))
+	var lake_rad_vis := lake_rad * 0.94
+	var lake_rad_shore := lake_rad * 1.02
+
+	var draco_idx := -1
+	for k in config.biomes.size():
+		if config.biomes[k].id == &"draconiano":
+			draco_idx = k
+			break
+
 	for j in grid.y:
+		var wz := origin.y + float(j) * step
+		var j_prev := maxi(j - 1, 0)
+		var j_next := mini(j + 1, grid.y - 1)
+		var row := j * grid.x
+		var row_prev := j_prev * grid.x
+		var row_next := j_next * grid.x
 		for i in grid.x:
-			var idx := j * grid.x + i
+			var wx := origin.x + float(i) * step
+			var idx := row + i
 			var h := _heights[idx]
 			var c: Color
+
+			# Lago Central (Aethra): gradiente turquesa -> azul profundo com margem suave.
+			var dl := Vector2(wx, wz).distance_to(lake_center)
+			if dl < lake_rad_vis and h < float(lake.get("nivel", 2.0)) + 0.5:
+				var lt := clampf(1.0 - dl / maxf(lake_rad_vis, 1.0), 0.0, 1.0)
+				c = Color("#4da1bd").lerp(Color("#1b5c82"), pow(lt, 0.75))
+				if dl > lake_rad_vis - step * 1.35:
+					c = c.lerp(Color("#89c9d4"), 0.35)
+				img.set_pixel(i, j, c)
+				continue
+
 			if h < 0.0:
-				var t := clampf(-h / 45.0, 0.0, 1.0)
-				c = Color("#4a86ad").lerp(Color("#123a5c"), t)
-			elif h < 2.0:
-				c = Color("#c9b98a")
+				var depth_t := clampf(-h / 45.0, 0.0, 1.0)
+				c = Color("#4b92b5").lerp(Color("#113454"), pow(depth_t, 0.72))
+				# Faixa rasa costeira + batimetria sutil.
+				if h > -6.0:
+					c = c.lerp(Color("#77bfd0"), clampf((6.0 + h) / 6.0, 0.0, 1.0) * 0.42)
+				elif int(floor(-h / 12.0)) != int(floor(-_heights[row_next + i] / 12.0)):
+					c = c.darkened(0.08)
+				img.set_pixel(i, j, c)
+				continue
+
+			var i_prev := maxi(i - 1, 0)
+			var i_next := mini(i + 1, grid.x - 1)
+			var bi := _biome_index[idx]
+
+			# Cor base por elevação e bioma (praias diferenciadas, picos nevados e cratera vulcânica).
+			if h < 2.2:
+				if bi == draco_idx:
+					c = Color("#3a3235")
+				elif dl < lake_rad_shore:
+					c = Color("#b8ad86")
+				else:
+					c = Color("#cbb98b")
 			else:
 				c = _colors[idx]
+				if h > 185.0 and bi != draco_idx:
+					var snow_t := smoothstep(185.0, 260.0, h)
+					c = c.lerp(Color("#edf3fa"), snow_t * 0.82)
+				elif bi == draco_idx:
+					var dv := Vector2(wx, wz).distance_to(_volcano_center)
+					if dv < 130.0:
+						var lava_t := 1.0 - smoothstep(45.0, 130.0, dv)
+						c = c.lerp(Color("#ff621c"), lava_t * 0.92)
+					elif dv < 520.0:
+						c = c.lerp(Color("#251b1e"), (1.0 - dv / 520.0) * 0.45)
+
+			# Hillshading direcional (luz NW) a partir das derivadas de altura.
+			var dh_x := (_heights[row + i_next] - _heights[row + i_prev]) * inv_two_step
+			var dh_z := (_heights[row_next + i] - _heights[row_prev + i]) * inv_two_step
+			var nrm := Vector3(-dh_x * z_exag, 1.0, -dh_z * z_exag).normalized()
+			var ndl := clampf(nrm.dot(light_dir), 0.0, 1.0)
+			var shade := lerpf(0.58, 1.24, ndl)
+			# Matiz frio sutil nas sombras e quente nas faces iluminadas.
+			var r_ch := clampf(c.r * shade * lerpf(0.94, 1.03, ndl), 0.0, 1.0)
+			var g_ch := clampf(c.g * shade * lerpf(0.96, 1.01, ndl), 0.0, 1.0)
+			var b_ch := clampf(c.b * shade * lerpf(1.04, 0.96, ndl), 0.0, 1.0)
+			c = Color(r_ch, g_ch, b_ch, 1.0)
+
+			# Curvas de nível sutis a cada 45 m em elevações maiores.
+			if h >= 20.0:
+				var band := int(floor(h / 45.0))
+				var band_e := int(floor(_heights[row + i_next] / 45.0))
+				var band_s := int(floor(_heights[row_next + i] / 45.0))
+				if band != band_e or band != band_s:
+					c = c.darkened(0.16)
+
+			# Contorno nítido de linha de costa onde terra encontra mar.
+			if _heights[row + i_prev] < 0.0 or _heights[row + i_next] < 0.0 \
+					or _heights[row_prev + i] < 0.0 or _heights[row_next + i] < 0.0:
+				c = c.darkened(0.32)
+
 			img.set_pixel(i, j, c)
-	# Fronteiras: onde o bioma dominante muda, escurece os dois lados da linha.
+
+	# Fronteiras sutis entre territórios em terras emersas.
 	for j in grid.y:
 		for i in grid.x:
 			var idx := j * grid.x + i
+			if _heights[idx] < 0.0:
+				continue
 			var bi := _biome_index[idx]
-			if i + 1 < grid.x and _biome_index[idx + 1] != bi:
-				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.62))
-				img.set_pixel(i + 1, j, img.get_pixel(i + 1, j).darkened(0.62))
-			if j + 1 < grid.y and _biome_index[idx + grid.x] != bi:
-				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.62))
-				img.set_pixel(i, j + 1, img.get_pixel(i, j + 1).darkened(0.62))
-	# Desenha estradas continentais (bege-terra) e rios (azul/laranja) no mapamundi.
+			var is_border := (i + 1 < grid.x and _heights[idx + 1] >= 0.0 and _biome_index[idx + 1] != bi) \
+				or (j + 1 < grid.y and _heights[idx + grid.x] >= 0.0 and _biome_index[idx + grid.x] != bi)
+			if is_border and ((i + j) % 3 != 0):
+				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.42))
+
+	# Estradas continentais (borda suave + miolo pergaminho nítido).
 	for road in roads:
-		_draw_map_polyline(img, road["pontos"], Color("#c6a46c"), 1)
+		_draw_map_polyline(img, road["pontos"], Color("#3c2e1c"), 1.65, 0.58)
+		_draw_map_polyline(img, road["pontos"], Color("#dec28c"), 0.95, 0.95)
+	# Rios (margem escura + curso d'água/magma vibrante).
 	for river in rivers:
-		var rcol := Color("#eb5e1e") if StringName(river["tipo"]) == &"magma" else Color("#2b82b5")
-		_draw_map_polyline(img, river["pontos"], rcol, 2)
+		var is_mag := StringName(river["tipo"]) == &"magma"
+		var border_col := Color("#5c1c08") if is_mag else Color("#144666")
+		var rcol := Color("#ff6a22") if is_mag else Color("#3aa2d6")
+		_draw_map_polyline(img, river["pontos"], border_col, 2.45, 0.72)
+		_draw_map_polyline(img, river["pontos"], rcol, 1.75, 0.96)
 	img.generate_mipmaps()
 	return img
 
-func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color, thickness: int) -> void:
+func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color,
+		radius: float, alpha: float = 1.0) -> void:
+	var r_ceil := ceili(radius)
+	var r2 := radius * radius
 	for i in range(pts.size() - 1):
 		var a := pts[i]
 		var b := pts[i + 1]
-		var steps := maxi(int(a.distance_to(b) / (step * 0.5)), 2)
+		var steps := maxi(int(a.distance_to(b) / (step * 0.45)), 2)
 		for s in steps + 1:
 			var p := a.lerp(b, float(s) / float(steps))
-			var px := int((p.x - origin.x) / step)
-			var py := int((p.y - origin.y) / step)
-			for dy in range(-thickness, thickness + 1):
-				for dx in range(-thickness, thickness + 1):
-					if dx * dx + dy * dy > thickness * thickness + 1:
+			var px := int(round((p.x - origin.x) / step))
+			var py := int(round((p.y - origin.y) / step))
+			for dy in range(-r_ceil, r_ceil + 1):
+				for dx in range(-r_ceil, r_ceil + 1):
+					if float(dx * dx + dy * dy) > r2:
 						continue
 					var ix := px + dx
 					var iy := py + dy
 					if ix >= 0 and ix < grid.x and iy >= 0 and iy < grid.y:
-						img.set_pixel(ix, iy, color)
+						if alpha >= 0.99:
+							img.set_pixel(ix, iy, color)
+						else:
+							var prev := img.get_pixel(ix, iy)
+							img.set_pixel(ix, iy, prev.lerp(color, alpha))
 
 ## Fator de aplainamento em (x, z): rejeição rápida via distância ao quadrado (sem sqrt).
 func flat_zone_factor(x: float, z: float) -> float:

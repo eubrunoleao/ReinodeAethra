@@ -13,6 +13,7 @@ extends Node3D
 const DestructibleBridgeScript := preload("res://world/core/destructible_bridge.gd")
 
 signal bridge_event(message: String)
+signal bridge_state_changed(bridge_id: String, broken: bool)
 
 var world_map: WorldMap
 var magma_material: Material
@@ -70,8 +71,13 @@ func _build_bridges() -> void:
 		var br := DestructibleBridgeScript.new()
 		root.add_child(br)
 		br.setup(world_map, c)
-		br.bridge_destroyed.connect(func(bname: String): bridge_event.emit("A %s desabou!" % bname))
-		br.bridge_rebuilt.connect(func(bname: String): bridge_event.emit("A %s foi reconstruída." % bname))
+		var bid: String = br.bridge_id
+		br.bridge_destroyed.connect(func(bname: String):
+			bridge_event.emit("A %s desabou!" % bname)
+			bridge_state_changed.emit(bid, true))
+		br.bridge_rebuilt.connect(func(bname: String):
+			bridge_event.emit("A %s foi reconstruída." % bname)
+			bridge_state_changed.emit(bid, false))
 		bridges.append(br)
 
 ## Cais neutro na margem oeste do Lago Central de Aethra (ponto de encontro).
