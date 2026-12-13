@@ -19,8 +19,7 @@ func _ready() -> void:
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
-	_spawn("res://assets/packs/bestiary/GLB/Imp.glb", Vector3(-0.55, 0.0, 0.0), "adagas", "agil")
-	_spawn("res://assets/packs/bestiary/GLB/Puglin.glb", Vector3(0.55, 0.0, 0.0), "clava", "bruto")
+	_spawn("res://assets/packs/bestiary/GLB/Imp.glb", Vector3(0.0, 0.0, 0.0), "adagas", "agil")
 
 func _spawn(path: String, pos: Vector3, weapon: String, style: String) -> void:
 	var packed := load(path) as PackedScene
