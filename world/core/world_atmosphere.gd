@@ -31,6 +31,7 @@ var _cur_fog := Color("#cfd8e3")
 var _cur_fog_density := 0.00012
 var _cur_sun_tint := Color("#fff1d6")
 var _check_timer := 0.0
+var _atmo_timer := 0.0
 
 ## Paletas atmosféricas de cada território (dia).
 const BIOME_SKY := {
@@ -82,7 +83,7 @@ func setup(p_map: WorldMap, p_target: Node3D, p_env: Environment,
 func _build_ambient_particles() -> void:
 	_particles = GPUParticles3D.new()
 	_particles.name = "ParticulasBioma"
-	_particles.amount = maxi(16, int(72 * Graphics.particle_scale))
+	_particles.amount = maxi(12, int(48 * Graphics.particle_scale))
 	_particles.lifetime = 4.5
 	_particles.preprocess = 2.0
 	_particles.visibility_aabb = AABB(Vector3(-30, -15, -30), Vector3(60, 30, 60))
@@ -106,10 +107,10 @@ func _build_ambient_particles() -> void:
 	_pquad_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	_pquad_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_pquad_mat.albedo_texture = _soft_dot_texture()
-	_pquad_mat.albedo_color = Color(1.0, 0.95, 0.75, 0.8)
+	_pquad_mat.albedo_color = Color(1.0, 0.95, 0.75, 0.65)
 	_pquad_mat.emission_enabled = true
 	_pquad_mat.emission = Color(1.0, 0.95, 0.75)
-	_pquad_mat.emission_energy_multiplier = 1.6
+	_pquad_mat.emission_energy_multiplier = 0.65
 	quad.material = _pquad_mat
 	_particles.draw_pass_1 = quad
 	add_child(_particles)
@@ -133,7 +134,13 @@ func _process(delta: float) -> void:
 	if _check_timer >= 0.35:
 		_check_timer = 0.0
 		_update_region(false)
-	_apply_atmosphere(clampf(delta * 1.8, 0.0, 1.0))
+	# Atualiza uniforms de céu/ambiente a 4 Hz (0,25 s) em vez de todo frame:
+	# evita reconstrução contínua do cubemap de radiância do céu na GPU.
+	_atmo_timer += delta
+	if _atmo_timer >= 0.25:
+		var step := _atmo_timer
+		_atmo_timer = 0.0
+		_apply_atmosphere(clampf(step * 1.8, 0.0, 1.0))
 
 func _update_region(force: bool) -> void:
 	var p := target.global_position
@@ -219,14 +226,20 @@ func _apply_atmosphere(t: float) -> void:
 		sun.basis = Basis.looking_at(-light_dir, Vector3.UP)
 	if day_height >= 0.02:
 		sun.light_color = final_sun
-		sun.light_energy = lerpf(0.55, 1.35, smoothstep(0.02, 0.40, day_height))
+		sun.light_energy = lerpf(0.35, 1.35, smoothstep(0.02, 0.38, day_height))
 	else:
-		sun.light_color = Color(0.55, 0.70, 0.95)
-		sun.light_energy = 0.36
+		sun.light_color = Color(0.46, 0.60, 0.86)
+		sun.light_energy = lerpf(0.10, 0.22, smoothstep(-0.02, -0.25, day_height))
 
 	env.fog_light_color = final_fog
+	env.fog_light_energy = lerpf(0.75, 0.20, night)
 	env.fog_density = _cur_fog_density
-	env.ambient_light_sky_contribution = lerpf(0.72, 0.38, night)
+	# Escurece a luz ambiente real à noite para a flora não parecer autoiluminada.
+	env.ambient_light_color = final_fog.darkened(0.60)
+	env.ambient_light_energy = lerpf(0.95, 0.22, night)
+	env.ambient_light_sky_contribution = lerpf(0.68, 0.30, night)
+	if _pquad_mat != null:
+		_pquad_mat.emission_energy_multiplier = lerpf(0.65, 0.25, night)
 
 ## Horário formatado (HH:MM) para o HUD.
 func formatted_clock() -> String:

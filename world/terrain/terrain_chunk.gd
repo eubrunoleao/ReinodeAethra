@@ -44,20 +44,13 @@ func rebuild() -> void:
 	var mesh := _build_mesh(segs)
 	_mesh_instance.mesh = mesh
 	_mesh_instance.material_override = material
-	_mesh_instance.visibility_range_end = _lod_visibility_end()
-	_mesh_instance.visibility_range_end_margin = 64.0
-	_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	# Sem dither fade por pixel: mantém o terreno no passe opaco mais rápido da GPU.
+	_mesh_instance.visibility_range_end = 0.0
+	_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 	_mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_build_collision()
 	_built_lod = lod
-
-func _lod_visibility_end() -> float:
-	match lod:
-		0: return 380.0
-		1: return 720.0
-		2: return 1300.0
-		_: return 2400.0
 
 func _build_mesh(segs: int) -> ArrayMesh:
 	var st := SurfaceTool.new()
@@ -66,7 +59,20 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	var origin_x := coord.x * size
 	var origin_z := coord.y * size
 	var cell := size / float(segs)
-	# Amostras de altura + normais analíticas contínuas entre chunks e LODs.
+
+	# Grade estendida (segs + 3) com anel de 1 amostra ao redor:
+	# calcula normais suaves e contínuas entre chunks sem reamostrar 5x por vértice (~4,5x mais rápido).
+	var p_stride := segs + 3
+	var padded := PackedFloat32Array()
+	padded.resize(p_stride * p_stride)
+	var fast_lod := lod >= 2
+	for pj in p_stride:
+		var wz := origin_z + float(pj - 1) * cell
+		var row_off := pj * p_stride
+		for pi in p_stride:
+			var wx := origin_x + float(pi - 1) * cell
+			padded[row_off + pi] = world_map.get_height_fast(wx, wz) if fast_lod else world_map.get_height(wx, wz)
+
 	var stride := segs + 1
 	var heights := PackedFloat32Array()
 	var normals := PackedVector3Array()
@@ -74,18 +80,24 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	heights.resize(stride * stride)
 	normals.resize(stride * stride)
 	colors.resize(stride * stride)
-	var eps := maxf(cell * 0.5, 2.0)
+	var two_cell := 2.0 * cell
 	for j in stride:
 		var wz := origin_z + float(j) * cell
+		var pj := j + 1
+		var p_row := pj * p_stride
+		var row := j * stride
 		for i in stride:
 			var wx := origin_x + float(i) * cell
-			var idx := j * stride + i
-			var h := world_map.get_height(wx, wz)
+			var pi := i + 1
+			var idx := row + i
+			var h := padded[p_row + pi]
 			heights[idx] = h
-			var n := _normal_at(wx, wz, eps)
+			var hx := padded[p_row + pi + 1] - padded[p_row + pi - 1]
+			var hz := padded[(pj + 1) * p_stride + pi] - padded[(pj - 1) * p_stride + pi]
+			var n := Vector3(-hx, two_cell, -hz).normalized()
 			normals[idx] = n
-			var slope := clampf(1.0 - n.y, 0.0, 1.0) * 1.8
-			colors[idx] = world_map.get_terrain_color(wx, wz, h, clampf(slope, 0.0, 1.0))
+			var slope := clampf((1.0 - n.y) * 2.2, 0.0, 1.0)
+			colors[idx] = world_map.get_terrain_color(wx, wz, h, slope)
 
 	var uv_scale := 0.25
 	for j in segs:
@@ -117,12 +129,10 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	for i in segs:
 		var x0 := float(i) * cell
 		var x1 := x0 + cell
-		# Borda Norte (z = 0, normal -Z)
 		var n0 := i
 		var n1 := i + 1
 		_add_skirt_quad(st, Vector3(x1, heights[n1], 0.0), Vector3(x0, heights[n0], 0.0),
 			normals[n1], normals[n0], colors[n1], colors[n0], skirt_drop)
-		# Borda Sul (z = size, normal +Z)
 		var s0 := segs * stride + i
 		var s1 := s0 + 1
 		_add_skirt_quad(st, Vector3(x0, heights[s0], size), Vector3(x1, heights[s1], size),
@@ -130,12 +140,10 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	for j in segs:
 		var z0 := float(j) * cell
 		var z1 := z0 + cell
-		# Borda Oeste (x = 0, normal -X)
 		var w0 := j * stride
 		var w1 := (j + 1) * stride
 		_add_skirt_quad(st, Vector3(0.0, heights[w0], z0), Vector3(0.0, heights[w1], z1),
 			normals[w0], normals[w1], colors[w0], colors[w1], skirt_drop)
-		# Borda Leste (x = size, normal +X)
 		var e0 := j * stride + segs
 		var e1 := (j + 1) * stride + segs
 		_add_skirt_quad(st, Vector3(size, heights[e1], z1), Vector3(size, heights[e0], z0),
@@ -143,11 +151,6 @@ func _build_mesh(segs: int) -> ArrayMesh:
 
 	st.index()
 	return st.commit()
-
-func _normal_at(wx: float, wz: float, eps: float) -> Vector3:
-	var hx := world_map.get_height(wx + eps, wz) - world_map.get_height(wx - eps, wz)
-	var hz := world_map.get_height(wx, wz + eps) - world_map.get_height(wx, wz - eps)
-	return Vector3(-hx, 2.0 * eps, -hz).normalized()
 
 func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2) -> void:
 	st.set_normal(n)
@@ -209,7 +212,11 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 		if bool(p.get("collide", false)):
 			solids.append(p)
 		if not groups.has(mesh):
-			groups[mesh] = {"xfs": [], "shadow": bool(p.get("shadow", true))}
+			groups[mesh] = {
+				"xfs": [],
+				"shadow": bool(p.get("shadow", true)),
+				"vis_end": float(p.get("vis_end", 680.0)),
+			}
 		groups[mesh]["xfs"].append(p["transform"])
 	for mesh in groups:
 		var group: Dictionary = groups[mesh]
@@ -224,7 +231,9 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 		mmi.multimesh = mm
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if group["shadow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = 900.0
+		var vend: float = float(group["vis_end"])
+		mmi.visibility_range_end = vend
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_scatter_root.add_child(mmi)
 		_scatter_nodes.append(mmi)
 	_apply_scatter_collision(solids)

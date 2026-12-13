@@ -43,24 +43,27 @@ void sky() {
 	col += vec3(0.75, 0.85, 1.0) * smoothstep(0.9994, 1.0, m) * 0.9 * night_factor;
 	col += vec3(0.45, 0.58, 0.85) * pow(m, 36.0) * 0.25 * night_factor;
 
-	// Estrelas sutis acima do horizonte à noite.
-	if (night_factor > 0.05 && h > 0.08) {
-		vec2 star_uv = floor(EYEDIR.xz / (h + 0.15) * 140.0);
-		float st = hash(star_uv);
-		if (st > 0.992) {
-			float twinkle = 0.65 + 0.35 * sin(TIME * 2.5 + st * 90.0);
-			col += vec3(0.85, 0.92, 1.0) * twinkle * night_factor * smoothstep(0.08, 0.35, h);
+	// Estrelas e nuvens só no passe visível da câmera (pula no cubemap de radiância -> ~5x mais leve na GPU).
+	if (!AT_CUBEMAP_PASS) {
+		// Estrelas sutis acima do horizonte à noite.
+		if (night_factor > 0.05 && h > 0.08) {
+			vec2 star_uv = floor(EYEDIR.xz / (h + 0.15) * 140.0);
+			float st = hash(star_uv);
+			if (st > 0.992) {
+				float twinkle = 0.65 + 0.35 * sin(TIME * 2.5 + st * 90.0);
+				col += vec3(0.85, 0.92, 1.0) * twinkle * night_factor * smoothstep(0.08, 0.35, h);
+			}
 		}
-	}
 
-	// Nuvens estilizadas deslizando suavemente no céu.
-	if (h > 0.02) {
-		vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.35);
-		vec2 uv = EYEDIR.xz / (h + 0.18) * cloud_scale + drift;
-		float n = noise(uv) * 0.6 + noise(uv * 2.1 - drift * 0.5) * 0.3 + noise(uv * 4.3) * 0.1;
-		float clouds = smoothstep(0.54, 0.84, n) * cloud_amount * smoothstep(0.02, 0.25, h);
-		vec3 cloud_col = mix(vec3(0.96, 0.97, 1.0), vec3(0.18, 0.22, 0.34), night_factor * 0.85);
-		col = mix(col, cloud_col, clouds);
+		// Nuvens estilizadas deslizando suavemente no céu.
+		if (h > 0.02) {
+			vec2 drift = vec2(TIME * cloud_speed, TIME * cloud_speed * 0.35);
+			vec2 uv = EYEDIR.xz / (h + 0.18) * cloud_scale + drift;
+			float n = noise(uv) * 0.65 + noise(uv * 2.1 - drift * 0.5) * 0.35;
+			float clouds = smoothstep(0.54, 0.84, n) * cloud_amount * smoothstep(0.02, 0.25, h);
+			vec3 cloud_col = mix(vec3(0.96, 0.97, 1.0), vec3(0.18, 0.22, 0.34), night_factor * 0.85);
+			col = mix(col, cloud_col, clouds);
+		}
 	}
 	COLOR = col;
 }

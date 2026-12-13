@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 8
+const CACHE_VERSION := 9
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -15,6 +15,8 @@ var origin: Vector2 = Vector2.ZERO
 var _heights: PackedFloat32Array = PackedFloat32Array()
 var _biome_index: PackedByteArray = PackedByteArray()
 var _colors: PackedColorArray = PackedColorArray()
+## Máscara rápida em grade (1 byte por célula de 16 m) para consulta O(1) de estradas.
+var _road_mask: PackedByteArray = PackedByteArray()
 var rivers: Array[Dictionary] = []
 var roads: Array[Dictionary] = []
 var lake: Dictionary = {}
@@ -23,14 +25,16 @@ var flat_zones: Array[Dictionary] = []
 var _zone_levels: PackedFloat32Array = PackedFloat32Array()
 
 var _warp: FastNoiseLite
+var _macro: FastNoiseLite
 var _detail: FastNoiseLite
 var _island_noise: FastNoiseLite
 var _coast_noise: FastNoiseLite
 var _micro: FastNoiseLite
 var _plain: FastNoiseLite
+var _grove: FastNoiseLite
 var _volcano_center := Vector2(3400.0, 2300.0)
-var _volcano_radius := 900.0
-var _volcano_height := 420.0
+var _volcano_radius := 950.0
+var _volcano_height := 440.0
 
 func _init(cfg: WorldConfig) -> void:
 	config = cfg
@@ -38,11 +42,13 @@ func _init(cfg: WorldConfig) -> void:
 	grid = config.map_grid_size()
 	origin = Vector2(-config.world_width * 0.5, -config.world_depth * 0.5)
 	_warp = _make_noise(config.world_seed, 0.00055, 3, 2.0, 0.50)
-	_detail = _make_noise(config.world_seed + 7, 0.004, 5, 2.1, 0.48)
+	_macro = _make_noise(config.world_seed + 3, 0.00095, 4, 2.0, 0.50)
+	_detail = _make_noise(config.world_seed + 7, 0.0038, 4, 2.1, 0.48)
 	_island_noise = _make_noise(config.world_seed + 13, 0.00035, 4, 2.0, 0.50)
 	_coast_noise = _make_noise(config.world_seed + 21, 0.0018, 3, 2.0, 0.50)
 	_micro = _make_noise(config.world_seed + 31, 0.09, 3, 2.1, 0.45)
 	_plain = _make_noise(config.world_seed + 41, 0.0008, 3, 2.0, 0.50)
+	_grove = _make_noise(config.world_seed + 53, 0.0055, 3, 2.0, 0.52)
 	_define_waterways()
 	_define_roads()
 
@@ -193,6 +199,7 @@ func bake() -> void:
 			_heights[idx] = h
 			_colors[idx] = _blend_color(x, z, weights, h)
 	_post_bake_pass()
+	_bake_road_mask()
 
 ## Caminho do cache do mapa (por seed, dimensões e assinatura dos platôs).
 func cache_path() -> String:
@@ -247,7 +254,35 @@ func load_cache(path: String = "") -> bool:
 	_colors = cb.to_color_array()
 	if _colors.size() != n:
 		_rebuild_colors()
+	_bake_road_mask()
 	return true
+
+## Rasteriza as estradas em uma máscara de grade rápida (< 1 ms) para consultas O(1).
+func _bake_road_mask() -> void:
+	var total := grid.x * grid.y
+	_road_mask.resize(total)
+	_road_mask.fill(0)
+	for road in roads:
+		var pts: PackedVector2Array = road["pontos"]
+		var rw: float = float(road["largura"]) + 6.0
+		var cell_r := maxi(ceili(rw / step), 1)
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var steps := maxi(int(a.distance_to(b) / (step * 0.5)), 2)
+			for s in steps + 1:
+				var p := a.lerp(b, float(s) / float(steps))
+				var gx := int((p.x - origin.x) / step)
+				var gy := int((p.y - origin.y) / step)
+				for dy in range(-cell_r, cell_r + 1):
+					var iy := gy + dy
+					if iy < 0 or iy >= grid.y:
+						continue
+					for dx in range(-cell_r, cell_r + 1):
+						var ix := gx + dx
+						if ix < 0 or ix >= grid.x:
+							continue
+						_road_mask[iy * grid.x + ix] = 1
 
 func _post_bake_pass() -> void:
 	# Suaviza apenas a transição terra/mar para evitar degraus na costa,
@@ -318,10 +353,33 @@ func _nearest_road(x: float, z: float) -> Dictionary:
 				best_col = road["cor"]
 	return {"dist": best_d, "width": best_w, "color": best_col}
 
-## Verdadeiro se (x, z) cai sobre alguma estrada continental (evita árvores no caminho).
+## Verdadeiro se (x, z) cai sobre alguma estrada continental (O(1) via máscara).
 func is_on_road(x: float, z: float, extra_margin: float = 0.0) -> bool:
+	if not _road_mask.is_empty():
+		var gx := clampi(int((x - origin.x) / step), 0, grid.x - 1)
+		var gy := clampi(int((z - origin.y) / step), 0, grid.y - 1)
+		if _road_mask[gy * grid.x + gx] == 0:
+			return false
 	var info := _nearest_road(x, z)
 	return float(info["dist"]) <= float(info["width"]) + extra_margin
+
+## Densidade orgânica de bosque/clareira em (x, z) no intervalo [0, 1].
+func get_grove_density(x: float, z: float) -> float:
+	return clampf(_grove.get_noise_2d(x, z) * 0.5 + 0.5, 0.0, 1.0)
+
+## Teste rápido de AABB do chunk contra assentamentos (evita checar por instância).
+func chunk_near_settlement(x0: float, z0: float, chunk_sz: float) -> bool:
+	var cx := x0 + chunk_sz * 0.5
+	var cz := z0 + chunk_sz * 0.5
+	var half_diag := chunk_sz * 0.75
+	for i in flat_zones.size():
+		var zc: Vector2 = flat_zones[i]["center"]
+		var cr: float = float(flat_zones[i].get("clear_radius", flat_zones[i]["radius"])) + half_diag
+		var dx := cx - zc.x
+		var dz := cz - zc.y
+		if dx * dx + dz * dz <= cr * cr:
+			return true
+	return false
 
 ## Cruzamentos reais entre estradas e rios (usados para construir pontes automáticas).
 func road_river_crossings() -> Array[Dictionary]:
@@ -400,9 +458,11 @@ func _compute_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 	return h
 
 func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
-	# 1. Relevo por bioma (cada território tem caráter próprio).
+	# 1. Relevo multi-escala por bioma: macro-colinas + relevo médio + terraços + cristas.
 	var h := 0.0
 	var base_avg := 0.0
+	var macro_n := _macro.get_noise_2d(x, z)
+	var detail_base := _detail.get_noise_2d(x, z)
 	for k in config.biomes.size():
 		var b := config.biomes[k]
 		var w := weights[k]
@@ -410,36 +470,45 @@ func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 			continue
 		var base := b.base_height - b.basin_depth
 		base_avg += base * w
-		var hills := _detail.get_noise_2d(x * b.noise_scale, z * b.noise_scale) * b.hilliness
+		var macro_hills := macro_n * b.hilliness * 1.45
+		var meso_hills := (_detail.get_noise_2d(x * b.noise_scale, z * b.noise_scale) if b.noise_scale != 1.0 else detail_base) * b.hilliness * 0.85
+		# Patamares suaves nas encostas (visual estilizado de mirantes e platôs naturais).
+		var combined := macro_hills + meso_hills
+		if b.hilliness >= 16.0 and b.mountain_mask < 0.40:
+			var step_h := 14.0
+			var stepped := floor(combined / step_h) * step_h + smoothstep(0.18, 0.82, fposmod(combined, step_h) / step_h) * step_h
+			combined = lerpf(combined, stepped, 0.32)
 		var ridge := 0.0
 		if b.mountain_mask > 0.0:
-			var ridge_n := 1.0 - absf(_detail.get_noise_2d(x * 0.6, z * 0.6))
-			ridge = pow(ridge_n, 2.2) * b.mountain_mask * 260.0
-			var ridge_fine := 1.0 - absf(_detail.get_noise_2d(x * 1.7 + 90.0, z * 1.7 - 40.0))
-			ridge += pow(ridge_fine, 3.0) * b.mountain_mask * 90.0
-		h += w * (base + hills + ridge)
-	# 1b. Abertura de planícies: suaviza o relevo em manchas amplas.
-	var plain := smoothstep(0.05, 0.55, _plain.get_noise_2d(x, z))
-	h = lerpf(h, base_avg, plain * 0.4)
-	# 2. Cone vulcânico dracônico.
+			var ridge_n := 1.0 - absf(_detail.get_noise_2d(x * 0.35, z * 0.35))
+			ridge = pow(ridge_n, 2.0) * b.mountain_mask * 235.0
+			var ridge_fine := 1.0 - absf(_detail.get_noise_2d(x * 1.15 + 90.0, z * 1.15 - 40.0))
+			ridge += pow(ridge_fine, 2.6) * b.mountain_mask * 75.0
+		h += w * (base + combined + ridge)
+	# 1b. Abertura sutil de vales/clareiras sem achatar o continente inteiro.
+	var plain := smoothstep(0.18, 0.65, _plain.get_noise_2d(x, z))
+	h = lerpf(h, base_avg + macro_n * 6.0, plain * 0.18)
+	# 2. Cone vulcânico dracônico com cratera pronunciada.
 	var dv := Vector2(x, z).distance_to(_volcano_center)
 	if dv < _volcano_radius:
 		var t := 1.0 - dv / _volcano_radius
-		var cone := pow(t, 1.7) * _volcano_height
-		var crater := exp(-pow(dv / 120.0, 2.0)) * 55.0
+		var cone := pow(t, 1.65) * _volcano_height
+		var crater := exp(-pow(dv / 130.0, 2.0)) * 68.0
 		h += cone - crater
-	# 3. Máscara de ilha (costa irregular).
+	# 3. Máscara de ilha com falésias e praias alternadas na costa.
 	var nx := x / (config.world_width * 0.5)
 	var nz := z / (config.world_depth * 0.5)
 	var r := sqrt(nx * nx + nz * nz)
-	r += _island_noise.get_noise_2d(x, z) * 0.14 + _coast_noise.get_noise_2d(x, z) * 0.04
-	var land := 1.0 - smoothstep(0.70, 1.02, r)
+	var coast_n := _coast_noise.get_noise_2d(x, z)
+	r += _island_noise.get_noise_2d(x, z) * 0.14 + coast_n * 0.045
+	var cliff_sharpness := lerpf(0.70, 0.84, smoothstep(-0.2, 0.4, coast_n))
+	var land := 1.0 - smoothstep(cliff_sharpness, 1.02, r)
 	h = lerpf(SEA_FLOOR, h, land)
 	# 4. Lago central.
 	var dl := Vector2(x, z).distance_to(lake["centro"])
-	if dl < lake["raio"]:
-		var lt := 1.0 - smoothstep(lake["raio"] * 0.55, lake["raio"], dl)
-		h = minf(h, lerpf(h, lake["nivel"] - lake["profundidade"], lt))
+	if dl < float(lake["raio"]):
+		var lt := 1.0 - smoothstep(float(lake["raio"]) * 0.55, float(lake["raio"]), dl)
+		h = minf(h, lerpf(h, float(lake["nivel"]) - float(lake["profundidade"]), lt))
 	# 5. Rios (vales em V e leito).
 	for river in rivers:
 		h = _carve_river(h, x, z, river)
@@ -592,32 +661,38 @@ func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color, thick
 					if ix >= 0 and ix < grid.x and iy >= 0 and iy < grid.y:
 						img.set_pixel(ix, iy, color)
 
-## Fator de aplainamento em (x, z): 1.0 dentro de um platô de assentamento,
-## decaindo suavemente até 0.0 fora da margem de transição.
+## Fator de aplainamento em (x, z): rejeição rápida via distância ao quadrado (sem sqrt).
 func flat_zone_factor(x: float, z: float) -> float:
 	var best := 0.0
-	var p := Vector2(x, z)
 	for i in flat_zones.size():
 		var zc: Vector2 = flat_zones[i]["center"]
 		var radius: float = float(flat_zones[i]["radius"])
-		var d := p.distance_to(zc)
-		if d <= radius:
+		var dx := x - zc.x
+		var dz := z - zc.y
+		var outer := radius * 1.45
+		var d2 := dx * dx + dz * dz
+		if d2 >= outer * outer:
+			continue
+		if d2 <= radius * radius:
 			return 1.0
-		if d < radius * 1.45:
-			var t := 1.0 - smoothstep(radius, radius * 1.45, d)
-			best = maxf(best, t)
+		var t := 1.0 - smoothstep(radius, outer, sqrt(d2))
+		best = maxf(best, t)
 	return best
 
-## Verdadeiro se (x, z) cai na área construída de algum assentamento
-## (usado pelo ChunkManager para não gerar árvores/grama dentro das cidades).
+## Verdadeiro se (x, z) cai na área construída de algum assentamento (sem sqrt).
 func is_in_settlement(x: float, z: float) -> bool:
-	var p := Vector2(x, z)
 	for i in flat_zones.size():
 		var zc: Vector2 = flat_zones[i]["center"]
 		var clear_r: float = float(flat_zones[i].get("clear_radius", flat_zones[i]["radius"]))
-		if p.distance_to(zc) <= clear_r:
+		var dx := x - zc.x
+		var dz := z - zc.y
+		if dx * dx + dz * dz <= clear_r * clear_r:
 			return true
 	return false
+
+## Altura rápida (apenas bilinear, sem micro-ruído): usada em consultas de inclinação.
+func get_height_fast(x: float, z: float) -> float:
+	return _sample_heights(x, z)
 
 ## Altura interpolada (bilinear) em coordenadas de mundo, com micro-relevo
 ## zerado dentro dos platôs de assentamento para não enterrar ruas nem flutuar casas.
@@ -666,8 +741,12 @@ func get_terrain_color(x: float, z: float, height: float, slope: float) -> Color
 	var c11 := _colors[(j + 1) * grid.x + i + 1]
 	var c := c00.lerp(c10, tx).lerp(c01.lerp(c11, tx), tz)
 	var b := config.biomes[get_biome_index(x, z)]
-	var rock := smoothstep(0.38, 0.8, slope)
-	c = c.lerp(b.color_detail, rock * 0.8)
-	if height < 3.0:
-		c = c.lerp(Color("#c9b98a"), smoothstep(3.0, 0.0, height) * 0.8)
+	var rock := smoothstep(0.32, 0.72, slope)
+	c = c.lerp(b.color_detail, rock * 0.85)
+	# Neve estilizada nos picos altos das montanhas (> 190 m, fora da zona vulcânica).
+	if height > 190.0 and b.id != &"draconiano":
+		var snow := smoothstep(190.0, 245.0, height) * (1.0 - smoothstep(0.55, 0.85, slope))
+		c = c.lerp(Color("#e8eff7"), snow * 0.88)
+	if height < 3.5:
+		c = c.lerp(Color("#c9b98a"), smoothstep(3.5, 0.0, height) * 0.85)
 	return c

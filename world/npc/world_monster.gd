@@ -19,23 +19,8 @@ const BESTIARY_TEX := "res://assets/packs/bestiary/Textures/"
 @export var move_speed := 4.4
 @export var respawn_time := 35.0
 @export var xp_reward := 35
-## Arma e estilo de animação; vazio = derivado da espécie/variante.
-@export var weapon_id := ""
-@export var monster_style := ""
-
-## Cada variante de criatura empunha uma arma e usa um estilo próprio.
-const SPECIES_LOADOUTS := {
-	"Imp": [
-		{"arma": "adagas", "estilo": "agil"},
-		{"arma": "varinha", "estilo": "arcano"},
-		{"arma": "cajado", "estilo": "arcano"},
-	],
-	"Puglin": [
-		{"arma": "clava", "estilo": "bruto"},
-		{"arma": "martelo", "estilo": "pesado"},
-		{"arma": "manoplas", "estilo": "bruto"},
-	],
-}
+@export var visual_scale := 1.0
+@export var ancient_id := ""
 
 var world_map: WorldMap
 var fighter: Fighter
@@ -55,14 +40,22 @@ var _respawn_timer := 0.0
 var _rng := RandomNumberGenerator.new()
 
 func setup_monster(p_species: String, p_name: String, p_variant: int, p_level: int,
-		p_map: WorldMap, p_xp: int = 35) -> void:
+		p_map: WorldMap, p_xp: int = 35, p_scale: float = 1.0, p_ancient_id: String = "") -> void:
 	species = p_species
 	display_name = p_name
 	variant_index = clampi(p_variant, 1, 3)
 	monster_level = maxi(p_level, 1)
 	world_map = p_map
 	xp_reward = p_xp
-	attack_damage = 8.0 + float(monster_level) * 1.8
+	visual_scale = maxf(p_scale, 0.5)
+	ancient_id = p_ancient_id
+	var boss_mult := 1.8 if ancient_id != "" else 1.0
+	attack_damage = (8.0 + float(monster_level) * 1.8) * boss_mult
+	if ancient_id != "":
+		aggro_radius = 24.0
+		leash_radius = 48.0
+		attack_range = 3.2
+		respawn_time = 120.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -78,14 +71,14 @@ func _ready() -> void:
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
 	var is_imp := species == "Imp"
-	cap.radius = 0.45 if is_imp else 0.42
-	cap.height = 1.60 if is_imp else 1.05
+	cap.radius = (0.45 if is_imp else 0.42) * visual_scale
+	cap.height = (1.60 if is_imp else 1.05) * visual_scale
 	col.shape = cap
 	col.position = Vector3(0.0, cap.height * 0.5, 0.0)
 	add_child(col)
 
 	_build_visual()
-	_build_label(1.95 if is_imp else 1.35)
+	_build_label((1.95 if is_imp else 1.35) * visual_scale)
 	_build_combat()
 	_pick_patrol()
 
@@ -98,6 +91,7 @@ func _build_visual() -> void:
 	if scene == null:
 		return
 	var model: Node3D = scene.instantiate()
+	model.scale = Vector3(visual_scale, visual_scale, visual_scale)
 	_visual_pivot.add_child(model)
 	# Aplica variante de cor do pack Bestiary (1, 2 ou 3) se diferente da padrão.
 	if variant_index > 1:
@@ -146,7 +140,8 @@ func _build_label(height_y: float) -> void:
 	_label.font_size = 24
 	_label.pixel_size = 0.008
 	_label.outline_size = 6
-	_label.modulate = Color(1.0, 0.85, 0.65)
+	_label.modulate = Color(1.0, 0.80, 0.25) if ancient_id != "" else Color(1.0, 0.85, 0.65)
+	_label.font_size = 30 if ancient_id != "" else 24
 	_label.position = Vector3(0.0, height_y, 0.0)
 	add_child(_label)
 
@@ -156,7 +151,7 @@ func _build_combat() -> void:
 	profile.set_level(monster_level)
 	fighter = Fighter.new()
 	fighter.name = "Fighter"
-	fighter.base_health = 45.0
+	fighter.base_health = 320.0 if ancient_id != "" else 45.0
 	add_child(fighter)
 	fighter.setup(profile, self, 2, PvpRules.mode("pvp_livre"))
 	fighter.damage_taken.connect(_on_damage_taken)
@@ -203,7 +198,7 @@ func _grant_player_reward() -> void:
 		if world != null and world.get("player_profile") != null:
 			var pprof: PlayerProfile = world.get("player_profile")
 			var lvls := pprof.add_xp(xp_reward)
-			var drop := RewardService.grant("monstro_comum", pprof, _rng)
+			var drop := RewardService.grant_ancient(ancient_id, pprof, _rng) if ancient_id != "" else RewardService.grant("monstro_comum", pprof, _rng)
 			var granted: Array = drop.get("concedidos", [])
 			if not granted.is_empty():
 				var names: PackedStringArray = []

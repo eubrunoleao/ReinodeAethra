@@ -6,9 +6,9 @@ extends Node3D
 
 var world_map: WorldMap
 var target: Node3D
-## Mantido abaixo do raio de colisão do terreno (576 m) para NPCs nunca caírem no vazio.
-var load_radius := 520.0
-var unload_radius := 680.0
+## Mantido abaixo do raio de colisão do terreno (420 m) para NPCs nunca caírem no vazio.
+var load_radius := 400.0
+var unload_radius := 520.0
 var max_active := 2
 
 var _defs: Array[Dictionary] = []
@@ -250,8 +250,34 @@ func _stilt_house(ctx: Dictionary, x: float, z: float, facing: float, variant: i
 	})
 	var _unused := box
 
+## Escala calibrada em metros reais para cada espécie (personagem = 1,80 m).
+func _nature_scale_range(sp: String) -> Vector2:
+	if sp.begins_with("CommonTree") or sp.begins_with("Pine") or sp.begins_with("MapleTree"):
+		return Vector2(2.0, 2.9)
+	if sp.begins_with("BirchTree"):
+		return Vector2(2.3, 3.3)
+	if sp.begins_with("TwistedTree"):
+		return Vector2(1.3, 1.9)
+	if sp.begins_with("DeadTree"):
+		return Vector2(1.6, 2.3)
+	if sp.begins_with("Rock"):
+		return Vector2(1.0, 1.9)
+	if sp.begins_with("Bush"):
+		return Vector2(0.50, 0.78)
+	if sp.begins_with("Flower_3") or sp.begins_with("Flower_4"):
+		return Vector2(0.15, 0.26)
+	if sp.begins_with("Fern"):
+		return Vector2(0.20, 0.32)
+	if sp.begins_with("Grass"):
+		return Vector2(0.24, 0.38)
+	if sp.begins_with("Plant_1"):
+		return Vector2(0.32, 0.50)
+	if sp.begins_with("Mushroom"):
+		return Vector2(0.45, 0.75)
+	return Vector2(0.75, 1.15)
+
 func _nature_ring(ctx: Dictionary, species: Array, count: int, r_min: float, r_max: float,
-		s_min := 0.8, s_max := 1.4, avoid_cross_roads: bool = false) -> void:
+		_s_min := 0.8, _s_max := 1.4, avoid_cross_roads: bool = false) -> void:
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
 	var placed := 0
@@ -265,18 +291,19 @@ func _nature_ring(ctx: Dictionary, species: Array, count: int, r_min: float, r_m
 		var z := sin(a) * r
 		var sp: String = String(species[rng.randi() % species.size()])
 		var is_solid := sp.begins_with("Rock") or sp.contains("Tree") or sp.begins_with("Pine")
-		var clear_r := 2.4 if is_solid else 0.9
+		var clear_r := 3.2 if is_solid else 0.9
 		if not _is_clear(ctx, x, z, clear_r, avoid_cross_roads):
 			continue
 		var path := NATURE + sp + ".gltf"
 		if not AssetLoader.exists(path):
 			path = NATURE_ULT + sp + ".gltf"
-		var s := rng.randf_range(s_min, s_max)
+		var srange := _nature_scale_range(sp)
+		var s := rng.randf_range(srange.x, srange.y)
 		var g := _ground(ctx, x, z)
 		HouseFactory.place_nature(placements, path, Vector3(x, g, z), rng.randf() * TAU, s)
 		_add_flora_collider(ctx, sp, x, z, g, s)
 		if is_solid:
-			_reserve(ctx, x, z, 1.8 * s)
+			_reserve(ctx, x, z, 2.4)
 		placed += 1
 
 ## Árvores e rochas do assentamento são sólidas; arbustos e flores não.
@@ -284,14 +311,14 @@ func _add_flora_collider(ctx: Dictionary, species: String, x: float, z: float, g
 	var radius := 0.0
 	var height := 0.0
 	if species.begins_with("Rock"):
-		radius = 0.9 * s
+		radius = 0.85 * s
 		height = 1.6 * s
 	elif species.begins_with("CommonTree") or species.begins_with("Pine") \
 			or species.begins_with("TwistedTree") or species.begins_with("DeadTree") \
 			or species.begins_with("MapleTree") or species.begins_with("BirchTree") \
 			or species.begins_with("NormalTree"):
-		radius = 0.5 * s
-		height = 4.5 * s
+		radius = 0.34 * s
+		height = 5.5 * s
 	if radius <= 0.0:
 		return
 	ctx["colliders"].append({
@@ -306,6 +333,9 @@ func _add_light(ctx: Dictionary, color: Color, energy: float) -> void:
 	light.omni_range = 26.0
 	light.position = Vector3(0.0, _ground(ctx, 0.0, 0.0) + 7.0, 0.0)
 	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 90.0
+	light.distance_fade_length = 30.0
 	ctx["root"].add_child(light)
 
 func _race_light(raca: StringName) -> Color:
@@ -342,6 +372,9 @@ func _torch(ctx: Dictionary, x: float, z: float, color: Color) -> void:
 	light.light_energy = 1.3
 	light.omni_range = 15.0
 	light.shadow_enabled = false
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 75.0
+	light.distance_fade_length = 25.0
 	light.position = Vector3(x, g + 2.45, z)
 	ctx["root"].add_child(light)
 
@@ -528,15 +561,15 @@ func _compose_elf(ctx: Dictionary) -> void:
 		var r := rng.randf_range(plaza_r + 5.0, radius * 0.78)
 		var x := cos(a) * r
 		var z := sin(a) * r
-		var s := rng.randf_range(2.6, 3.8)
-		if not _is_clear(ctx, x, z, 2.2 * s):
+		var s := rng.randf_range(3.4, 4.8)
+		if not _is_clear(ctx, x, z, 5.0):
 			continue
 		var sp: String = species[rng.randi() % species.size()]
 		var g := _ground(ctx, x, z)
 		HouseFactory.place_nature(placements, NATURE + sp + ".gltf",
 			Vector3(x, g, z), rng.randf() * TAU, s)
 		_add_flora_collider(ctx, sp, x, z, g, s)
-		_reserve(ctx, x, z, 2.0 * s)
+		_reserve(ctx, x, z, 4.5)
 		placed_trees += 1
 
 	_nature_ring(ctx, ["Fern_1", "Flower_4_Group", "Bush_Common_Flowers", "Mushroom_Common"],
@@ -675,6 +708,8 @@ func _batch(root: Node3D, placements: Array) -> void:
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		mmi.visibility_range_end = 440.0
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		root.add_child(mmi)
 
 func _piece_parts(path: String) -> Array:
@@ -686,6 +721,10 @@ func _piece_parts(path: String) -> Array:
 		var inst := scene.instantiate()
 		_collect_parts(inst, Transform3D.IDENTITY, parts)
 		inst.free()
+	if path.contains("/nature_"):
+		var is_grass := path.get_file().begins_with("Grass")
+		for part in parts:
+			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass)
 	_parts_cache[path] = parts
 	return parts
 

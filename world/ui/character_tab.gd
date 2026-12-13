@@ -110,16 +110,16 @@ func _build_portrait_panel() -> PanelContainer:
 	col.add_child(frame)
 
 	_portrait_container = SubViewportContainer.new()
-	_portrait_container.custom_minimum_size = Vector2(0, 208)
+	_portrait_container.custom_minimum_size = Vector2(0, 196)
 	_portrait_container.stretch = true
 	frame.add_child(_portrait_container)
 
 	_portrait_viewport = SubViewport.new()
-	_portrait_viewport.size = Vector2i(206, 208)
+	_portrait_viewport.size = Vector2i(196, 196)
 	_portrait_viewport.own_world_3d = true
 	_portrait_viewport.transparent_bg = false
 	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_portrait_viewport.msaa_3d = Viewport.MSAA_4X
+	_portrait_viewport.msaa_3d = Viewport.MSAA_2X
 	_portrait_container.add_child(_portrait_viewport)
 
 	_name_label = AethraTheme.label("Aventureiro", 17, AethraTheme.GOLD_BRIGHT)
@@ -165,7 +165,7 @@ func _build_clothing_panel() -> PanelContainer:
 	panel.add_child(col)
 	col.add_child(AethraTheme.section("VESTUÁRIO"))
 	for slot_id in ["chapeu", "camisa", "calca", "sapato"]:
-		col.add_child(_make_slot(slot_id, _slot_kind(slot_id), SLOT_TITLES[slot_id], Vector2(100, 56)))
+		col.add_child(_make_slot(slot_id, _slot_kind(slot_id), SLOT_TITLES[slot_id], Vector2(104, 64)))
 	return panel
 
 func _build_right_column() -> VBoxContainer:
@@ -248,7 +248,7 @@ func _build_bottom(parent: VBoxContainer) -> void:
 	weapon_row.add_theme_constant_override("separation", 6)
 	weapons_box.add_child(weapon_row)
 	for slot_id in ["arma_1", "arma_2"]:
-		weapon_row.add_child(_make_slot(slot_id, "sword", SLOT_TITLES[slot_id], Vector2(100, 56)))
+		weapon_row.add_child(_make_slot(slot_id, "sword", SLOT_TITLES[slot_id], Vector2(104, 64)))
 	row.add_child(weapons)
 
 	var books := _inset_panel()
@@ -260,14 +260,15 @@ func _build_bottom(parent: VBoxContainer) -> void:
 	book_row.add_theme_constant_override("separation", 6)
 	books_box.add_child(book_row)
 	for slot_id in ["livro_1", "livro_2", "livro_3", "livro_4", "livro_5"]:
-		book_row.add_child(_make_slot(slot_id, "book", SLOT_TITLES[slot_id], Vector2(88, 56)))
+		book_row.add_child(_make_slot(slot_id, "book", SLOT_TITLES[slot_id], Vector2(88, 64)))
 	row.add_child(books)
 
 	var details := _inset_panel()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	details.custom_minimum_size = Vector2(270, 0)
+	details.custom_minimum_size = Vector2(260, 0)
 	var details_scroll := ScrollContainer.new()
 	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	details_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	details.add_child(details_scroll)
 	_details_box = VBoxContainer.new()
 	_details_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
