@@ -8,7 +8,7 @@ uniform float softness : hint_range(0.0, 0.5) = 0.12;
 uniform float roughness_value : hint_range(0.0, 1.0) = 0.88;
 uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.0;
-uniform float saturation_boost : hint_range(0.5, 2.0) = 1.32;
+uniform float saturation_boost : hint_range(0.5, 2.0) = 1.12;
 
 varying vec3 v_color;
 

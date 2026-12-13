@@ -37,19 +37,29 @@ static func load_scene(path: String) -> PackedScene:
 	return res
 
 static func load_mesh(path: String) -> Mesh:
+	var part := load_mesh_part(path)
+	if part.is_empty():
+		return null
+	return part["mesh"] as Mesh
+
+## Retorna {mesh, xf} preservando a transformação interna do nó glTF (rotação/escala).
+static func load_mesh_part(path: String) -> Dictionary:
 	var scene := load_scene(path)
 	if scene == null:
-		return null
+		return {}
 	var node := scene.instantiate()
-	var mesh := _find_mesh(node)
+	var res := _find_mesh_part(node, Transform3D.IDENTITY)
 	node.free()
-	return mesh
+	return res
 
-static func _find_mesh(node: Node) -> Mesh:
+static func _find_mesh_part(node: Node, xf: Transform3D) -> Dictionary:
+	var t := xf
+	if node is Node3D:
+		t = xf * (node as Node3D).transform
 	if node is MeshInstance3D:
-		return (node as MeshInstance3D).mesh
+		return {"mesh": (node as MeshInstance3D).mesh, "xf": t}
 	for child in node.get_children():
-		var m := _find_mesh(child)
-		if m != null:
+		var m := _find_mesh_part(child, t)
+		if not m.is_empty():
 			return m
-	return null
+	return {}

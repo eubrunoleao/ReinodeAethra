@@ -5,6 +5,9 @@ extends Node3D
 ## Nada dos 70 km² é carregado de uma vez.
 
 const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
+const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
+const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
+const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
 const PlayerPanelUI := preload("res://world/ui/player_panel.gd")
 const CombatHUDUI := preload("res://world/ui/combat_hud.gd")
 const PauseMenuUI := preload("res://world/ui/pause_menu.gd")
@@ -18,6 +21,9 @@ var config: WorldConfig
 var world_map: WorldMap
 var chunk_manager: ChunkManager
 var settlement_streamer: SettlementStreamer
+var world_atmosphere
+var world_landmarks
+var hud_extras
 var camera_rig: Node3D
 var player: CharacterBody3D
 var hud: Label
@@ -40,6 +46,8 @@ var _swamp_mat: ShaderMaterial
 var _magma_mat: ShaderMaterial
 var _sun: DirectionalLight3D
 var _environment: Environment
+var _sky_mat: ShaderMaterial
+var _map_texture: ImageTexture
 var _toast: Label
 var _toast_time := 0.0
 var _autosave_time := 0.0
@@ -70,8 +78,11 @@ func _ready() -> void:
 	_build_waterways()
 	_build_ocean()
 	_build_settlements()
+	_build_landmarks()
+	_build_atmosphere()
 	_build_hud()
 	_build_map_overlay()
+	_build_hud_extras()
 	_build_player_panel()
 	_build_player_combat()
 	_build_pause_menu()
@@ -154,9 +165,9 @@ func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = load("res://world/shaders/sky_fantasy.gdshader")
-	sky.sky_material = sky_mat
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = load("res://world/shaders/sky_fantasy.gdshader")
+	sky.sky_material = _sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_256
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -176,8 +187,8 @@ func _build_environment() -> void:
 	env.ssao_enabled = true
 	env.ssao_intensity = 1.6
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.65
-	env.adjustment_contrast = 1.18
+	env.adjustment_saturation = 1.18
+	env.adjustment_contrast = 1.08
 	we.environment = env
 	_environment = env
 	add_child(we)
@@ -318,9 +329,9 @@ func _build_waterways() -> void:
 
 func _build_ocean() -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(26000, 26000)
-	plane.subdivide_width = 24
-	plane.subdivide_depth = 24
+	plane.size = Vector2(18000, 18000)
+	plane.subdivide_width = 128
+	plane.subdivide_depth = 128
 	var mi := MeshInstance3D.new()
 	mi.name = "Oceano"
 	mi.mesh = plane
@@ -334,6 +345,18 @@ func _build_settlements() -> void:
 	settlement_streamer.name = "Assentamentos"
 	add_child(settlement_streamer)
 	settlement_streamer.setup(world_map, camera_rig)
+
+func _build_landmarks() -> void:
+	world_landmarks = WorldLandmarksScript.new()
+	world_landmarks.name = "Marcos"
+	add_child(world_landmarks)
+	world_landmarks.setup(world_map)
+
+func _build_atmosphere() -> void:
+	world_atmosphere = WorldAtmosphereScript.new()
+	world_atmosphere.name = "Atmosfera"
+	add_child(world_atmosphere)
+	world_atmosphere.setup(world_map, camera_rig, _environment, _sun, _sky_mat)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -414,9 +437,29 @@ func _process(delta: float) -> void:
 		Settings.key_label(&"map"), Settings.key_label(&"profile")]
 
 func _build_map_overlay() -> void:
+	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
 	var overlay := MapOverlay.new()
 	add_child(overlay)
-	overlay.setup(world_map, camera_rig)
+	overlay.setup(world_map, camera_rig, _map_texture)
+	overlay.fast_travel_requested.connect(_fast_travel_to)
+
+func _build_hud_extras() -> void:
+	hud_extras = WorldHudExtrasUI.new()
+	hud_extras.name = "HudNavegacao"
+	add_child(hud_extras)
+	hud_extras.setup(world_map, camera_rig, world_atmosphere, _map_texture)
+
+## Viagem rápida para a Waystone de uma capital a partir do mapamundi.
+func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
+	if camera_rig == null or world_map == null:
+		return
+	var dest_x := pos2.x + 11.0
+	var dest_z := pos2.y + 11.0
+	var gh := world_map.get_height(dest_x, dest_z)
+	camera_rig.global_position = Vector3(dest_x, gh + 1.5, dest_z)
+	if player != null:
+		player.velocity = Vector3.ZERO
+	_show_toast("Viagem rápida: " + settlement_name)
 
 func _exit_tree() -> void:
 	_save_profile()

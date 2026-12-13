@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 7
+const CACHE_VERSION := 8
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -16,6 +16,7 @@ var _heights: PackedFloat32Array = PackedFloat32Array()
 var _biome_index: PackedByteArray = PackedByteArray()
 var _colors: PackedColorArray = PackedColorArray()
 var rivers: Array[Dictionary] = []
+var roads: Array[Dictionary] = []
 var lake: Dictionary = {}
 ## Áreas aplainadas (assentamentos): {"center": Vector2, "radius": float}.
 var flat_zones: Array[Dictionary] = []
@@ -36,21 +37,23 @@ func _init(cfg: WorldConfig) -> void:
 	step = config.map_sample_step
 	grid = config.map_grid_size()
 	origin = Vector2(-config.world_width * 0.5, -config.world_depth * 0.5)
-	_warp = _make_noise(config.world_seed, 0.00055, 3, 2.0)
-	_detail = _make_noise(config.world_seed + 7, 0.004, 5, 2.1)
-	_island_noise = _make_noise(config.world_seed + 13, 0.00035, 4, 2.0)
-	_coast_noise = _make_noise(config.world_seed + 21, 0.0018, 3, 2.0)
-	_micro = _make_noise(config.world_seed + 31, 0.09, 3, 2.2)
-	_plain = _make_noise(config.world_seed + 41, 0.0008, 3, 2.0)
+	_warp = _make_noise(config.world_seed, 0.00055, 3, 2.0, 0.50)
+	_detail = _make_noise(config.world_seed + 7, 0.004, 5, 2.1, 0.48)
+	_island_noise = _make_noise(config.world_seed + 13, 0.00035, 4, 2.0, 0.50)
+	_coast_noise = _make_noise(config.world_seed + 21, 0.0018, 3, 2.0, 0.50)
+	_micro = _make_noise(config.world_seed + 31, 0.09, 3, 2.1, 0.45)
+	_plain = _make_noise(config.world_seed + 41, 0.0008, 3, 2.0, 0.50)
 	_define_waterways()
+	_define_roads()
 
-static func _make_noise(p_seed: int, freq: float, octaves: int, gain: float) -> FastNoiseLite:
+static func _make_noise(p_seed: int, freq: float, octaves: int, lacunarity: float, gain: float = 0.5) -> FastNoiseLite:
 	var n := FastNoiseLite.new()
 	n.seed = p_seed
 	n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	n.frequency = freq
 	n.fractal_type = FastNoiseLite.FRACTAL_FBM
 	n.fractal_octaves = octaves
+	n.fractal_lacunarity = lacunarity
 	n.fractal_gain = gain
 	return n
 
@@ -96,6 +99,70 @@ func _define_waterways() -> void:
 	lake = {
 		"centro": Vector2(0, -150), "raio": 420.0, "nivel": 2.0, "profundidade": 10.0,
 	}
+
+## Rede de estradas continentais conectando capitais, vilarejos e o Lago Central.
+func _define_roads() -> void:
+	# Estrada Real: Asmeridios -> Campos de Trigo -> Cais Oeste do Lago Central.
+	roads.append({
+		"nome": "Estrada Real",
+		"largura": 6.5,
+		"cor": Color("#a8916a"),
+		"pontos": PackedVector2Array([
+			Vector2(-3200, 1400), Vector2(-2900, 900), Vector2(-2600, 400),
+			Vector2(-1900, 120), Vector2(-1150, -40), Vector2(-460, -150),
+		]),
+	})
+	# Estrada do Pântano: Campos de Trigo -> Acampamento do Musgo -> Oritio.
+	roads.append({
+		"nome": "Trilha do Pântano",
+		"largura": 5.5,
+		"cor": Color("#6e5d42"),
+		"pontos": PackedVector2Array([
+			Vector2(-2600, 400), Vector2(-2480, -80), Vector2(-2400, -500),
+			Vector2(-2700, -880), Vector2(-3000, -1200),
+		]),
+	})
+	# Estrada Sagrada: Lago Norte -> Elysiania -> Vila da Luz Verde.
+	roads.append({
+		"nome": "Via Élfica",
+		"largura": 5.5,
+		"cor": Color("#9c8f73"),
+		"pontos": PackedVector2Array([
+			Vector2(0, -590), Vector2(-260, -1100), Vector2(-520, -1620),
+			Vector2(-700, -2100), Vector2(-1100, -2420), Vector2(-1500, -2700),
+		]),
+	})
+	# Estrada das Montanhas: Lago Leste -> Eldros -> Mina Profunda -> Samodyr.
+	roads.append({
+		"nome": "Rota da Cordilheira",
+		"largura": 6.0,
+		"cor": Color("#7c7a76"),
+		"pontos": PackedVector2Array([
+			Vector2(450, -150), Vector2(1050, -850), Vector2(1520, -1620),
+			Vector2(1900, -2300), Vector2(2600, -1700), Vector2(2700, -1900),
+			Vector2(3020, -1540), Vector2(3300, -1200),
+		]),
+	})
+	# Estrada das Cinzas: Lago Sul -> Vilarejo de Cinzas -> Forte de Ragnar.
+	roads.append({
+		"nome": "Estrada das Cinzas",
+		"largura": 6.0,
+		"cor": Color("#5d4b44"),
+		"pontos": PackedVector2Array([
+			Vector2(360, 140), Vector2(960, 880), Vector2(1620, 1780),
+			Vector2(2300, 2600), Vector2(2760, 2180), Vector2(3150, 1750),
+		]),
+	})
+	# Estrada do Sul: liga diretamente Asmeridios às Terras Dracônicas cruzando o Rio Aethra.
+	roads.append({
+		"nome": "Estrada do Sul",
+		"largura": 6.0,
+		"cor": Color("#9f8a66"),
+		"pontos": PackedVector2Array([
+			Vector2(-3200, 1400), Vector2(-1800, 1550), Vector2(-360, 1550),
+			Vector2(1050, 2050), Vector2(2300, 2600),
+		]),
+	})
 
 ## Pré-calcula a grade inteira do continente. Chamado uma vez no boot.
 func bake() -> void:
@@ -222,7 +289,82 @@ func _blend_color(x: float, z: float, weights: PackedFloat32Array, h: float) -> 
 		col.b += base.b * weights[k]
 	if h < 4.0:
 		col = col.lerp(Color("#c9b98a"), clampf((4.0 - h) / 4.0, 0.0, 1.0) * 0.55)
+	if h >= 2.2:
+		var road_info := _nearest_road(x, z)
+		var rw: float = float(road_info["width"])
+		var rd: float = float(road_info["dist"])
+		if rd < rw * 1.35:
+			var rt := 1.0 - smoothstep(rw * 0.55, rw * 1.35, rd)
+			var rcol: Color = road_info["color"]
+			col = col.lerp(rcol, rt * 0.85)
 	return col
+
+func _nearest_road(x: float, z: float) -> Dictionary:
+	var p := Vector2(x, z)
+	var best_d := INF
+	var best_w := 6.0
+	var best_col := Color("#a8916a")
+	for road in roads:
+		var pts: PackedVector2Array = road["pontos"]
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var ab := b - a
+			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			var d := p.distance_to(a + ab * t)
+			if d < best_d:
+				best_d = d
+				best_w = float(road["largura"])
+				best_col = road["cor"]
+	return {"dist": best_d, "width": best_w, "color": best_col}
+
+## Verdadeiro se (x, z) cai sobre alguma estrada continental (evita árvores no caminho).
+func is_on_road(x: float, z: float, extra_margin: float = 0.0) -> bool:
+	var info := _nearest_road(x, z)
+	return float(info["dist"]) <= float(info["width"]) + extra_margin
+
+## Cruzamentos reais entre estradas e rios (usados para construir pontes automáticas).
+func road_river_crossings() -> Array[Dictionary]:
+	var crossings: Array[Dictionary] = []
+	for road in roads:
+		var rpts: PackedVector2Array = road["pontos"]
+		for i in range(rpts.size() - 1):
+			var a1 := rpts[i]
+			var a2 := rpts[i + 1]
+			for river in rivers:
+				if StringName(river["tipo"]) == &"magma":
+					continue
+				var wpts: PackedVector2Array = river["pontos"]
+				var wlevels: PackedFloat32Array = river["niveis"]
+				for j in range(wpts.size() - 1):
+					var b1 := wpts[j]
+					var b2 := wpts[j + 1]
+					var hit := _segment_intersect_2d(a1, a2, b1, b2)
+					if hit.has("pos"):
+						var pos: Vector2 = hit["pos"]
+						var tb: float = float(hit["tb"])
+						var rdir := (a2 - a1).normalized()
+						crossings.append({
+							"pos": pos,
+							"dir": rdir,
+							"width": float(river["largura"]),
+							"water_level": lerpf(wlevels[j], wlevels[j + 1], tb),
+							"river_name": String(river["nome"]),
+						})
+	return crossings
+
+static func _segment_intersect_2d(a1: Vector2, a2: Vector2, b1: Vector2, b2: Vector2) -> Dictionary:
+	var r := a2 - a1
+	var s := b2 - b1
+	var denom := r.x * s.y - r.y * s.x
+	if absf(denom) < 0.0001:
+		return {}
+	var qp := b1 - a1
+	var t := (qp.x * s.y - qp.y * s.x) / denom
+	var u := (qp.x * r.y - qp.y * r.x) / denom
+	if t >= 0.0 and t <= 1.0 and u >= 0.0 and u <= 1.0:
+		return {"pos": a1 + r * t, "ta": t, "tb": u}
+	return {}
 
 ## Pesos normalizados de cada bioma em (x, z).
 func biome_weights(x: float, z: float) -> PackedFloat32Array:
@@ -346,6 +488,16 @@ func get_water_level(x: float, z: float) -> float:
 		return 0.0
 	return -INF
 
+## Nível do magma em (x, z) ou -INF fora do Rio de Magma (para dano/risco ambiental).
+func get_magma_level(x: float, z: float) -> float:
+	for river in rivers:
+		if StringName(river["tipo"]) != &"magma":
+			continue
+		var near := _nearest_river(x, z, river)
+		if float(near["dist"]) < float(river["largura"]) * 0.55:
+			return float(near["level"]) - 1.5
+	return -INF
+
 func _nearest_river(x: float, z: float, river: Dictionary) -> Dictionary:
 	var pts: PackedVector2Array = river["pontos"]
 	var levels: PackedFloat32Array = river["niveis"]
@@ -413,8 +565,32 @@ func build_map_image() -> Image:
 			if j + 1 < grid.y and _biome_index[idx + grid.x] != bi:
 				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.62))
 				img.set_pixel(i, j + 1, img.get_pixel(i, j + 1).darkened(0.62))
+	# Desenha rios (água e magma) e estradas continentais no mapamundi.
+	for road in roads:
+		_draw_map_polyline(img, road["pontos"], Color("#d8c399"), 1)
+	for river in rivers:
+		var rcol := Color("#ff6a1a") if StringName(river["tipo"]) == &"magma" else Color("#3ca4d4")
+		_draw_map_polyline(img, river["pontos"], rcol, 2)
 	img.generate_mipmaps()
 	return img
+
+func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color, thickness: int) -> void:
+	for i in range(pts.size() - 1):
+		var a := pts[i]
+		var b := pts[i + 1]
+		var steps := maxi(int(a.distance_to(b) / (step * 0.5)), 2)
+		for s in steps + 1:
+			var p := a.lerp(b, float(s) / float(steps))
+			var px := int((p.x - origin.x) / step)
+			var py := int((p.y - origin.y) / step)
+			for dy in range(-thickness, thickness + 1):
+				for dx in range(-thickness, thickness + 1):
+					if dx * dx + dy * dy > thickness * thickness + 1:
+						continue
+					var ix := px + dx
+					var iy := py + dy
+					if ix >= 0 and ix < grid.x and iy >= 0 and iy < grid.y:
+						img.set_pixel(ix, iy, color)
 
 ## Fator de aplainamento em (x, z): 1.0 dentro de um platô de assentamento,
 ## decaindo suavemente até 0.0 fora da margem de transição.

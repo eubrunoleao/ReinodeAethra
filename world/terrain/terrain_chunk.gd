@@ -66,58 +66,105 @@ func _build_mesh(segs: int) -> ArrayMesh:
 	var origin_x := coord.x * size
 	var origin_z := coord.y * size
 	var cell := size / float(segs)
-	# Amostras de altura com vizinho extra para normais suaves.
+	# Amostras de altura + normais analíticas contínuas entre chunks e LODs.
+	var stride := segs + 1
 	var heights := PackedFloat32Array()
-	heights.resize((segs + 1) * (segs + 1))
-	for j in segs + 1:
-		for i in segs + 1:
-			var wx := origin_x + i * cell
-			var wz := origin_z + j * cell
-			heights[j * (segs + 1) + i] = world_map.get_height(wx, wz)
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	heights.resize(stride * stride)
+	normals.resize(stride * stride)
+	colors.resize(stride * stride)
+	var eps := maxf(cell * 0.5, 2.0)
+	for j in stride:
+		var wz := origin_z + float(j) * cell
+		for i in stride:
+			var wx := origin_x + float(i) * cell
+			var idx := j * stride + i
+			var h := world_map.get_height(wx, wz)
+			heights[idx] = h
+			var n := _normal_at(wx, wz, eps)
+			normals[idx] = n
+			var slope := clampf(1.0 - n.y, 0.0, 1.0) * 1.8
+			colors[idx] = world_map.get_terrain_color(wx, wz, h, clampf(slope, 0.0, 1.0))
+
+	var uv_scale := 0.25
 	for j in segs:
 		for i in segs:
-			var idx := j * (segs + 1) + i
-			var x0 := i * cell
-			var z0 := j * cell
+			var idx := j * stride + i
+			var x0 := float(i) * cell
+			var z0 := float(j) * cell
 			var x1 := x0 + cell
 			var z1 := z0 + cell
-			var h00 := heights[idx]
-			var h10 := heights[idx + 1]
-			var h01 := heights[idx + (segs + 1)]
-			var h11 := heights[idx + (segs + 1) + 1]
+			var i00 := idx
+			var i10 := idx + 1
+			var i01 := idx + stride
+			var i11 := idx + stride + 1
+			var a := Vector3(x0, heights[i00], z0)
+			var b := Vector3(x1, heights[i10], z0)
+			var c := Vector3(x1, heights[i11], z1)
+			var d := Vector3(x0, heights[i01], z1)
 			var wx0 := origin_x + x0
 			var wz0 := origin_z + z0
-			_add_quad(st, Vector3(x0, h00, z0), Vector3(x1, h10, z0),
-				Vector3(x1, h11, z1), Vector3(x0, h01, z1),
-				wx0, wz0, cell, h00, h10, h01)
-	st.generate_normals()
+			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
+			_emit_vertex(st, b, normals[i10], colors[i10], Vector2(wx0 + cell, wz0) * uv_scale)
+			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
+			_emit_vertex(st, a, normals[i00], colors[i00], Vector2(wx0, wz0) * uv_scale)
+			_emit_vertex(st, c, normals[i11], colors[i11], Vector2(wx0 + cell, wz0 + cell) * uv_scale)
+			_emit_vertex(st, d, normals[i01], colors[i01], Vector2(wx0, wz0 + cell) * uv_scale)
+
+	# Saias (skirts) nas 4 bordas: eliminam rachaduras T-junction entre chunks de LODs diferentes.
+	var skirt_drop := 12.0
+	for i in segs:
+		var x0 := float(i) * cell
+		var x1 := x0 + cell
+		# Borda Norte (z = 0, normal -Z)
+		var n0 := i
+		var n1 := i + 1
+		_add_skirt_quad(st, Vector3(x1, heights[n1], 0.0), Vector3(x0, heights[n0], 0.0),
+			normals[n1], normals[n0], colors[n1], colors[n0], skirt_drop)
+		# Borda Sul (z = size, normal +Z)
+		var s0 := segs * stride + i
+		var s1 := s0 + 1
+		_add_skirt_quad(st, Vector3(x0, heights[s0], size), Vector3(x1, heights[s1], size),
+			normals[s0], normals[s1], colors[s0], colors[s1], skirt_drop)
+	for j in segs:
+		var z0 := float(j) * cell
+		var z1 := z0 + cell
+		# Borda Oeste (x = 0, normal -X)
+		var w0 := j * stride
+		var w1 := (j + 1) * stride
+		_add_skirt_quad(st, Vector3(0.0, heights[w0], z0), Vector3(0.0, heights[w1], z1),
+			normals[w0], normals[w1], colors[w0], colors[w1], skirt_drop)
+		# Borda Leste (x = size, normal +X)
+		var e0 := j * stride + segs
+		var e1 := (j + 1) * stride + segs
+		_add_skirt_quad(st, Vector3(size, heights[e1], z1), Vector3(size, heights[e0], z0),
+			normals[e1], normals[e0], colors[e1], colors[e0], skirt_drop)
+
+	st.index()
 	return st.commit()
 
-func _add_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3,
-		wx: float, wz: float, s: float, ha: float, hb: float, hd: float) -> void:
-	# Duas triângulos (a, b, c) e (a, c, d), com cores pintadas por vértice.
-	var slope := _slope_of(ha, hb, hd, s)
-	var ca := world_map.get_terrain_color(wx, wz, ha, slope)
-	var cb := world_map.get_terrain_color(wx + s, wz, hb, slope)
-	var cd := world_map.get_terrain_color(wx, wz + s, hd, slope)
-	var cc := world_map.get_terrain_color(wx + s, wz + s, minf(hb, hd), slope)
-	var uv_scale := 0.25
-	_colored_vertex(st, a, ca, Vector2(wx, wz) * uv_scale)
-	_colored_vertex(st, b, cb, Vector2(wx + s, wz) * uv_scale)
-	_colored_vertex(st, c, cc, Vector2(wx + s, wz + s) * uv_scale)
-	_colored_vertex(st, a, ca, Vector2(wx, wz) * uv_scale)
-	_colored_vertex(st, c, cc, Vector2(wx + s, wz + s) * uv_scale)
-	_colored_vertex(st, d, cd, Vector2(wx, wz + s) * uv_scale)
+func _normal_at(wx: float, wz: float, eps: float) -> Vector3:
+	var hx := world_map.get_height(wx + eps, wz) - world_map.get_height(wx - eps, wz)
+	var hz := world_map.get_height(wx, wz + eps) - world_map.get_height(wx, wz - eps)
+	return Vector3(-hx, 2.0 * eps, -hz).normalized()
 
-func _colored_vertex(st: SurfaceTool, v: Vector3, c: Color, uv: Vector2) -> void:
+func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2) -> void:
+	st.set_normal(n)
 	st.set_color(c)
 	st.set_uv(uv)
 	st.add_vertex(v)
 
-func _slope_of(ha: float, hb: float, hd: float, s: float) -> float:
-	var dx := (hb - ha) / s
-	var dz := (hd - ha) / s
-	return clampf(sqrt(dx * dx + dz * dz), 0.0, 1.0)
+func _add_skirt_quad(st: SurfaceTool, p0: Vector3, p1: Vector3,
+		n0: Vector3, n1: Vector3, c0: Color, c1: Color, drop: float) -> void:
+	var b0 := Vector3(p0.x, p0.y - drop, p0.z)
+	var b1 := Vector3(p1.x, p1.y - drop, p1.z)
+	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
+	_emit_vertex(st, p1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, p0, n0, c0, Vector2.ZERO)
+	_emit_vertex(st, b1, n1, c1, Vector2.ZERO)
+	_emit_vertex(st, b0, n0, c0, Vector2.ZERO)
 
 func _build_collision() -> void:
 	# Colisão só onde o jogador pode chegar (chunks próximos), em resolução

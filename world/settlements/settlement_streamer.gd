@@ -6,8 +6,9 @@ extends Node3D
 
 var world_map: WorldMap
 var target: Node3D
-var load_radius := 700.0
-var unload_radius := 900.0
+## Mantido abaixo do raio de colisão do terreno (576 m) para NPCs nunca caírem no vazio.
+var load_radius := 520.0
+var unload_radius := 680.0
 var max_active := 2
 
 var _defs: Array[Dictionary] = []
@@ -24,6 +25,7 @@ var _shadow_overrides: Dictionary = {}  # instance id -> cast_shadow original
 const NATURE := "res://assets/packs/nature_stylized/glTF/"
 const NATURE_ULT := "res://assets/packs/nature_ultimate/glTF/"
 const BESTIARY := "res://assets/packs/bestiary/GLB/"
+const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 
 func setup(map: WorldMap, p_target: Node3D) -> void:
 	world_map = map
@@ -117,6 +119,7 @@ func _spawn(def: Dictionary) -> void:
 	for c in ctx["colliders"]:
 		_add_collider(root, c)
 	_spawn_npcs(root, def, rng, 15.0 if def["tipo"] == "capital" else 8.0)
+	_spawn_guards(root, def, rng)
 	_spawn_monsters(root, def, rng, float(def["raio"]))
 	_active[def["id"]] = root
 	if _shadow_quality != 2:
@@ -711,7 +714,40 @@ func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaz
 		# Instanciação cara (esqueleto + bibliotecas de animação): feita em
 		# fila, um NPC por frame, para não travar o streaming do terreno.
 		_npc_queue.append({"root": root, "path": path, "pos": Vector3(nx, y, nz),
-			"wander": 8.0, "raca": raca})
+			"wander": 8.0, "raca": raca, "guard": false, "facing": 0.0})
+
+## Guardas posicionados nos acessos/portões das cidades (campo "guarda" do catálogo).
+func _spawn_guards(root: Node3D, def: Dictionary, rng: RandomNumberGenerator) -> void:
+	var count: int = int(def.get("guarda", 0))
+	if count <= 0:
+		return
+	var raca: String = String(def["raca"])
+	var rad: float = float(def["raio"])
+	var is_human_cap := (StringName(def["raca"]) == &"humano" and String(def["tipo"]) == "capital")
+	var post_r := (rad * cos(PI * 0.25) - 4.0) if is_human_cap else (rad * 0.60)
+	for i in count:
+		var genero := "masculino" if rng.randf() < 0.7 else "feminino"
+		var path := SettlementData.character_path(raca, genero)
+		if not ResourceLoader.exists(path):
+			continue
+		var a := TAU * float(i) / float(maxi(count, 1))
+		var gx := cos(a) * post_r
+		var gz := sin(a) * post_r
+		if is_human_cap:
+			# Flanqueia os 4 portões cardeais (3,2 m para o lado da rua).
+			var gate_a := TAU * float(i % 4) / 4.0
+			var side_sign := 1.0 if i < 4 else -1.0
+			var fwd := Vector2(cos(gate_a), sin(gate_a))
+			var side := Vector2(-fwd.y, fwd.x)
+			var gp := fwd * post_r + side * (3.2 * side_sign)
+			gx = gp.x
+			gz = gp.y
+			a = gate_a
+		var gy := world_map.get_height(root.position.x + gx, root.position.z + gz) - root.position.y + 1.0
+		_npc_queue.append({
+			"root": root, "path": path, "pos": Vector3(gx, gy, gz),
+			"wander": 0.0, "raca": raca, "guard": true, "facing": atan2(cos(a), sin(a)),
+		})
 
 func _process_npc_queue() -> void:
 	if _npc_queue.is_empty():
@@ -724,29 +760,46 @@ func _process_npc_queue() -> void:
 	var npc: CharacterBody3D = load(task["path"]).instantiate()
 	npc.position = task["pos"]
 	npc.set_script(load("res://world/npc/wanderer.gd"))
-	npc.wander_radius = task["wander"]
+	npc.wander_radius = float(task["wander"])
 	npc.race_id = task["raca"]
+	npc.is_guard = bool(task.get("guard", false))
+	npc.guard_facing = float(task.get("facing", 0.0))
 	root.add_child(npc)
 
+## Monstros vivos de combate na zona externa de cada território (fora da zona segura).
+const BIOME_MONSTERS := {
+	&"humano":     {"species": "Puglin", "name": "Puglin Saqueador", "variant": 1, "min_lv": 2,  "max_lv": 4,  "xp": 30},
+	&"orc":        {"species": "Puglin", "name": "Puglin do Pântano", "variant": 2, "min_lv": 5,  "max_lv": 8,  "xp": 45},
+	&"elfo":       {"species": "Imp",    "name": "Diabrete Silvestre", "variant": 2, "min_lv": 8,  "max_lv": 12, "xp": 60},
+	&"anao":       {"species": "Puglin", "name": "Puglin da Serra", "variant": 3, "min_lv": 12, "max_lv": 16, "xp": 75},
+	&"sombrio":    {"species": "Imp",    "name": "Diabrete do Véu", "variant": 1, "min_lv": 16, "max_lv": 20, "xp": 95},
+	&"draconiano": {"species": "Imp",    "name": "Diabrete de Magma", "variant": 3, "min_lv": 20, "max_lv": 25, "xp": 120},
+}
+
 func _spawn_monsters(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, radius: float) -> void:
-	var raca: StringName = def["raca"]
-	if raca != &"sombrio" and raca != &"draconiano":
-		return
-	var monster := "Imp" if raca == &"sombrio" else "Puglin"
-	var path := BESTIARY + monster + ".glb"
+	var raca: StringName = StringName(def["raca"])
+	var info: Dictionary = BIOME_MONSTERS.get(raca, BIOME_MONSTERS[&"humano"])
+	var species: String = String(info["species"])
+	var path := BESTIARY + species + ".glb"
 	if not AssetLoader.exists(path):
 		return
-	for i in 2:
-		var scene := AssetLoader.load_scene(path)
-		if scene == null:
-			continue
-		var node: Node3D = scene.instantiate()
-		var a := rng.randf() * TAU
-		var r := radius * rng.randf_range(0.65, 0.95)
+	var total := 5 if String(def["tipo"]) == "capital" else 3
+	for i in total:
+		var a := TAU * float(i) / float(total) + rng.randf_range(-0.35, 0.35)
+		# Patrulhas ficam do lado de fora da cidade (1,22× a 1,55× do raio).
+		var r := radius * rng.randf_range(1.22, 1.55)
 		var nx := cos(a) * r
 		var nz := sin(a) * r
-		node.position = Vector3(nx, world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 0.1, nz)
-		root.add_child(node)
+		var wx := root.position.x + nx
+		var wz := root.position.z + nz
+		var gh := world_map.get_height(wx, wz)
+		if gh < 2.2:
+			continue
+		var lv := rng.randi_range(int(info["min_lv"]), int(info["max_lv"]))
+		var m := WorldMonsterScript.new()
+		m.position = Vector3(nx, gh - root.position.y + 0.3, nz)
+		m.setup_monster(species, String(info["name"]), int(info["variant"]), lv, world_map, int(info["xp"]))
+		root.add_child(m)
 
 func _despawn(id: String) -> void:
 	var node: Node3D = _active.get(id)
