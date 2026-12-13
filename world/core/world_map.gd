@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 6
+const CACHE_VERSION := 7
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -55,30 +55,31 @@ static func _make_noise(p_seed: int, freq: float, octaves: int, gain: float) -> 
 	return n
 
 func _define_waterways() -> void:
-	# Rio maior: nasce nas montanhas anãs, cruza o lago central e segue ao mar sul.
+	# Rio maior: nasce nas montanhas anãs (fora das muralhas de Eldros),
+	# cruza o lago central e segue ao mar sul.
 	rivers.append({
 		"nome": "Rio Aethra",
 		"pontos": PackedVector2Array([
-			Vector2(1900, -2350), Vector2(1250, -1850), Vector2(700, -1250),
+			Vector2(1780, -2180), Vector2(1250, -1850), Vector2(700, -1250),
 			Vector2(250, -650), Vector2(0, -150), Vector2(-180, 500),
 			Vector2(-320, 1200), Vector2(-420, 2100), Vector2(-520, 3100)]),
 		"niveis": PackedFloat32Array([160, 110, 70, 35, 2, 2, 2, 1, 0]),
 		"largura": 26.0, "profundidade": 8.0, "tipo": &"agua",
 	})
-	# Rio do pântano: drena a bacia orc ao mar oeste.
+	# Rio do pântano: passa ao lado de Oritio e drena a bacia orc ao mar oeste.
 	rivers.append({
 		"nome": "Rio Pantanoso",
 		"pontos": PackedVector2Array([
-			Vector2(-1200, -900), Vector2(-2100, -1000), Vector2(-3000, -1150),
+			Vector2(-1200, -900), Vector2(-2100, -980), Vector2(-3000, -1010),
 			Vector2(-3800, -1050), Vector2(-4600, -1300), Vector2(-5200, -1500)]),
 		"niveis": PackedFloat32Array([12, 5, 2, 1, 0, 0]),
 		"largura": 34.0, "profundidade": 5.0, "tipo": &"agua",
 	})
-	# Rio élfico: da floresta sagrada ao lago.
+	# Rio élfico: margeia Elysiania e segue da floresta sagrada ao lago.
 	rivers.append({
 		"nome": "Rio Sagrado",
 		"pontos": PackedVector2Array([
-			Vector2(-900, -3000), Vector2(-750, -2200), Vector2(-500, -1400),
+			Vector2(-920, -3000), Vector2(-890, -2150), Vector2(-640, -1400),
 			Vector2(-280, -700), Vector2(0, -150)]),
 		"niveis": PackedFloat32Array([90, 60, 30, 8, 2]),
 		"largura": 18.0, "profundidade": 6.0, "tipo": &"agua",
@@ -99,10 +100,11 @@ func _define_waterways() -> void:
 ## Pré-calcula a grade inteira do continente. Chamado uma vez no boot.
 func bake() -> void:
 	# Nível-base de cada área aplainada, medido antes do aplainamento.
+	# Garante altitude mínima acima do nível do mar para assentamentos estáveis.
 	_zone_levels.resize(flat_zones.size())
 	for i in flat_zones.size():
 		var c: Vector2 = flat_zones[i]["center"]
-		_zone_levels[i] = _raw_height(c.x, c.y, biome_weights(c.x, c.y))
+		_zone_levels[i] = maxf(_raw_height(c.x, c.y, biome_weights(c.x, c.y)), 2.5)
 	var total := grid.x * grid.y
 	_heights.resize(total)
 	_biome_index.resize(total)
@@ -125,10 +127,19 @@ func bake() -> void:
 			_colors[idx] = _blend_color(x, z, weights, h)
 	_post_bake_pass()
 
-## Caminho do cache do mapa (por seed e dimensões).
+## Caminho do cache do mapa (por seed, dimensões e assinatura dos platôs).
 func cache_path() -> String:
-	return "user://aethra_map_v%d_%d_%dx%d.bin" % [
-		CACHE_VERSION, config.world_seed, int(config.world_width), int(config.world_depth)]
+	var zsig := _flat_zones_hash()
+	return "user://aethra_map_v%d_%d_%dx%d_%x.bin" % [
+		CACHE_VERSION, config.world_seed, int(config.world_width), int(config.world_depth), zsig]
+
+func _flat_zones_hash() -> int:
+	var parts: PackedStringArray = []
+	for z in flat_zones:
+		var c: Vector2 = z["center"]
+		var r: float = float(z["radius"])
+		parts.append("%.1f,%.1f,%.1f" % [c.x, c.y, r])
+	return hash("|".join(parts)) & 0x7FFFFFFF
 
 func save_cache(path: String = "") -> bool:
 	var p := path if path != "" else cache_path()
@@ -172,13 +183,18 @@ func load_cache(path: String = "") -> bool:
 	return true
 
 func _post_bake_pass() -> void:
-	# Suaviza apenas a transição terra/mar para evitar degraus na costa.
+	# Suaviza apenas a transição terra/mar para evitar degraus na costa,
+	# sem deformar platôs de assentamento (ex.: vilas baixas no pântano).
 	var tmp := _heights.duplicate()
 	for j in range(1, grid.y - 1):
+		var z := origin.y + j * step
 		for i in range(1, grid.x - 1):
 			var idx := j * grid.x + i
 			var h := tmp[idx]
 			if h > SEA_FLOOR + 4.0 and h < 12.0:
+				var x := origin.x + i * step
+				if flat_zone_factor(x, z) > 0.01:
+					continue
 				var s := 0.0
 				for dj in range(-1, 2):
 					for di in range(-1, 2):
@@ -400,12 +416,42 @@ func build_map_image() -> Image:
 	img.generate_mipmaps()
 	return img
 
-## Altura interpolada (bilinear) em coordenadas de mundo, com micro-relevo.
+## Fator de aplainamento em (x, z): 1.0 dentro de um platô de assentamento,
+## decaindo suavemente até 0.0 fora da margem de transição.
+func flat_zone_factor(x: float, z: float) -> float:
+	var best := 0.0
+	var p := Vector2(x, z)
+	for i in flat_zones.size():
+		var zc: Vector2 = flat_zones[i]["center"]
+		var radius: float = float(flat_zones[i]["radius"])
+		var d := p.distance_to(zc)
+		if d <= radius:
+			return 1.0
+		if d < radius * 1.45:
+			var t := 1.0 - smoothstep(radius, radius * 1.45, d)
+			best = maxf(best, t)
+	return best
+
+## Verdadeiro se (x, z) cai na área construída de algum assentamento
+## (usado pelo ChunkManager para não gerar árvores/grama dentro das cidades).
+func is_in_settlement(x: float, z: float) -> bool:
+	var p := Vector2(x, z)
+	for i in flat_zones.size():
+		var zc: Vector2 = flat_zones[i]["center"]
+		var clear_r: float = float(flat_zones[i].get("clear_radius", flat_zones[i]["radius"]))
+		if p.distance_to(zc) <= clear_r:
+			return true
+	return false
+
+## Altura interpolada (bilinear) em coordenadas de mundo, com micro-relevo
+## zerado dentro dos platôs de assentamento para não enterrar ruas nem flutuar casas.
 func get_height(x: float, z: float) -> float:
 	var h := _sample_heights(x, z)
 	if h > 1.0:
-		var land := smoothstep(1.0, 8.0, h)
-		h += _micro.get_noise_2d(x * 0.08, z * 0.08) * 0.35 * land
+		var flat := flat_zone_factor(x, z)
+		if flat < 0.999:
+			var land := smoothstep(1.0, 8.0, h)
+			h += _micro.get_noise_2d(x * 0.08, z * 0.08) * 0.35 * land * (1.0 - flat)
 	return h
 
 func _sample_heights(x: float, z: float) -> float:

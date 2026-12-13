@@ -149,6 +149,8 @@ func _build_scatter(chunk: TerrainChunk, lod: int, dist: float) -> void:
 			var lz := rng.randf() * config.chunk_size
 			var wx := chunk.position.x + lx
 			var wz := chunk.position.z + lz
+			if world_map.is_in_settlement(wx, wz):
+				continue
 			var h := world_map.get_height(wx, wz)
 			if h < 2.5:
 				continue

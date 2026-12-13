@@ -71,9 +71,15 @@ func _spawn(def: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(String(def["id"]))
 	var ctx := {
-		"root": root, "placements": [], "colliders": [], "rng": rng,
-		"radius": float(def["raio"]), "capital": def["tipo"] == "capital",
-		"raca": def["raca"], "style": String(def.get("kit", "medieval")),
+		"root": root,
+		"placements": [],
+		"colliders": [],
+		"occupied": [],
+		"rng": rng,
+		"radius": float(def["raio"]),
+		"capital": def["tipo"] == "capital",
+		"raca": def["raca"],
+		"style": String(def.get("kit", "medieval")),
 	}
 	match StringName(def["raca"]):
 		&"humano": _compose_human(ctx)
@@ -82,15 +88,30 @@ func _spawn(def: Dictionary) -> void:
 		&"anao": _compose_dwarf(ctx)
 		&"draconiano": _compose_dragon(ctx)
 		&"sombrio": _compose_shadow(ctx)
-	# Tochas iluminando as entradas e o centro das capitais.
+	# Tochas iluminando as entradas internas e o entorno da praça nas capitais.
 	if ctx["capital"]:
 		var light_color := _race_light(ctx["raca"])
-		for i in 4:
-			var a := TAU * i / 4.0
-			var torch_r := float(ctx["radius"]) * 0.88
-			_torch(ctx, cos(a) * torch_r, sin(a) * torch_r, light_color)
-		_torch(ctx, 0.0, -float(ctx["radius"]) * 0.5, light_color)
-		if ctx["raca"] != &"humano":
+		var rad: float = float(ctx["radius"])
+		if ctx["raca"] == &"humano":
+			# Muralha quadrada rotacionada 45°: portões no apótema r * cos(45°).
+			var apothem := rad * cos(PI * 0.25)
+			var torch_r := apothem - 5.0
+			for i in 4:
+				var a := TAU * float(i) / 4.0
+				var fwd := Vector2(cos(a), sin(a))
+				var side := Vector2(-fwd.y, fwd.x)
+				var tp := fwd * torch_r + side * 3.4
+				_torch(ctx, tp.x, tp.y, light_color)
+			_torch(ctx, 4.5, -16.5, light_color)
+		else:
+			var torch_r := rad * 0.68
+			for i in 4:
+				var a := TAU * float(i) / 4.0 + 0.35
+				var tx := cos(a) * torch_r
+				var tz := sin(a) * torch_r
+				if _is_clear(ctx, tx, tz, 1.2):
+					_torch(ctx, tx, tz, light_color)
+			_torch(ctx, 0.0, -14.0, light_color)
 			_market(ctx, 18.0)
 	_batch(root, ctx["placements"])
 	for c in ctx["colliders"]:
@@ -102,7 +123,7 @@ func _spawn(def: Dictionary) -> void:
 		_apply_shadow_to_node(root, _shadow_quality)
 	print("AETHRA_SETTLE %s: %d colocacoes em %d ms" % [def["id"], (ctx["placements"] as Array).size(), Time.get_ticks_msec() - t_start])
 
-# --- Auxiliares de composição -------------------------------------------------
+# --- Auxiliares de composição e ocupação espacial -----------------------------
 
 func _ground(ctx: Dictionary, x: float, z: float) -> float:
 	var root: Node3D = ctx["root"]
@@ -112,46 +133,138 @@ func _ground(ctx: Dictionary, x: float, z: float) -> float:
 func _ground_fn(ctx: Dictionary) -> Callable:
 	return func(x: float, z: float) -> float: return _ground(ctx, x, z)
 
+func _reserve(ctx: Dictionary, x: float, z: float, radius: float) -> void:
+	(ctx["occupied"] as Array).append({"pos": Vector2(x, z), "r": radius})
+
+func _is_clear(ctx: Dictionary, x: float, z: float, radius: float, avoid_cross_roads: bool = false) -> bool:
+	if avoid_cross_roads:
+		# Corredor das 4 ruas cardeais (largura 4 m + passeio).
+		if absf(x) < 3.5 + radius or absf(z) < 3.5 + radius:
+			return false
+	var p := Vector2(x, z)
+	for item in ctx["occupied"]:
+		var o: Dictionary = item
+		var op: Vector2 = o["pos"]
+		var orad: float = float(o["r"])
+		if p.distance_to(op) < orad + radius:
+			return false
+	return true
+
+## Tenta posicionar uma casa em um anel sem sobrepor praça, ruas ou outras casas.
+func _try_place_house(ctx: Dictionary, base_angle: float, r_min: float, r_max: float,
+		style: String, variant: int, avoid_cross_roads: bool = false,
+		stilt: bool = false, out_pos: Array = []) -> bool:
+	var rng: RandomNumberGenerator = ctx["rng"]
+	var fp := HouseFactory.house_footprint(variant)
+	# Raio de folga cobre a diagonal da casa (fp * 0.71) + passagem entre vizinhos.
+	var clearance := fp * 0.72 + 1.4
+	for attempt in 18:
+		var spread := 0.14 if attempt == 0 else 0.35 + float(attempt) * 0.08
+		var a := base_angle + rng.randf_range(-spread, spread)
+		var r := rng.randf_range(r_min, maxf(r_max, r_min + 0.5))
+		var hx := cos(a) * r
+		var hz := sin(a) * r
+		if not _is_clear(ctx, hx, hz, clearance, avoid_cross_roads):
+			continue
+		var facing := atan2(-hx, -hz)
+		if stilt:
+			_stilt_house(ctx, hx, hz, facing, variant)
+		else:
+			_house(ctx, hx, hz, facing, style, variant)
+		_reserve(ctx, hx, hz, clearance)
+		out_pos.append(Vector3(hx, 0.0, hz))
+		return true
+	return false
+
 func _house(ctx: Dictionary, x: float, z: float, facing: float, style: String, variant: int, lift := 0.0) -> AABB:
 	var p := Vector3(x, _ground(ctx, x, z) + lift, z)
 	var placements: Array = ctx["placements"]
-	return HouseFactory.build_house(placements, p, facing, style, variant, ctx["colliders"])
+	return HouseFactory.build_house(placements, p, facing, style, variant, ctx["colliders"], _ground_fn(ctx), lift)
 
-## Prop com colisão coerente com o volume visível.
+## Prop apoiado sobre o chão com colisão alinhada ao volume visível.
 func _prop(ctx: Dictionary, piece: String, x: float, z: float, rot: float) -> void:
-	var p := Vector3(x, _ground(ctx, x, z) + 0.2, z)
-	HouseFactory.place(ctx["placements"], piece, p, rot)
+	var g := _ground(ctx, x, z) + 0.04
+	var p := Vector3(x, g, z)
+	HouseFactory.place_grounded(ctx["placements"], piece, p, rot)
 	var m := HouseFactory.metrics(piece)
 	var size: Vector3 = m["size"]
+	var ctr: Vector3 = m["center"]
+	var min_y: float = (m["min"] as Vector3).y
+	var c_local := Vector3(ctr.x, (ctr.y - min_y), ctr.z)
+	var basis := Basis(Vector3.UP, rot)
 	ctx["colliders"].append({
-		"tipo": "box", "pos": p + Vector3(0, size.y * 0.5, 0),
-		"size": Vector3(maxf(size.x, 0.4), size.y, maxf(size.z, 0.4)), "rot": rot,
+		"tipo": "box",
+		"pos": p + basis * c_local,
+		"size": Vector3(maxf(size.x, 0.4), size.y, maxf(size.z, 0.4)),
+		"rot": rot,
 	})
+	_reserve(ctx, x, z, maxf(size.x, size.z) * 0.55 + 0.5)
 
+## Palafita orc: casa elevada 1,0 m sobre postes verticais reais afundados no
+## terreno, com escada de madeira ligando a porta diretamente ao solo.
 func _stilt_house(ctx: Dictionary, x: float, z: float, facing: float, variant: int) -> void:
-	var lift := 1.1
+	var lift := 1.0
 	var box := _house(ctx, x, z, facing, "rustico", variant, lift)
 	var placements: Array = ctx["placements"]
-	var g := _ground(ctx, x, z)
-	var sup := HouseFactory.metrics("Prop_Support")
-	var sup_h: float = (sup["size"] as Vector3).y
+	var basis := Basis(Vector3.UP, facing)
+	var n := 2 + (variant % 2)
+	var half := float(n) * HouseFactory.WALL_W * 0.5
+	var g_max := _ground(ctx, x, z)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			var c := Vector3(x, g, z) + Basis(Vector3.UP, facing) * Vector3(sx * box.size.x * 0.38, 0, sz * box.size.z * 0.38)
-			HouseFactory.place(placements, "Prop_Support", Vector3(c.x, g + lift - sup_h * 0.5, c.z), facing)
-	# Passarela de madeira até a praça.
-	HouseFactory.place(placements, "Floor_WoodDark", Vector3(x * 0.6, g + lift * 0.6, z * 0.6), facing)
+			var cp := Vector3(x, 0.0, z) + basis * Vector3(sx * half, 0.0, sz * half)
+			g_max = maxf(g_max, _ground(ctx, cp.x, cp.z))
+	var floor_y := g_max + lift
+	# Postes verticais (Corner_ExteriorWide_Wood, 3 m de altura) descendo do piso ao solo.
+	var post_offs: Array[Vector2] = [
+		Vector2(-half + 0.25, -half + 0.25),
+		Vector2(half - 0.25, -half + 0.25),
+		Vector2(-half + 0.25, half - 0.25),
+		Vector2(half - 0.25, half - 0.25),
+	]
+	if n >= 3:
+		post_offs.append(Vector2(0.0, 0.0))
+	for po in post_offs:
+		var wp := Vector3(x, floor_y - 2.95, z) + basis * Vector3(po.x, 0.0, po.y)
+		HouseFactory.place(placements, "Corner_ExteriorWide_Wood", wp, facing)
+	# Escada de madeira (y = -0.20..+1.00) alinhada exatamente à porta da palafita.
+	var door_ix := n >> 1
+	var door_cx := -half + HouseFactory.WALL_W * (float(door_ix) + 0.5)
+	var stair_p := Vector3(x, g_max, z) + basis * Vector3(door_cx, 0.0, half + 1.0)
+	HouseFactory.place(placements, "Stairs_Exterior_Straight", stair_p, facing)
+	# Degraus de colisão para subir suavemente até o piso elevado.
+	ctx["colliders"].append({
+		"tipo": "box",
+		"pos": Vector3(x, g_max + 0.25, z) + basis * Vector3(door_cx, 0.0, half + 1.45),
+		"size": Vector3(1.9, 0.5, 1.0),
+		"rot": facing,
+	})
+	ctx["colliders"].append({
+		"tipo": "box",
+		"pos": Vector3(x, g_max + 0.50, z) + basis * Vector3(door_cx, 0.0, half + 0.55),
+		"size": Vector3(1.9, 1.0, 1.0),
+		"rot": facing,
+	})
+	var _unused := box
 
 func _nature_ring(ctx: Dictionary, species: Array, count: int, r_min: float, r_max: float,
-		s_min := 0.8, s_max := 1.4) -> void:
+		s_min := 0.8, s_max := 1.4, avoid_cross_roads: bool = false) -> void:
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	for i in count:
+	var placed := 0
+	var max_tries := count * 6
+	for _attempt in max_tries:
+		if placed >= count:
+			break
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(r_min, r_max)
 		var x := cos(a) * r
 		var z := sin(a) * r
 		var sp: String = String(species[rng.randi() % species.size()])
+		var is_solid := sp.begins_with("Rock") or sp.contains("Tree") or sp.begins_with("Pine")
+		var clear_r := 2.4 if is_solid else 0.9
+		if not _is_clear(ctx, x, z, clear_r, avoid_cross_roads):
+			continue
 		var path := NATURE + sp + ".gltf"
 		if not AssetLoader.exists(path):
 			path = NATURE_ULT + sp + ".gltf"
@@ -159,6 +272,10 @@ func _nature_ring(ctx: Dictionary, species: Array, count: int, r_min: float, r_m
 		var g := _ground(ctx, x, z)
 		HouseFactory.place_nature(placements, path, Vector3(x, g, z), rng.randf() * TAU, s)
 		_add_flora_collider(ctx, sp, x, z, g, s)
+		if is_solid:
+			_reserve(ctx, x, z, 1.8 * s)
+		placed += 1
+
 ## Árvores e rochas do assentamento são sólidas; arbustos e flores não.
 func _add_flora_collider(ctx: Dictionary, species: String, x: float, z: float, g: float, s: float) -> void:
 	var radius := 0.0
@@ -184,7 +301,7 @@ func _add_light(ctx: Dictionary, color: Color, energy: float) -> void:
 	light.light_color = color
 	light.light_energy = energy
 	light.omni_range = 26.0
-	light.position = Vector3(0, 7, 0)
+	light.position = Vector3(0.0, _ground(ctx, 0.0, 0.0) + 7.0, 0.0)
 	light.shadow_enabled = false
 	ctx["root"].add_child(light)
 
@@ -197,10 +314,12 @@ func _race_light(raca: StringName) -> Color:
 		&"sombrio": return Color(0.65, 0.35, 1.0)
 		_: return Color(1.0, 0.9, 0.7)
 
-## Tocha: mastro de madeira, orbe luminoso e luz colorida.
+## Tocha: poste vertical de madeira plantado no solo + orbe apoiado no topo.
 func _torch(ctx: Dictionary, x: float, z: float, color: Color) -> void:
 	var g := _ground(ctx, x, z)
-	HouseFactory.place(ctx["placements"], "Prop_Support", Vector3(x, g, z), 0.0)
+	# Corner_Exterior_Wood tem altura 3,0 m; escala Y = 0,80 -> 2,40 m (-0,20..+2,20 m).
+	HouseFactory.place_scaled_xyz(ctx["placements"], "Corner_Exterior_Wood",
+		Vector3(x, g - 0.20, z), 0.0, Vector3(0.75, 0.80, 0.75))
 	var orb := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.18
@@ -213,34 +332,35 @@ func _torch(ctx: Dictionary, x: float, z: float, color: Color) -> void:
 	mat.emission = color
 	mat.emission_energy_multiplier = 3.0
 	orb.material_override = mat
-	orb.position = Vector3(x, g + 2.2, z)
+	orb.position = Vector3(x, g + 2.28, z)
 	ctx["root"].add_child(orb)
 	var light := OmniLight3D.new()
 	light.light_color = color
 	light.light_energy = 1.3
 	light.omni_range = 15.0
 	light.shadow_enabled = false
-	light.position = Vector3(x, g + 2.4, z)
+	light.position = Vector3(x, g + 2.45, z)
 	ctx["root"].add_child(light)
 
-## Mercado circular de bancas e carroças ao redor da praça.
+## Mercado circular de bancas e carroças ao redor da praça (sem sobreposição).
 func _market(ctx: Dictionary, ring: float) -> void:
-	for i in 10:
-		var a := TAU * i / 10.0 + 0.3
+	var pieces := ["Prop_Crate", "Prop_Wagon", "Prop_Crate"]
+	for i in 8:
+		var a := TAU * float(i) / 8.0 + 0.3
 		var x := cos(a) * ring
 		var z := sin(a) * ring
-		var pieces := ["Prop_Crate", "Prop_Wagon", "Prop_Crate"]
-		_prop(ctx, pieces[i % pieces.size()], x, z, a)
+		if _is_clear(ctx, x, z, 2.2):
+			_prop(ctx, pieces[i % pieces.size()], x, z, a)
 
 ## Passarela de madeira assentada no terreno (sem flutuar).
 func _boardwalk(ctx: Dictionary, a: Vector3, b: Vector3) -> void:
-	var length := a.distance_to(b)
+	var length := Vector2(b.x - a.x, b.z - a.z).length()
 	if length < 1.0:
 		return
-	var steps := int(length / 2.0)
+	var steps := maxi(ceili(length / 2.0), 1)
 	var rot := atan2(b.x - a.x, b.z - a.z)
 	for i in steps:
-		var t := (i + 0.5) / steps
+		var t := (float(i) + 0.5) / float(steps)
 		var p := a.lerp(b, t)
 		var g := _ground(ctx, p.x, p.z)
 		HouseFactory.place(ctx["placements"], "Floor_WoodDark", Vector3(p.x, g + 0.05, p.z), rot)
@@ -254,52 +374,71 @@ func _compose_human(ctx: Dictionary) -> void:
 	var plaza_r := 15.0 if capital else 8.0
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	HouseFactory.build_plaza(placements, Vector3(0, 0, 0), plaza_r, ctx["colliders"], _ground_fn(ctx))
+	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+
+	# Na capital a muralha é um quadrado rotacionado 45°: o apótema é o limite real.
+	var apothem := radius * cos(PI * 0.25) if capital else radius
 	if capital:
-		# Muralha monumental (3 fiadas, espessa) com 4 portões cardeais.
 		HouseFactory.build_city_wall(placements, Vector3.ZERO, radius, [0, 1, 2, 3],
 			"medieval", ctx["colliders"], 4, _ground_fn(ctx), 3, PI * 0.25)
-		_magic_circle(ctx, plaza_r * 0.55)
-	# Ruas principais em tijolo, ligando os quatro portões à praça.
-	var road_tiles := int(radius / 2.0)
-	for i in range(-road_tiles, road_tiles):
-		var x := i * 2.0
+		_magic_circle(ctx, plaza_r * 0.45)
+
+	# Ruas principais em tijolo ligando a praça até os quatro portões (e continuando fora).
+	var inner_tiles := int(apothem / 2.0)
+	for i in range(-inner_tiles, inner_tiles + 1):
+		var coord := float(i) * 2.0
+		if absf(coord) < plaza_r - 1.0:
+			continue
 		for off in [-1.0, 1.0]:
-			HouseFactory.place(placements, "Floor_RedBrick", Vector3(x, _ground(ctx, x, off) + 0.02, off), 0.0)
-			HouseFactory.place(placements, "Floor_RedBrick", Vector3(off, _ground(ctx, off, x) + 0.02, x), 0.0)
-	# Estradas externas saindo de cada portão.
+			HouseFactory.place(placements, "Floor_RedBrick",
+				Vector3(coord, _ground(ctx, coord, off) + 0.04, off), 0.0)
+			HouseFactory.place(placements, "Floor_RedBrick",
+				Vector3(off, _ground(ctx, off, coord) + 0.04, coord), 0.0)
+
+	# Estradas externas saindo exatamente da face externa dos portões.
 	for d in 4:
-		var a := TAU * d / 4.0
-		var u := Vector3(cos(a), 0, sin(a))
-		var side := Vector3(-u.z, 0, u.x)
-		for m in range(0, 20, 2):
-			var dist := radius + float(m)
+		var a := TAU * float(d) / 4.0
+		var u := Vector3(cos(a), 0.0, sin(a))
+		var side := Vector3(-u.z, 0.0, u.x)
+		for m in range(2, 22, 2):
+			var dist := apothem + float(m)
 			for off in [-1.0, 1.0]:
 				var rp: Vector3 = u * dist + side * float(off)
 				HouseFactory.place(placements, "Floor_RedBrick",
-					Vector3(rp.x, _ground(ctx, rp.x, rp.z) + 0.02, rp.z), 0.0)
-	# Casas em dois anéis, portas voltadas para as ruas.
-	var count := 18 if capital else 8
+					Vector3(rp.x, _ground(ctx, rp.x, rp.z) + 0.04, rp.z), 0.0)
+
+	# Casas em dois anéis dentro da muralha, respeitando ruas cardeais e sem sobreposição.
+	var count := 16 if capital else 8
+	var max_house_r := (apothem - 9.0) if capital else (radius * 0.78)
 	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.12, 0.12)
-		var ring := 0.0 if i % 2 == 0 else 0.18
-		var r := rng.randf_range(plaza_r + 9.0 + radius * ring, plaza_r + 16.0 + radius * ring)
-		r = minf(r, radius * 0.82)
-		_house(ctx, cos(a) * r, sin(a) * r, atan2(-cos(a), -sin(a)), "medieval", rng.randi() % 6)
-	# Mercado no entorno da praça.
+		var base_a := TAU * (float(i) + 0.5) / float(count)
+		var ring_band := 0.0 if i % 2 == 0 else 12.0
+		var r_lo := minf(plaza_r + 8.0 + ring_band, max_house_r - 4.0)
+		var r_hi := minf(plaza_r + 15.0 + ring_band, max_house_r)
+		_try_place_house(ctx, base_a, r_lo, r_hi, "medieval", rng.randi() % 6, true)
+
+	# Mercado ao redor da praça fora das ruas principais.
 	for i in 8:
-		var a := TAU * i / 8.0 + 0.2
-		var mp := Vector3(cos(a), 0, sin(a)) * (plaza_r + 3.5)
-		_prop(ctx, "Prop_Crate" if i % 2 == 0 else "Prop_Wagon", mp.x, mp.z, a)
-	# Campos cercados na periferia.
+		var a := TAU * (float(i) + 0.5) / 8.0
+		var mx := cos(a) * (plaza_r + 3.5)
+		var mz := sin(a) * (plaza_r + 3.5)
+		if _is_clear(ctx, mx, mz, 2.2, true):
+			_prop(ctx, "Prop_Crate" if i % 2 == 0 else "Prop_Wagon", mx, mz, a)
+
+	# Campos cercados na periferia externa (fora das muralhas e das estradas).
 	for i in 3:
-		var a := rng.randf() * TAU
-		var r := radius * 0.9
-		var c := Vector3(cos(a) * r, _ground(ctx, cos(a) * r, sin(a) * r), sin(a) * r)
-		HouseFactory.build_fence(placements, c, c + Vector3(12, 0, 0), ctx["colliders"])
-		HouseFactory.build_fence(placements, c, c + Vector3(0, 0, 12), ctx["colliders"])
-		_prop(ctx, "Prop_Wagon" if i % 2 == 0 else "Prop_Crate", c.x + 3.0, c.z + 3.0, a)
-	_nature_ring(ctx, ["CommonTree_1", "CommonTree_2", "Bush_Common", "Flower_3_Group"], 14 if capital else 7, plaza_r + 2.0, radius * 0.85)
+		var a := PI * 0.25 + float(i) * (PI * 0.5) + rng.randf_range(-0.18, 0.18)
+		var r := (apothem + 14.0) if capital else (radius * 0.88)
+		var cx := cos(a) * r
+		var cz := sin(a) * r
+		var c := Vector3(cx, _ground(ctx, cx, cz), cz)
+		HouseFactory.build_fence(placements, c, c + Vector3(12.0, 0.0, 0.0), ctx["colliders"], _ground_fn(ctx))
+		HouseFactory.build_fence(placements, c, c + Vector3(0.0, 0.0, 12.0), ctx["colliders"], _ground_fn(ctx))
+		_prop(ctx, "Prop_Wagon" if i % 2 == 0 else "Prop_Crate", cx + 4.0, cz + 4.0, a)
+
+	_nature_ring(ctx, ["CommonTree_1", "CommonTree_2", "Bush_Common", "Flower_3_Group"],
+		14 if capital else 7, plaza_r + 3.0, max_house_r, 0.8, 1.3, true)
 
 ## Selo arcano permanente no centro da praça (pack de efeitos).
 func _magic_circle(ctx: Dictionary, radius: float) -> void:
@@ -307,95 +446,134 @@ func _magic_circle(ctx: Dictionary, radius: float) -> void:
 	if not ResourceLoader.exists(path):
 		return
 	var circle: Node3D = load(path).instantiate()
-	circle.position = Vector3(0, 0.12, 0)
-	circle.scale = Vector3(radius * 0.5, 1.0, radius * 0.5)
+	circle.position = Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.12, 0.0)
+	circle.scale = Vector3(radius * 0.45, 1.0, radius * 0.45)
 	ctx["root"].add_child(circle)
 
-## Orcs: vilarejos simples no pântano, casas sobre estacas e passarelas.
+## Orcs: vilarejos no pântano, casas sobre estacas verticais, escadas e passarelas.
 func _compose_orc(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
 	var radius: float = ctx["radius"]
 	var plaza_r := 9.0 if capital else 6.0
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	# Pátio de terra batida.
-	for ix in range(-int(plaza_r), int(plaza_r), 2):
-		for iz in range(-int(plaza_r), int(plaza_r), 2):
-			if Vector2(ix, iz).length() < plaza_r:
-				HouseFactory.place(placements, "Floor_WoodDark", Vector3(ix * 1.0, _ground(ctx, ix, iz) + 0.02, iz * 1.0), 0.0)
-	# Fogueira central e totem.
-	HouseFactory.place(placements, "Prop_Chimney", Vector3(0, _ground(ctx, 0, 0) + 1.2, 0), 0.0)
-	var count := 7 if capital else 4
-	var huts: Array[Vector3] = []
-	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.2, 0.2)
-		var r := rng.randf_range(plaza_r + 5.0, radius * 0.7)
-		var hx := cos(a) * r
-		var hz := sin(a) * r
-		_stilt_house(ctx, hx, hz, atan2(-hx, -hz), rng.randi() % 4)
-		huts.append(Vector3(hx, 0, hz))
-	# Passarelas de madeira ligando as palafitas ao centro.
-	for hp in huts:
-		_boardwalk(ctx, Vector3.ZERO, hp)
-	_nature_ring(ctx, ["TwistedTree_1", "TwistedTree_4", "Bush_Common", "Mushroom_Common", "Fern_1"], 16 if capital else 8, plaza_r + 1.0, radius * 0.9, 0.9, 1.5)
+	# Pátio central de tábuas de madeira.
+	for ix in range(-int(plaza_r), int(plaza_r) + 1, 2):
+		for iz in range(-int(plaza_r), int(plaza_r) + 1, 2):
+			if Vector2(float(ix), float(iz)).length() <= plaza_r:
+				HouseFactory.place(placements, "Floor_WoodDark",
+					Vector3(float(ix), _ground(ctx, float(ix), float(iz)) + 0.04, float(iz)), 0.0)
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+	# Totem/fogueira central apoiado sobre o pátio.
+	HouseFactory.place_grounded(placements, "Prop_Chimney",
+		Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.04, 0.0), 0.0)
 
-## Elfos: floresta sagrada com árvores gigantes e construções integradas.
+	var count := 7 if capital else 4
+	var huts: Array = []
+	for i in count:
+		var a := TAU * float(i) / float(count)
+		var variant := rng.randi() % 4
+		var placed_pos: Array = []
+		if _try_place_house(ctx, a, plaza_r + 7.5, radius * 0.72, "rustico", variant, false, true, placed_pos):
+			huts.append({"pos": placed_pos[0], "half": HouseFactory.house_footprint(variant) * 0.5})
+
+	# Passarelas de madeira ligando a borda do pátio até o pé da escada de cada palafita.
+	for hp in huts:
+		var hinfo: Dictionary = hp
+		var hv: Vector3 = hinfo["pos"]
+		var hhalf: float = float(hinfo["half"])
+		var dir := Vector3(hv.x, 0.0, hv.z).normalized()
+		var start_p := dir * (plaza_r - 0.5)
+		var end_p := hv - dir * (hhalf + 2.0)
+		if start_p.distance_to(end_p) > 1.5:
+			_boardwalk(ctx, start_p, end_p)
+
+	_nature_ring(ctx, ["TwistedTree_1", "TwistedTree_4", "Bush_Common", "Mushroom_Common", "Fern_1"],
+		16 if capital else 8, plaza_r + 2.0, radius * 0.9, 0.9, 1.5)
+
+## Elfos: floresta sagrada com árvores gigantes e construções integradas (sem sobreposição).
 func _compose_elf(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
 	var radius: float = ctx["radius"]
 	var plaza_r := 13.0 if capital else 7.0
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	# Clareira: círculo de pedra e flores.
+	# Clareira: círculo de pedras.
 	var seg := 24
 	for i in seg:
-		var a := TAU * i / seg
+		var a := TAU * float(i) / float(seg)
+		var rx := cos(a) * plaza_r
+		var rz := sin(a) * plaza_r
 		HouseFactory.place_nature(placements, NATURE + "RockPath_Round_Wide.gltf",
-			Vector3(cos(a) * plaza_r, _ground(ctx, cos(a) * plaza_r, sin(a) * plaza_r) + 0.02, sin(a) * plaza_r), -a)
-	# Árvores gigantes: o traço do bioma.
+			Vector3(rx, _ground(ctx, rx, rz) + 0.04, rz), -a)
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+
+	# Casas élficas primeiro, garantindo áreas limpas antes das árvores gigantes.
+	var count := 8 if capital else 5
+	for i in count:
+		var a := TAU * float(i) / float(count)
+		_try_place_house(ctx, a, plaza_r + 7.0, radius * 0.72, "elfico", rng.randi() % 6)
+
+	# Árvores gigantes do bioma em espaços livres (nunca atravessando casas).
 	var species := ["CommonTree_3", "CommonTree_5", "CommonTree_2"]
-	for i in (7 if capital else 4):
+	var target_trees := 7 if capital else 4
+	var placed_trees := 0
+	for _attempt in target_trees * 8:
+		if placed_trees >= target_trees:
+			break
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(plaza_r + 4.0, radius * 0.65)
+		var r := rng.randf_range(plaza_r + 5.0, radius * 0.78)
 		var x := cos(a) * r
 		var z := sin(a) * r
+		var s := rng.randf_range(2.6, 3.8)
+		if not _is_clear(ctx, x, z, 2.2 * s):
+			continue
 		var sp: String = species[rng.randi() % species.size()]
-		var s := rng.randf_range(2.8, 4.2)
 		var g := _ground(ctx, x, z)
 		HouseFactory.place_nature(placements, NATURE + sp + ".gltf",
 			Vector3(x, g, z), rng.randf() * TAU, s)
 		_add_flora_collider(ctx, sp, x, z, g, s)
-	var count := 8 if capital else 5
-	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.15, 0.15)
-		var r := rng.randf_range(plaza_r + 6.0, radius * 0.72)
-		_house(ctx, cos(a) * r, sin(a) * r, atan2(-cos(a), -sin(a)), "elfico", rng.randi() % 6)
-	_nature_ring(ctx, ["Fern_1", "Flower_4_Group", "Bush_Common_Flowers", "Mushroom_Common"], 18 if capital else 9, plaza_r + 1.0, radius * 0.9, 0.9, 1.5)
+		_reserve(ctx, x, z, 2.0 * s)
+		placed_trees += 1
+
+	_nature_ring(ctx, ["Fern_1", "Flower_4_Group", "Bush_Common_Flowers", "Mushroom_Common"],
+		18 if capital else 9, plaza_r + 1.5, radius * 0.9, 0.9, 1.5)
 	_add_light(ctx, Color(0.5, 0.95, 0.8), 1.0)
 
-## Anões: fortaleza de pedra escavada na montanha.
+## Anões: fortaleza de pedra murada com portão passável e casas internas organizadas.
 func _compose_dwarf(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
 	var radius: float = ctx["radius"]
 	var plaza_r := 12.0 if capital else 7.0
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	HouseFactory.build_plaza(placements, Vector3(0, 0, 0), plaza_r, ctx["colliders"], _ground_fn(ctx))
-	# A fortaleza é sempre murada.
-	HouseFactory.build_city_wall(placements, Vector3.ZERO, radius * (0.8 if capital else 0.65), [0] if capital else [], "medieval", ctx["colliders"], 8, _ground_fn(ctx))
-	var count := 10 if capital else 5
+	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+
+	# Fortaleza murada (8 lados) com portões passáveis tanto na capital quanto na vila.
+	var wall_r := radius * (0.85 if capital else 0.90)
+	var wall_apothem := wall_r * cos(PI / 8.0)
+	var gates: Array = [0, 4] if capital else [0]
+	HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, gates, "medieval",
+		ctx["colliders"], 8, _ground_fn(ctx), 2)
+
+	var count := 10 if capital else 4
+	var max_house_r := wall_apothem - 8.0
 	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.1, 0.1)
-		var r := rng.randf_range(plaza_r + 6.0, radius * 0.55)
-		_house(ctx, cos(a) * r, sin(a) * r, atan2(-cos(a), -sin(a)), "medieval", rng.randi() % 6)
-	# Forja e pedras.
+		var a := TAU * float(i) / float(count)
+		_try_place_house(ctx, a, plaza_r + 6.5, max_house_r, "medieval", rng.randi() % 6)
+
+	# Blocos de forja e caixas apoiados no solo.
 	for i in 4:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(plaza_r, radius * 0.6)
+		var r := rng.randf_range(plaza_r + 2.0, maxf(max_house_r - 2.0, plaza_r + 3.0))
 		var x := cos(a) * r
 		var z := sin(a) * r
-		HouseFactory.place(placements, "Prop_Brick1", Vector3(x, _ground(ctx, x, z) + 0.3, z), a)
-	_nature_ring(ctx, ["Pine_1", "Pine_3", "Rock_Medium_2", "Rock_Medium_3"], 14 if capital else 7, plaza_r + 2.0, radius * 0.8, 1.0, 1.7)
+		if _is_clear(ctx, x, z, 1.5):
+			_prop(ctx, "Prop_Crate", x, z, a)
+
+	_nature_ring(ctx, ["Pine_1", "Pine_3", "Rock_Medium_2", "Rock_Medium_3"],
+		14 if capital else 7, wall_r + 4.0, radius * 1.05, 1.0, 1.7)
 	_add_light(ctx, Color(1.0, 0.7, 0.3), 1.2)
 
 ## Dracônicos: vilarejos de pedra aos pés do vulcão.
@@ -405,16 +583,19 @@ func _compose_dragon(ctx: Dictionary) -> void:
 	var plaza_r := 12.0 if capital else 7.0
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
-	HouseFactory.build_plaza(placements, Vector3(0, 0, 0), plaza_r, ctx["colliders"], _ground_fn(ctx))
+	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+
 	var count := 8 if capital else 4
 	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.2, 0.2)
-		var r := rng.randf_range(plaza_r + 7.0, radius * 0.7)
-		_house(ctx, cos(a) * r, sin(a) * r, atan2(-cos(a), -sin(a)), "medieval", rng.randi() % 6)
-	_nature_ring(ctx, ["DeadTree_1", "DeadTree_3", "Rock_Medium_1", "Rock_Medium_3", "Grass_Wispy_Short"], 16 if capital else 8, plaza_r + 1.0, radius * 0.9, 0.8, 1.6)
+		var a := TAU * float(i) / float(count)
+		_try_place_house(ctx, a, plaza_r + 7.5, radius * 0.72, "medieval", rng.randi() % 6)
+
+	_nature_ring(ctx, ["DeadTree_1", "DeadTree_3", "Rock_Medium_1", "Rock_Medium_3", "Grass_Wispy_Short"],
+		16 if capital else 8, plaza_r + 2.0, radius * 0.9, 0.8, 1.6)
 	_add_light(ctx, Color(1.0, 0.45, 0.15), 1.4)
 
-## Sombrios: floresta roxa e morta, ruínas e luz violeta.
+## Sombrios: floresta morta, muralha sombria com portões e luz violeta.
 func _compose_shadow(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
 	var radius: float = ctx["radius"]
@@ -423,18 +604,27 @@ func _compose_shadow(ctx: Dictionary) -> void:
 	var placements: Array = ctx["placements"]
 	var seg := 20
 	for i in seg:
-		var a := TAU * i / seg
+		var a := TAU * float(i) / float(seg)
+		var rx := cos(a) * plaza_r
+		var rz := sin(a) * plaza_r
 		HouseFactory.place_nature(placements, NATURE + "RockPath_Square_Thin.gltf",
-			Vector3(cos(a) * plaza_r, _ground(ctx, cos(a) * plaza_r, sin(a) * plaza_r) + 0.02, sin(a) * plaza_r), -a)
+			Vector3(rx, _ground(ctx, rx, rz) + 0.04, rz), -a)
+	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+
+	var max_house_r := radius * 0.72
 	if capital:
-		# Muralha em ruínas (apenas trechos).
-		HouseFactory.build_city_wall(placements, Vector3.ZERO, radius * 0.8, [], "sombrio", ctx["colliders"], 8, _ground_fn(ctx))
+		var wall_r := radius * 0.85
+		HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, [0, 4], "sombrio",
+			ctx["colliders"], 8, _ground_fn(ctx), 2)
+		max_house_r = wall_r * cos(PI / 8.0) - 8.0
+
 	var count := 8 if capital else 4
 	for i in count:
-		var a := TAU * i / count + rng.randf_range(-0.2, 0.2)
-		var r := rng.randf_range(plaza_r + 5.0, radius * 0.72)
-		_house(ctx, cos(a) * r, sin(a) * r, atan2(-cos(a), -sin(a)), "sombrio", rng.randi() % 6)
-	_nature_ring(ctx, ["TwistedTree_2", "TwistedTree_5", "DeadTree_2", "DeadTree_4", "Mushroom_Common", "Plant_1"], 20 if capital else 10, plaza_r + 1.0, radius * 0.92, 1.0, 1.7)
+		var a := TAU * float(i) / float(count)
+		_try_place_house(ctx, a, plaza_r + 6.5, max_house_r, "sombrio", rng.randi() % 6)
+
+	_nature_ring(ctx, ["TwistedTree_2", "TwistedTree_5", "DeadTree_2", "DeadTree_4", "Mushroom_Common", "Plant_1"],
+		20 if capital else 10, plaza_r + 2.0, radius * 0.95, 1.0, 1.7)
 	_add_light(ctx, Color(0.65, 0.35, 1.0), 1.5)
 
 # --- Infraestrutura ----------------------------------------------------------
@@ -514,10 +704,10 @@ func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaz
 		if not ResourceLoader.exists(path):
 			continue
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(2.0, plaza_r * 0.9)
+		var r := rng.randf_range(3.0, plaza_r * 0.9)
 		var nx := cos(a) * r
 		var nz := sin(a) * r
-		var y := world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 2.5
+		var y := world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 1.5
 		# Instanciação cara (esqueleto + bibliotecas de animação): feita em
 		# fila, um NPC por frame, para não travar o streaming do terreno.
 		_npc_queue.append({"root": root, "path": path, "pos": Vector3(nx, y, nz),
@@ -552,10 +742,10 @@ func _spawn_monsters(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, 
 			continue
 		var node: Node3D = scene.instantiate()
 		var a := rng.randf() * TAU
-		var r := radius * rng.randf_range(0.6, 0.95)
+		var r := radius * rng.randf_range(0.65, 0.95)
 		var nx := cos(a) * r
 		var nz := sin(a) * r
-		node.position = Vector3(nx, world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 0.2, nz)
+		node.position = Vector3(nx, world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 0.1, nz)
 		root.add_child(node)
 
 func _despawn(id: String) -> void:

@@ -49,10 +49,14 @@ func _ready() -> void:
 	_build_materials()
 	_build_environment()
 	world_map = WorldMap.new(config)
-	# Platôs sob cada assentamento: chão estável para ruas, praças e NPCs.
+	# Platôs sob cada assentamento: raio cobre toda a cidade + margem de grade (16 m)
+	# para interpolação bilinear 100% plana em ruas, casas, praças e muralhas.
 	for def in SettlementData.settlements():
+		var r: float = float(def["raio"])
 		world_map.flat_zones.append({
-			"center": def["pos"], "radius": float(def["raio"]) * 1.05,
+			"center": def["pos"],
+			"radius": r * 1.15 + 24.0,
+			"clear_radius": r + 6.0,
 		})
 	var t0 := Time.get_ticks_msec()
 	if world_map.load_cache():
