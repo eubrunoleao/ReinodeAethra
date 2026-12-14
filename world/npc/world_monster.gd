@@ -34,7 +34,6 @@ var profile: PlayerProfile
 var _home: Vector3 = Vector3.ZERO
 var _patrol_target: Vector3 = Vector3.ZERO
 var _visual_pivot: Node3D
-var _animator: MonsterAnimator
 var _label: Label3D
 var _attack_cd := 0.0
 var _patrol_wait := 0.0
@@ -137,30 +136,6 @@ func _build_visual() -> void:
 			var tex: Texture2D = load(tex_path)
 			if tex != null:
 				_apply_variant_texture(model, tex)
-	_build_animator(model)
-
-## Injeta as animações UAL e a arma da variante no GLB do bestiário.
-func _build_animator(model: Node3D) -> void:
-	var loadout := equipped_loadout()
-	_animator = MonsterAnimator.new()
-	_animator.name = "Animator"
-	add_child(_animator)
-	if not _animator.setup(model, str(loadout["arma"]), str(loadout["estilo"])):
-		_animator.queue_free()
-		_animator = null
-
-## Arma e estilo da criatura (público para a HUD e os testes).
-func equipped_loadout() -> Dictionary:
-	if weapon_id != "":
-		return {"arma": weapon_id, "estilo": monster_style if monster_style != "" else "feral"}
-	var table: Array = SPECIES_LOADOUTS.get(species, [])
-	if table.is_empty():
-		return {"arma": "", "estilo": "feral"}
-	return table[clampi(variant_index - 1, 0, table.size() - 1)]
-
-## Animador injetado no modelo (público para os testes).
-func animator() -> MonsterAnimator:
-	return _animator
 
 ## Malhas compartilhadas de crocodilo estilizado (baixo custo de GPU mesmo com 25+ no cânion).
 static func _ensure_croc_meshes() -> void:
@@ -370,8 +345,6 @@ func _on_health_changed(_cur: float, _mx: float) -> void:
 func _on_damage_taken(amount: float, _elem: String, _crit: bool, _blocked: bool, _dodged: bool, _part: String) -> void:
 	if amount > 0.0:
 		_hit_flash = 0.18
-		if _animator != null:
-			_animator.play_hit()
 	_update_label()
 
 func _on_died() -> void:
@@ -379,9 +352,7 @@ func _on_died() -> void:
 	velocity = Vector3.ZERO
 	_clear_telegraph()
 	_update_label()
-	if _animator != null:
-		_animator.play_death()
-	elif _visual_pivot != null:
+	if _visual_pivot != null:
 		var tw := create_tween()
 		if species == "Crocodile":
 			# Crocodilo morto vira de barriga para cima no rio do cânion.
@@ -395,9 +366,6 @@ func _on_died() -> void:
 func _grant_player_reward() -> void:
 	var loot_text := ""
 	var players := get_tree().get_nodes_in_group("player")
-	var player_pos := global_position
-	if not players.is_empty() and players[0] is Node3D:
-		player_pos = (players[0] as Node3D).global_position
 	if not players.is_empty():
 		var world := get_tree().current_scene
 		if world != null and world.get("player_profile") != null:
@@ -414,7 +382,6 @@ func _grant_player_reward() -> void:
 					loot_text = "  ·  Drop: " + ", ".join(names)
 			if lvls > 0:
 				loot_text += "  ·  SUBIU PARA NV. %d!" % pprof.level
-				Sfx.play("level_up", player_pos)
 			if world.has_method("_show_toast"):
 				world.call("_show_toast", "+%d XP (%s)%s" % [xp_reward, display_name, loot_text])
 	var bid: StringName = world_map.get_biome_id(global_position.x, global_position.z) if world_map != null else &""
@@ -434,8 +401,6 @@ func _respawn() -> void:
 	if _visual_pivot != null:
 		_visual_pivot.rotation = Vector3.ZERO
 		_visual_pivot.position = Vector3.ZERO
-	if _animator != null:
-		_animator.play_idle()
 	_update_label()
 	_pick_patrol()
 

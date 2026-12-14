@@ -34,7 +34,6 @@ WARNING: The local variable "basis" is shadowing an already-declared property in
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
 [MCPRuntimeServer] listening on 127.0.0.1:6570
 [MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
-AETHRA: mapa carregado do cache em 20 ms
-AETHRA_SETTLE capital_aethra: 4308 colocacoes em 964 ms
+AETHRA: mapa carregado do cache em 21 ms
+AETHRA_SETTLE capital_aethra: 4308 colocacoes em 984 ms
 [MCPTools] execute.code: get_tree().get_nodes_in_group('mount').size()
-[MCPTools] execute.code: perf_stats()

@@ -342,8 +342,8 @@ func _start_fishing() -> void:
 
 	var found_water := Vector3.INF
 	for dist_try in [5.5, 9.0, 13.0, 17.0]:
-		var cx := p.x + fwd.x * dist_try
-		var cz := p.z + fwd.z * dist_try
+		var cx: float = p.x + fwd.x * dist_try
+		var cz: float = p.z + fwd.z * dist_try
 		var wl := world_map.get_water_level(cx, cz)
 		if wl != -INF and world_map.get_height_fast(cx, cz) < wl - 0.35:
 			found_water = Vector3(cx, wl, cz)

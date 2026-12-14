@@ -187,7 +187,7 @@ func _evaluate_environment() -> void:
 
 	# 2. Chuva: só toca quando há chuva líquida (não toca som de chuva em nevasca ou cinzas).
 	var rain_v: float = atmosphere.rain_intensity() if atmosphere != null else 0.0
-	var liquid_rain := rain_v > 0.02 and (atmosphere == null or not atmosphere.is_snow_biome()) and bid != &"draconiano"
+	var liquid_rain: bool = rain_v > 0.02 and (atmosphere == null or not atmosphere.is_snow_biome()) and bid != &"draconiano"
 	_target_rain = rain_v if liquid_rain else 0.0
 
 	# 3. Água: proximidade da costa oceânica, Lago Central ou rios de água.

@@ -121,7 +121,7 @@ func _build_entrances() -> void:
 	for d in DUNGEON_DEFS:
 		var dp2: Vector2 = d["pos"]
 		var gh := world_map.get_height(dp2.x, dp2.y)
-		var entry := d.duplicate()
+		var entry: Dictionary = d.duplicate()
 		entry["pos2"] = dp2
 		entry["pos"] = Vector3(dp2.x, gh, dp2.y)
 		entry["node"] = null

@@ -72,7 +72,7 @@ func _test_world_monster() -> void:
 	add_child(m)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var animator := m.animator()
+	var animator: Variant = m.animator()
 	check(animator != null, "WorldMonster recebe animador")
 	check(animator != null and animator.has_weapon_model(), "WorldMonster empunha arma")
 	check(animator != null and animator.animation_player != null

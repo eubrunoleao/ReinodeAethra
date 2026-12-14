@@ -196,9 +196,9 @@ func _process(delta: float) -> void:
 		var bid := world_map.get_biome_id(pos.x, pos.z)
 		var lake_c: Vector2 = world_map.lake.get("centro", Vector2(0.0, -150.0))
 		var near_lake := Vector2(pos.x, pos.z).distance_to(lake_c) < float(world_map.lake.get("raio", 420.0)) + 160.0
-		var weather_mist := atmosphere != null and atmosphere.has_method("current_weather_id") and atmosphere.current_weather_id() == &"nevoa"
+		var weather_mist: bool = atmosphere != null and atmosphere.has_method("current_weather_id") and atmosphere.current_weather_id() == &"nevoa"
 		var is_dawn_dusk := atmosphere != null and (absf(atmosphere.time_of_day - 0.25) < 0.09 or absf(atmosphere.time_of_day - 0.75) < 0.09)
-		var show_mist := (bid == &"orc") or (bid == &"sombrio") or weather_mist or (near_lake and is_dawn_dusk)
+		var show_mist: bool = (bid == &"orc") or (bid == &"sombrio") or weather_mist or (near_lake and is_dawn_dusk)
 		_ground_mist.emitting = show_mist
 		if show_mist:
 			var base_y := maxf(gh, wl if wl != -INF else 0.0)

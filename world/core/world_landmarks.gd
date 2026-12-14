@@ -169,16 +169,16 @@ func _build_central_lake_dock() -> void:
 		for i in pier_steps:
 			var base_p := dock_origin + fwd3 * (float(i) * 2.0)
 			for lane in [-2.0, 0.0, 2.0]:
-				var wp := base_p + side3 * lane
+				var wp: Vector3 = base_p + side3 * lane
 				HouseFactory.place(placements, "Floor_WoodDark", wp, rot)
 			if i % 3 == 0:
 				for edge_s in [-2.7, 2.7]:
-					var pp := base_p + side3 * edge_s
+					var pp: Vector3 = base_p + side3 * edge_s
 					HouseFactory.place_scaled_xyz(placements, "Corner_ExteriorWide_Wood",
 						Vector3(pp.x, dock_y - 5.5, pp.z), rot, Vector3(1.1, 2.0, 1.1))
 			if i > 1 and i < pier_steps - 1:
 				for edge_s in [-2.95, 2.95]:
-					var rp := base_p + side3 * edge_s
+					var rp: Vector3 = base_p + side3 * edge_s
 					HouseFactory.place_grounded(placements, "Prop_WoodenFence_Single", rp, rail_rot)
 
 		HouseFactory.place_grounded(placements, "Prop_Crate",

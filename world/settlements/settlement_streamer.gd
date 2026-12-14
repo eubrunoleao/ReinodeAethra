@@ -1342,12 +1342,12 @@ func _build_racial_banners(ctx: Dictionary) -> void:
 			var fwd := Vector2(cos(a), sin(a))
 			var side := Vector2(-fwd.y, fwd.x)
 			for s_dir in [-1.0, 1.0]:
-				var bp := fwd * ring_r + side * (4.6 * s_dir)
+				var bp: Vector2 = fwd * ring_r + side * (4.6 * s_dir)
 				var bg := _ground(ctx, bp.x, bp.y)
 				spots.append({"pos": Vector3(bp.x, bg, bp.y), "yaw": atan2(-fwd.x, -fwd.y)})
 	else:
 		for s_dir in [-1.0, 1.0]:
-			var bx := 7.2 * s_dir
+			var bx: float = 7.2 * s_dir
 			var bz := -4.5
 			spots.append({"pos": Vector3(bx, _ground(ctx, bx, bz), bz), "yaw": 0.0})
 

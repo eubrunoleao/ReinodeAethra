@@ -223,8 +223,8 @@ func _find_nearby_water(origin2: Vector2, max_r: float) -> Vector3:
 	for r_step in [4.0, 8.0, 12.0, 17.0, 22.0, max_r]:
 		for i in 16:
 			var a := TAU * float(i) / 16.0
-			var px := origin2.x + cos(a) * r_step
-			var pz := origin2.y + sin(a) * r_step
+			var px: float = origin2.x + cos(a) * r_step
+			var pz: float = origin2.y + sin(a) * r_step
 			var wl := world_map.get_water_level(px, pz)
 			if wl != -INF and world_map.get_height_fast(px, pz) < wl - 0.65:
 				return Vector3(px, wl, pz)
@@ -234,8 +234,8 @@ func _find_nearby_land(origin2: Vector2, max_r: float) -> Vector3:
 	for r_step in [3.5, 6.0, 8.5, max_r]:
 		for i in 16:
 			var a := TAU * float(i) / 16.0
-			var px := origin2.x + cos(a) * r_step
-			var pz := origin2.y + sin(a) * r_step
+			var px: float = origin2.x + cos(a) * r_step
+			var pz: float = origin2.y + sin(a) * r_step
 			var gh := world_map.get_height(px, pz)
 			var wl := world_map.get_water_level(px, pz)
 			if wl == -INF and gh > 0.35:
@@ -314,8 +314,8 @@ func _update_sailing(delta: float) -> void:
 	if Input.is_action_pressed("move_right"):
 		steer -= 1.0
 
-	var wind_boost := 1.0 + (atmosphere.wind_intensity() * 0.22 if (atmosphere != null and atmosphere.has_method("wind_intensity")) else 0.0)
-	var target_spd := (MAX_SPEED * wind_boost) if throttle > 0.0 else (REVERSE_SPEED if throttle < 0.0 else 0.0)
+	var wind_boost: float = 1.0 + (atmosphere.wind_intensity() * 0.22 if (atmosphere != null and atmosphere.has_method("wind_intensity")) else 0.0)
+	var target_spd: float = (MAX_SPEED * wind_boost) if throttle > 0.0 else (REVERSE_SPEED if throttle < 0.0 else 0.0)
 	var accel := 7.5 if throttle != 0.0 else 3.2
 	_boat_speed = lerpf(_boat_speed, target_spd, clampf(delta * accel * 0.35, 0.0, 1.0))
 

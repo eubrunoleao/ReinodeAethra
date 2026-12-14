@@ -113,7 +113,7 @@ func _on_player_died() -> void:
 	var cap_name := String(_nearest_capital.get("nome", "Asmeridios"))
 	_btn_waystone.text = "✦ Renascer na Waystone de %s" % cap_name
 
-	var has_camp := traveler_camp != null and traveler_camp.has_method("has_active_camp") and bool(traveler_camp.call("has_active_camp"))
+	var has_camp: bool = traveler_camp != null and traveler_camp.has_method("has_active_camp") and bool(traveler_camp.call("has_active_camp"))
 	_btn_camp.visible = has_camp
 	_root.visible = true
 
