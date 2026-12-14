@@ -1,0 +1,19 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6571
+[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
+OK    modelo do cervo carrega
+OK    modelo tem malha (1)
+OK    caixa envolvente mede altura (4.27 m)
+OK    modelo tem AnimationPlayer
+OK    animação 'Idle' existe no pack
+OK    animação 'Walk' existe no pack
+OK    animação 'Gallop' existe no pack
+OK    animação 'Eating' existe no pack
+OK    andando toca Walk
+OK    fugindo toca Gallop
+OK    parado toca Idle
+OK    pastando toca Eating
+OK    estado repetido não reinicia a animação
+FAUNA OK (0 falha(s), 13 verificações)

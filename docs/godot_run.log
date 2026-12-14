@@ -1,7 +1,6 @@
-Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
-[MCPRuntimeServer] listening on 127.0.0.1:6570
-[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
-Embedded window can't be resized.
+[MCPRuntimeServer] listening on 127.0.0.1:6571
+[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
+ALL_SCRIPTS_DONE verificados=326 falhas=0

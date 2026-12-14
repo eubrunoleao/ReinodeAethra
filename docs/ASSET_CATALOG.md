@@ -16,6 +16,7 @@ somente leitura) e do que foi aproveitado no projeto Godot 4.7.
 | Universal Base Characters | Corpos base, cabelos, barba | GLB | QAL v1.0 | Já usados nos personagens |
 | Universal Animation Library 1/2 | 43 + 43 animações | GLB | CC0 1.0 | Já usadas nos personagens |
 | Reinos e Campos (Babylon) | Heightmap 1024², máscara de cobertura, POIs e splines do reino humano | PNG + JSON | sem licença explícita | Referência de relevo do bioma humano |
+| Ultimate Animated Animals | 12 animais animados (Alpaca, Bull, Cow, Deer, Donkey, Fox, Horse, Horse_White, Husky, ShibaInu, Stag, Wolf) com 12–13 animações cada | glTF | CC0 1.0 | Cervos da fauna; demais animais disponíveis na biblioteca |
 
 ## Cópia no projeto (`res://assets/packs/`)
 
@@ -25,6 +26,7 @@ somente leitura) e do que foi aproveitado no projeto Godot 4.7.
 - `bestiary/` — GLB (Imp, Puglin) + Textures + licença.
 - `human_realm/` — heightmap 16/8-bit, máscara de cobertura, config JSON.
 - `characters_fantasy_races/`, `modular_outfits/`, `universal_base_characters/`, `animations/` — já existentes.
+- `ultimate_animals/` — 12 glTF animados + Preview + licença (CC0). Importados apenas os glTF; OBJ/FBX/Blend do pack original não foram copiados por serem redundantes.
 
 ## Personagens oficiais (referência visual)
 
