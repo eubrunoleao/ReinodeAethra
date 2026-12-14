@@ -21,16 +21,20 @@ const MANA_COLOR := Color(0.32, 0.58, 0.98)
 const ENEMY_COLOR := Color(0.92, 0.40, 0.32)
 const ALLY_COLOR := Color(0.45, 0.85, 0.55)
 
+## Ícones únicos por família, extraídos da prancha oficial das 9 armas.
+## O cajado legado usa o ícone do pack KayKit.
+const WEAPON_ICON_DIR := "res://assets/icons/items/armas/"
+
 const WEAPON_ICONS := {
-	"espada": "res://assets/packs/armas_kaykit/icons/Sword00_icon.png",
-	"arco": "res://assets/packs/armas_kaykit/icons/Bow00_icon.png",
-	"manoplas": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
-	"martelo": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
-	"foice": "res://assets/packs/armas_kaykit/icons/Axe00_icon.png",
-	"tridente": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
-	"adagas": "res://assets/packs/armas_kaykit/icons/Knife00_icon.png",
-	"varinha": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
-	"clava": "res://assets/packs/armas_kaykit/icons/Mace00_icon.png",
+	"espada": WEAPON_ICON_DIR + "arma_espada.png",
+	"arco": WEAPON_ICON_DIR + "arma_arco.png",
+	"manoplas": WEAPON_ICON_DIR + "arma_manoplas.png",
+	"martelo": WEAPON_ICON_DIR + "arma_martelo.png",
+	"foice": WEAPON_ICON_DIR + "arma_foice.png",
+	"tridente": WEAPON_ICON_DIR + "arma_tridente.png",
+	"adagas": WEAPON_ICON_DIR + "arma_adagas.png",
+	"varinha": WEAPON_ICON_DIR + "arma_varinha.png",
+	"clava": WEAPON_ICON_DIR + "arma_clava.png",
 	"cajado": "res://assets/packs/armas_kaykit/icons/Staff00_icon.png",
 }
 

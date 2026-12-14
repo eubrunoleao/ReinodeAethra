@@ -24,8 +24,6 @@ var _critters: Array[Dictionary] = []
 
 var _deer_root: Node3D
 var _deer_mat: StandardMaterial3D
-var _deer_belly_mat: StandardMaterial3D
-var _deer_antler_mat: StandardMaterial3D
 var _deer: Array[Dictionary] = []
 
 var _fish_mmi: MultiMeshInstance3D
@@ -41,6 +39,10 @@ const CRITTER_COUNT := 22
 const DEER_COUNT := 14
 const FISH_COUNT := 16
 const EAGLE_COUNT := 8
+## Modelo animado do pack Ultimate Animated Animals (substitui as peças procedurais).
+const DEER_MODEL := "res://assets/packs/ultimate_animals/glTF/Deer.gltf"
+## Altura final do cervo em metros: o modelo do pack vem em escala própria.
+const DEER_HEIGHT := 1.9
 
 func setup(p_map: WorldMap, p_target: Node3D) -> void:
 	world_map = p_map
@@ -142,8 +144,9 @@ func _build_critters() -> void:
 			"ray_cd": _rng.randf_range(0.0, 0.2),
 		})
 
-## Constrói 14 cervos articulados (corpo, 4 pernas pivotantes, pescoço/cabeça/galhada e cauda)
-## compartilhando os mesmos recursos de malha/material para manter custo mínimo na GPU.
+## Constrói os cervos com o modelo animado do pack Ultimate Animated Animals.
+## O comportamento (andar, pastar, fugir, alinhamento ao terreno) permanece em
+## _update_deer; o modelo apenas substitui as peças procedurais antigas.
 func _build_deer() -> void:
 	_deer_root = Node3D.new()
 	_deer_root.name = "CervosAnimados"
@@ -154,106 +157,81 @@ func _build_deer() -> void:
 	_deer_mat.roughness = 0.88
 	_deer_mat.metallic_specular = 0.08
 
-	_deer_belly_mat = StandardMaterial3D.new()
-	_deer_belly_mat.albedo_color = Color("#e3d8c4")
-	_deer_belly_mat.roughness = 0.90
-	_deer_belly_mat.metallic_specular = 0.05
-
-	_deer_antler_mat = StandardMaterial3D.new()
-	_deer_antler_mat.albedo_color = Color("#4a3728")
-	_deer_antler_mat.roughness = 0.90
-
-	var body_mesh := BoxMesh.new()
-	body_mesh.size = Vector3(0.46, 0.46, 1.24)
-	var belly_mesh := BoxMesh.new()
-	belly_mesh.size = Vector3(0.38, 0.14, 0.96)
-	var tail_mesh := BoxMesh.new()
-	tail_mesh.size = Vector3(0.11, 0.14, 0.22)
-	var leg_mesh := BoxMesh.new()
-	leg_mesh.size = Vector3(0.10, 0.78, 0.10)
-	var hoof_mesh := BoxMesh.new()
-	hoof_mesh.size = Vector3(0.11, 0.10, 0.12)
-	var neck_mesh := BoxMesh.new()
-	neck_mesh.size = Vector3(0.21, 0.56, 0.23)
-	var head_mesh := BoxMesh.new()
-	head_mesh.size = Vector3(0.23, 0.21, 0.40)
-	var ear_mesh := BoxMesh.new()
-	ear_mesh.size = Vector3(0.06, 0.14, 0.07)
-	var antler_stem := BoxMesh.new()
-	antler_stem.size = Vector3(0.045, 0.42, 0.05)
-	var antler_tine := BoxMesh.new()
-	antler_tine.size = Vector3(0.18, 0.045, 0.045)
+	var packed := load(DEER_MODEL) as PackedScene
+	if packed == null:
+		push_warning("WorldFauna: modelo de cervo ausente em %s" % DEER_MODEL)
+		return
+	var base_height := 1.0
+	var probe := packed.instantiate()
+	var probe_box := _mesh_aabb(probe)
+	if probe_box.size.y > 0.001:
+		base_height = probe_box.size.y
+	probe.free()
 
 	for i in DEER_COUNT:
 		var root := Node3D.new()
 		root.name = "Cervo_%d" % i
 		_deer_root.add_child(root)
-
-		var body_pivot := Node3D.new()
-		body_pivot.position = Vector3(0.0, 0.92, 0.0)
-		root.add_child(body_pivot)
-
-		_part(body_pivot, body_mesh, _deer_mat, Vector3.ZERO, true)
-		_part(body_pivot, belly_mesh, _deer_belly_mat, Vector3(0.0, -0.20, 0.0), false)
-
-		var tail_pivot := Node3D.new()
-		tail_pivot.position = Vector3(0.0, 0.12, -0.62)
-		body_pivot.add_child(tail_pivot)
-		_part(tail_pivot, tail_mesh, _deer_belly_mat, Vector3(0.0, -0.04, -0.08), false)
-
-		# Pescoço + cabeça + orelhas + galhada (apenas machos / metade do bando têm galhada grande).
-		var neck_pivot := Node3D.new()
-		neck_pivot.position = Vector3(0.0, 0.14, 0.50)
-		body_pivot.add_child(neck_pivot)
-		_part(neck_pivot, neck_mesh, _deer_mat, Vector3(0.0, 0.24, 0.06), false)
-		_part(neck_pivot, head_mesh, _deer_mat, Vector3(0.0, 0.52, 0.22), false)
-		_part(neck_pivot, ear_mesh, _deer_mat, Vector3(-0.13, 0.65, 0.08), false, Vector3(0.0, 0.0, 0.35))
-		_part(neck_pivot, ear_mesh, _deer_mat, Vector3(0.13, 0.65, 0.08), false, Vector3(0.0, 0.0, -0.35))
-		if i % 2 == 0:
-			_part(neck_pivot, antler_stem, _deer_antler_mat, Vector3(-0.12, 0.78, 0.12), false, Vector3(-0.15, 0.0, 0.22))
-			_part(neck_pivot, antler_stem, _deer_antler_mat, Vector3(0.12, 0.78, 0.12), false, Vector3(-0.15, 0.0, -0.22))
-			_part(neck_pivot, antler_tine, _deer_antler_mat, Vector3(-0.22, 0.88, 0.17), false)
-			_part(neck_pivot, antler_tine, _deer_antler_mat, Vector3(0.22, 0.88, 0.17), false)
-
-		# 4 pernas articuladas no quadril/ombro.
-		var leg_positions := {
-			"fl": Vector3(-0.16, -0.16, 0.44),
-			"fr": Vector3(0.16, -0.16, 0.44),
-			"bl": Vector3(-0.16, -0.16, -0.44),
-			"br": Vector3(0.16, -0.16, -0.44),
-		}
-		var legs := {}
-		for key in leg_positions:
-			var lp := Node3D.new()
-			lp.position = leg_positions[key]
-			body_pivot.add_child(lp)
-			_part(lp, leg_mesh, _deer_mat, Vector3(0.0, -0.37, 0.0), false)
-			_part(lp, hoof_mesh, _deer_antler_mat, Vector3(0.0, -0.74, 0.01), false)
-			legs[key] = lp
-
-		var sc := _rng.randf_range(0.92, 1.18)
+		var visual := packed.instantiate()
+		root.add_child(visual)
+		for mi in _mesh_instances(visual):
+			mi.material_override = _deer_mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+			mi.visibility_range_end = 135.0
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		var sc := _rng.randf_range(0.92, 1.18) * DEER_HEIGHT / base_height
 		root.scale = Vector3(sc, sc, sc)
 		_deer.append({
-			"node": root, "body": body_pivot, "neck": neck_pivot, "tail": tail_pivot, "legs": legs,
+			"node": root, "anim": _find_animation_player(visual), "anim_state": "",
 			"pos": Vector2.ZERO, "target": Vector2.ZERO, "yaw": 0.0, "pitch": 0.0,
 			"wait": _rng.randf_range(1.0, 5.0), "phase": _rng.randf() * TAU,
-			"walk_t": _rng.randf() * TAU, "grazing": _rng.randf() < 0.6,
-			"neck_pitch": 0.0, "scale": sc, "fleeing": false,
+			"grazing": _rng.randf() < 0.6, "scale": sc, "fleeing": false,
 			"ray_cd": _rng.randf_range(0.0, 0.18),
 		})
 
-func _part(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3,
-		cast_shadow: bool, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = mat
-	mi.position = pos
-	mi.rotation = rot
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	mi.visibility_range_end = 135.0
-	parent.add_child(mi)
-	return mi
+## Toca o estado de animação do pack: Idle, Walk, Gallop (fuga) ou Eating.
+func _animate_deer(ag: Dictionary, moving: bool, fleeing: bool) -> void:
+	var anim: AnimationPlayer = ag.get("anim")
+	if anim == null:
+		return
+	var want := "Idle"
+	if moving:
+		want = "Gallop" if fleeing else "Walk"
+	elif bool(ag["grazing"]):
+		want = "Eating"
+	if want == str(ag["anim_state"]):
+		return
+	ag["anim_state"] = want
+	anim.play(want, 0.25)
+
+func _mesh_instances(node: Node) -> Array[MeshInstance3D]:
+	var result: Array[MeshInstance3D] = []
+	if node is MeshInstance3D:
+		result.append(node as MeshInstance3D)
+	for child in node.get_children():
+		result.append_array(_mesh_instances(child))
+	return result
+
+func _mesh_aabb(node: Node) -> AABB:
+	var result := AABB()
+	var first := true
+	for mi in _mesh_instances(node):
+		var box := mi.get_aabb()
+		if first:
+			result = box
+			first = false
+		else:
+			result = result.merge(box)
+	return result
+
+func _find_animation_player(node: Node) -> AnimationPlayer:
+	if node is AnimationPlayer:
+		return node as AnimationPlayer
+	for child in node.get_children():
+		var found := _find_animation_player(child)
+		if found != null:
+			return found
+	return null
 
 func _build_fish() -> void:
 	var st := SurfaceTool.new()
@@ -329,10 +307,9 @@ func _apply_biome_palette(bid: StringName) -> void:
 	# Reseta emissões opcionais antes de aplicar o tema do bioma atual.
 	_critters_mat.emission_enabled = false
 	_critters_mat.emission_energy_multiplier = 0.0
-	_deer_belly_mat.emission_enabled = false
-	_deer_belly_mat.emission_energy_multiplier = 0.0
-	_deer_antler_mat.emission_enabled = false
-	_deer_antler_mat.emission_energy_multiplier = 0.0
+	if _deer_mat != null:
+		_deer_mat.emission_enabled = false
+		_deer_mat.emission_energy_multiplier = 0.0
 	if _fish_mat != null:
 		_fish_mat.emission_enabled = false
 		_fish_mat.emission_energy_multiplier = 0.0
@@ -346,11 +323,6 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_butterflies_mat.emission_energy_multiplier = 0.85
 			_critters_mat.albedo_color = Color("#e0d9cc")
 			_deer_mat.albedo_color = Color("#ded9ca")
-			_deer_belly_mat.albedo_color = Color("#f2f0e6")
-			_deer_antler_mat.albedo_color = Color("#5be3b2")
-			_deer_antler_mat.emission_enabled = true
-			_deer_antler_mat.emission = Color(0.36, 0.94, 0.72)
-			_deer_antler_mat.emission_energy_multiplier = 0.75
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#6ce6dc")
 		&"orc":
@@ -361,8 +333,6 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_butterflies_mat.emission_energy_multiplier = 0.65
 			_critters_mat.albedo_color = Color("#3e6928")
 			_deer_mat.albedo_color = Color("#454f34")
-			_deer_belly_mat.albedo_color = Color("#7d8a60")
-			_deer_antler_mat.albedo_color = Color("#303b22")
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#51783a")
 		&"sombrio":
@@ -376,11 +346,9 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_critters_mat.emission = Color(0.58, 0.28, 0.92)
 			_critters_mat.emission_energy_multiplier = 0.32
 			_deer_mat.albedo_color = Color("#4a4457")
-			_deer_belly_mat.albedo_color = Color("#827a94")
-			_deer_antler_mat.albedo_color = Color("#a864ff")
-			_deer_antler_mat.emission_enabled = true
-			_deer_antler_mat.emission = Color(0.68, 0.32, 1.0)
-			_deer_antler_mat.emission_energy_multiplier = 1.45
+			_deer_mat.emission_enabled = true
+			_deer_mat.emission = Color(0.68, 0.32, 1.0)
+			_deer_mat.emission_energy_multiplier = 0.55
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#6f5aa3")
 		&"draconiano":
@@ -394,14 +362,9 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_critters_mat.emission = Color(1.0, 0.36, 0.06)
 			_critters_mat.emission_energy_multiplier = 0.65
 			_deer_mat.albedo_color = Color("#24191b")
-			_deer_belly_mat.albedo_color = Color("#ff681c")
-			_deer_belly_mat.emission_enabled = true
-			_deer_belly_mat.emission = Color(1.0, 0.38, 0.06)
-			_deer_belly_mat.emission_energy_multiplier = 0.75
-			_deer_antler_mat.albedo_color = Color("#ff5012")
-			_deer_antler_mat.emission_enabled = true
-			_deer_antler_mat.emission = Color(1.0, 0.38, 0.05)
-			_deer_antler_mat.emission_energy_multiplier = 1.85
+			_deer_mat.emission_enabled = true
+			_deer_mat.emission = Color(1.0, 0.38, 0.06)
+			_deer_mat.emission_energy_multiplier = 0.45
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#ff5c14")
 				_fish_mat.emission_enabled = true
@@ -413,8 +376,6 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_butterflies_mat.emission_energy_multiplier = 0.0
 			_critters_mat.albedo_color = Color("#d4d9e0")
 			_deer_mat.albedo_color = Color("#b8bcc4")
-			_deer_belly_mat.albedo_color = Color("#e8edf2")
-			_deer_antler_mat.albedo_color = Color("#5c5a58")
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#6cb5cc")
 		_:
@@ -423,8 +384,6 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_butterflies_mat.emission_energy_multiplier = 0.0
 			_critters_mat.albedo_color = Color("#b89a78")
 			_deer_mat.albedo_color = Color("#8f5e3b")
-			_deer_belly_mat.albedo_color = Color("#e3d8c4")
-			_deer_antler_mat.albedo_color = Color("#4a3728")
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#5fd0d6")
 
@@ -656,64 +615,8 @@ func _update_deer(tp: Vector3, delta: float) -> void:
 		var slope_pitch := clampf(-atan2(h_front - h_back, 1.3), -0.45, 0.45)
 		ag["pitch"] = lerpf(float(ag["pitch"]), slope_pitch, clampf(delta * 8.0, 0.0, 1.0))
 
-		var fleeing := bool(ag["fleeing"])
-		var walk_t := float(ag["walk_t"])
-		var body_pivot: Node3D = ag["body"]
-		var neck_pivot: Node3D = ag["neck"]
-		var tail_pivot: Node3D = ag["tail"]
-		var legs: Dictionary = ag["legs"]
-		var fl: Node3D = legs["fl"]
-		var fr: Node3D = legs["fr"]
-		var bl: Node3D = legs["bl"]
-		var br: Node3D = legs["br"]
-
-		var bounce := 0.0
-		var body_pitch := 0.0
-		var want_neck := 0.0
-		if moving:
-			walk_t += delta * (12.5 if fleeing else 6.8)
-			ag["walk_t"] = walk_t
-			if fleeing:
-				# Galope saltado: par dianteiro oposto ao par traseiro.
-				var s_front := sin(walk_t)
-				var s_back := sin(walk_t + PI)
-				fl.rotation.x = s_front * 0.82
-				fr.rotation.x = sin(walk_t + 0.35) * 0.82
-				bl.rotation.x = s_back * 0.85
-				br.rotation.x = sin(walk_t + PI + 0.35) * 0.85
-				bounce = absf(sin(walk_t)) * 0.24
-				body_pitch = cos(walk_t) * 0.14
-				want_neck = 0.18 + sin(walk_t) * 0.10
-				tail_pivot.rotation.x = -0.65 + sin(walk_t * 2.0) * 0.15
-			else:
-				# Trote diagonal suave: FL+BR vs FR+BL.
-				var sw := sin(walk_t) * 0.52
-				fl.rotation.x = sw
-				br.rotation.x = sw
-				fr.rotation.x = -sw
-				bl.rotation.x = -sw
-				bounce = absf(sin(walk_t)) * 0.07
-				body_pitch = sin(walk_t * 2.0) * 0.03
-				want_neck = 0.08 + sin(walk_t) * 0.06
-				tail_pivot.rotation.x = -0.15 + sin(_time * 4.0 + float(ag["phase"])) * 0.08
-		else:
-			# Parado: relaxa pernas e abaixa o pescoço para pastar ou ergue alerta.
-			var damp := clampf(delta * 8.0, 0.0, 1.0)
-			fl.rotation.x = lerpf(fl.rotation.x, 0.0, damp)
-			fr.rotation.x = lerpf(fr.rotation.x, 0.0, damp)
-			bl.rotation.x = lerpf(bl.rotation.x, 0.0, damp)
-			br.rotation.x = lerpf(br.rotation.x, 0.0, damp)
-			var ph := float(ag["phase"])
-			if bool(ag["grazing"]):
-				want_neck = 0.92 + sin(_time * 2.8 + ph) * 0.09
-			else:
-				want_neck = -0.05 + sin(_time * 1.4 + ph) * 0.05
-			tail_pivot.rotation.x = -0.10 + sin(_time * 3.0 + ph) * 0.12
-
-		ag["neck_pitch"] = lerpf(float(ag["neck_pitch"]), want_neck, clampf(delta * 5.0, 0.0, 1.0))
-		neck_pivot.rotation.x = float(ag["neck_pitch"])
-		body_pivot.position.y = 0.92 + bounce
-		body_pivot.rotation.x = body_pitch
+		# O modelo do pack traz as animações: Idle, Walk, Gallop e Eating.
+		_animate_deer(ag, moving, bool(ag["fleeing"]))
 
 		node.position = Vector3(pos.x, gh, pos.y)
 		node.rotation = Vector3(float(ag["pitch"]), yaw, 0.0)

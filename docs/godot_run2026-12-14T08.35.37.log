@@ -1,0 +1,29 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6571
+[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
+== Alpaca.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=1.27 x 5.40 x 4.30 | cabeça z=1.605
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Bull.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=2.51 x 4.59 x 8.07 | cabeça z=3.983
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Cow.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=2.31 x 4.59 x 8.07 | cabeça z=3.983
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Deer.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=1.46 x 4.27 x 4.40 | cabeça z=1.856
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Donkey.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=1.16 x 3.95 x 4.71 | cabeça z=2.149
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Fox.gltf | raiz=Node3D | esqueleto=true | animações=12 | AABB=1.06 x 2.68 x 5.88 | cabeça z=2.013
+   anims: Attack, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_2_HeadLow, Idle_HitReact1, Idle_HitReact2, Jump_ToIdle, Walk
+== Horse.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=1.41 x 4.82 x 5.68 | cabeça z=2.526
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Horse_White.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=1.41 x 4.82 x 5.68 | cabeça z=2.526
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Husky.gltf | raiz=Node3D | esqueleto=true | animações=12 | AABB=0.99 x 3.19 x 3.89 | cabeça z=1.816
+   anims: Attack, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_2_HeadLow, Idle_HitReact1, Idle_HitReact2, Jump_ToIdle, Walk
+== ShibaInu.gltf | raiz=Node3D | esqueleto=true | animações=12 | AABB=1.07 x 3.10 x 3.95 | cabeça z=1.816
+   anims: Attack, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_2_HeadLow, Idle_HitReact1, Idle_HitReact2, Jump_ToIdle, Walk
+== Stag.gltf | raiz=Node3D | esqueleto=true | animações=13 | AABB=2.54 x 5.38 x 4.84 | cabeça z=2.154
+   anims: Attack_Headbutt, Attack_Kick, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_Headlow, Idle_HitReact1, Idle_HitReact2, Jump_toIdle, Walk
+== Wolf.gltf | raiz=Node3D | esqueleto=true | animações=12 | AABB=1.07 x 2.68 x 5.55 | cabeça z=1.882
+   anims: Attack, Death, Eating, Gallop, Gallop_Jump, Idle, Idle_2, Idle_2_HeadLow, Idle_HitReact1, Idle_HitReact2, Jump_ToIdle, Walk
