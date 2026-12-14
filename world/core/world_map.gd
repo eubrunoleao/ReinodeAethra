@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 14
+const CACHE_VERSION := 15
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO

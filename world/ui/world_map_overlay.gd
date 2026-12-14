@@ -492,6 +492,15 @@ func _add_boss_markers() -> void:
 			pos, nome,
 			"Monstro Antigo (Nív. %d) · Drop lendário!\nClique para marcar destino" % lv,
 			"☠", Color(1.0, 0.32, 0.42), "bosses", 14, 1.55)
+	for sb in WORLD_POIS.sub_bosses():
+		var pos: Vector2 = sb["pos"]
+		var nome: String = String(sb["nome"])
+		var arena: String = String(sb.get("arena_nome", "Arena"))
+		var lv: int = int(sb.get("level", 14))
+		_add_poi_marker(
+			pos, nome,
+			"Sub-Chefe · 2 Fases (Nív. %d) · %s\nDrop épico/lendário! Clique para marcar destino" % [lv, arena],
+			"⛰", Color(1.0, 0.68, 0.22), "bosses", 14, 1.25)
 
 func _add_camp_markers() -> void:
 	for gc in WORLD_POIS.guard_camps():
