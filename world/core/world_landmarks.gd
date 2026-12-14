@@ -737,7 +737,7 @@ func _build_yggdrasil() -> void:
 			continue
 		var inst: Node3D = scene.instantiate()
 		var box := HouseFactory.collect_aabb(inst, Transform3D.IDENTITY, AABB())
-		var s: float = 500.0 / maxf(box.size.y, 1.0)
+		var s: float = 550.0 / maxf(box.size.y, 1.0)
 		inst.scale = Vector3(s * 1.6, s * (1.0 + i * 0.03), s * 1.6)
 		inst.rotation.y = PI * 0.5 * float(i) + PI * 0.25
 		root.add_child(inst)

@@ -134,10 +134,15 @@ static func place_grounded(out: Array, piece: String, pos: Vector3, rot_y: float
 	out.append({"path": path, "xf": Transform3D(basis, pos - Vector3(0.0, min_y * s, 0.0))})
 
 ## Adiciona um modelo de natureza (caminho completo) apoiado no chão.
-static func place_nature(out: Array, path: String, pos: Vector3, rot_y: float, s: float = 1.0) -> void:
+## tilt inclina o modelo em torno da base (sem flutuar).
+static func place_nature(out: Array, path: String, pos: Vector3, rot_y: float, s: float = 1.0,
+		tilt := Vector3.ZERO) -> void:
 	if not AssetLoader.exists(path):
 		return
-	var basis := Basis(Vector3.UP, rot_y).scaled_local(Vector3(s, s, s))
+	var basis := Basis(Vector3.UP, rot_y)
+	if tilt != Vector3.ZERO:
+		basis = basis * Basis(Vector3.RIGHT, tilt.x) * Basis(Vector3.FORWARD, tilt.z)
+	basis = basis.scaled_local(Vector3(s, s, s))
 	out.append({"path": path, "xf": Transform3D(basis, pos)})
 
 ## Retorna o lado (em metros) de uma casa para a variante informada.

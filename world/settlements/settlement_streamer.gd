@@ -15,6 +15,7 @@ var _defs: Array[Dictionary] = []
 var _active: Dictionary = {}     # id -> Node3D
 var _npc_queue: Array[Dictionary] = []
 var _parts_cache: Dictionary = {}  # path -> Array de partes
+var _tree_heights: Dictionary = {}  # espécie -> altura do modelo
 var _collision_body: StaticBody3D
 
 ## Qualidade de sombras vinda do sistema de qualidade gráfica.
@@ -447,6 +448,38 @@ func _market(ctx: Dictionary, ring: float) -> void:
 		if _is_clear(ctx, x, z, 2.2):
 			_prop(ctx, pieces[i % pieces.size()], x, z, a)
 
+## Árvore gigante fundida: +20 m de altura e cópias inclinadas em direções
+## diferentes, formando um conjunto arbóreo denso e irregular.
+func _fused_giant_tree(ctx: Dictionary, sp: String, x: float, z: float, base_scale: float, rot: float) -> void:
+	var rng: RandomNumberGenerator = ctx["rng"]
+	var placements: Array = ctx["placements"]
+	var g := _ground(ctx, x, z)
+	var h := _tree_height(sp)
+	var s := (h * base_scale + 20.0) / h
+	var path := NATURE + sp + ".gltf"
+	if not AssetLoader.exists(path):
+		path = NATURE_ULT + sp + ".gltf"
+	HouseFactory.place_nature(placements, path, Vector3(x, g, z), rot, s)
+	for _c in 2:
+		var off := Vector3(rng.randf_range(-1.2, 1.2), 0.0, rng.randf_range(-1.2, 1.2))
+		var tilt := Vector3(rng.randf_range(-0.16, 0.16), 0.0, rng.randf_range(-0.16, 0.16))
+		HouseFactory.place_nature(placements, path, Vector3(x + off.x, g, z + off.z),
+			rot + rng.randf_range(0.6, PI), s * rng.randf_range(0.9, 1.06), tilt)
+	_add_flora_collider(ctx, sp, x, z, g, s, rot)
+
+func _tree_height(sp: String) -> float:
+	if _tree_heights.has(sp):
+		return _tree_heights[sp]
+	var h := 9.0
+	var scene := AssetLoader.load_scene(NATURE + sp + ".gltf")
+	if scene != null:
+		var inst := scene.instantiate()
+		var box := HouseFactory.collect_aabb(inst, Transform3D.IDENTITY, AABB())
+		h = maxf(box.size.y, 1.0)
+		inst.free()
+	_tree_heights[sp] = h
+	return h
+
 ## Passarela de madeira assentada no terreno (sem flutuar).
 func _boardwalk(ctx: Dictionary, a: Vector3, b: Vector3) -> void:
 	var length := Vector2(b.x - a.x, b.z - a.z).length()
@@ -650,10 +683,7 @@ func _compose_elf(ctx: Dictionary) -> void:
 			continue
 		var sp: String = species[rng.randi() % species.size()]
 		var rot := rng.randf() * TAU
-		var g := _ground(ctx, x, z)
-		HouseFactory.place_nature(placements, NATURE + sp + ".gltf",
-			Vector3(x, g, z), rot, s)
-		_add_flora_collider(ctx, sp, x, z, g, s, rot)
+		_fused_giant_tree(ctx, sp, x, z, s, rot)
 		_reserve(ctx, x, z, 5.0)
 		placed_trees += 1
 
@@ -706,9 +736,7 @@ func _compose_elf_treetop_capital(ctx: Dictionary) -> void:
 		var ts := rng.randf_range(5.0, 5.6)
 		var sp: String = elder_species[i % elder_species.size()]
 		var trot := rng.randf() * TAU
-		HouseFactory.place_nature(placements, NATURE + sp + ".gltf",
-			Vector3(tx, tg - 0.3, tz), trot, ts)
-		_add_flora_collider(ctx, sp, tx, tz, tg, ts, trot)
+		_fused_giant_tree(ctx, sp, tx, tz, ts, trot)
 		_reserve(ctx, tx, tz, 6.0)
 
 		# Deck 12×12 m (6×6 placas Floor_WoodDark) a +6,5 m de altura.
