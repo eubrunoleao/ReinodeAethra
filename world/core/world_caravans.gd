@@ -78,6 +78,7 @@ func _build_routes() -> void:
 				"phase": float(cid) * 1.7,
 				"node": null,
 				"legs": [],
+				"last_y": -INF,
 			})
 			cid += 1
 
@@ -122,24 +123,21 @@ func _process(delta: float) -> void:
 			node.queue_free()
 			c["node"] = null
 			c["legs"] = []
+			c["last_y"] = -INF
 			node = null
 
 		if node != null:
 			var cur := _sample_route(c["pts"], c["cum"], float(c["dist"]))
 			var p2: Vector2 = cur["pos"]
 			var fwd2: Vector2 = (cur["dir"] as Vector2) * float(c["dir"])
-			var gh := world_map.get_height(p2.x, p2.y)
-			# Mantém acima do nível d'água caso esteja cruzando uma ponte sobre cânion.
-			var wl := world_map.get_water_level(p2.x, p2.y)
-			if wl != -INF:
-				gh = maxf(gh, wl + 3.0)
+			var near_bridge := _is_near_any_bridge(p2)
+			var prev_y: float = float(c.get("last_y", -INF))
+			var gh := _sample_caravan_ground(p2.x, p2.y, near_bridge, prev_y)
+			c["last_y"] = gh
 			var p_front := p2 + fwd2 * 2.4
 			var p_back := p2 - fwd2 * 2.4
-			var hf := world_map.get_height(p_front.x, p_front.y)
-			var hb := world_map.get_height(p_back.x, p_back.y)
-			if wl != -INF:
-				hf = maxf(hf, wl + 3.0)
-				hb = maxf(hb, wl + 3.0)
+			var hf := _sample_caravan_ground(p_front.x, p_front.y, near_bridge, gh)
+			var hb := _sample_caravan_ground(p_back.x, p_back.y, near_bridge, gh)
 			var pitch := clampf(atan2(hb - hf, 4.8), -0.32, 0.32)
 			var yaw := atan2(fwd2.x, fwd2.y)
 			node.position = Vector3(p2.x, gh + 0.04, p2.y)
@@ -154,6 +152,36 @@ func _process(delta: float) -> void:
 				(legs[1] as Node3D).rotation.x = sin(ph + PI) * amp
 				(legs[2] as Node3D).rotation.x = sin(ph + PI) * amp
 				(legs[3] as Node3D).rotation.x = sin(ph) * amp
+
+func _is_near_any_bridge(p2: Vector2) -> bool:
+	for bid in _bridge_positions:
+		var bpos: Vector2 = _bridge_positions[bid]
+		if p2.distance_squared_to(bpos) <= 90.0 * 90.0:
+			return true
+	return false
+
+func _sample_caravan_ground(wx: float, wz: float, near_bridge: bool, ref_y: float) -> float:
+	var terrain_h := world_map.get_height(wx, wz)
+	if near_bridge and is_inside_tree():
+		var w3 := get_world_3d()
+		if w3 != null and w3.direct_space_state != null:
+			var y_from := (ref_y + 4.5) if ref_y != -INF else (terrain_h + 36.0)
+			var q := PhysicsRayQueryParameters3D.create(
+				Vector3(wx, y_from, wz),
+				Vector3(wx, terrain_h - 1.0, wz),
+				CombatLayers.WORLD
+			)
+			q.hit_from_inside = false
+			var hit := w3.direct_space_state.intersect_ray(q)
+			if not hit.is_empty():
+				var hit_n: Vector3 = hit.get("normal", Vector3.UP)
+				var hit_p: Vector3 = hit.get("position", Vector3.ZERO)
+				if hit_n.y >= 0.60 and hit_p.y <= y_from - 0.05:
+					return maxf(terrain_h, hit_p.y)
+	var wl := world_map.get_water_level(wx, wz)
+	if wl != -INF:
+		return maxf(terrain_h, wl + 3.0)
+	return terrain_h
 
 static func _sample_route(pts: PackedVector2Array, cum: PackedFloat32Array, dist: float) -> Dictionary:
 	var n := pts.size()

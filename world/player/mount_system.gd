@@ -95,13 +95,22 @@ func park_at(world_pos: Vector3, yaw: float, with_wagon: bool) -> void:
 	wagon_attached = false
 	parked = true
 	parked_with_wagon = with_wagon
+	var owner_node := get_parent() as Node3D
+	var surf := _sample_surface_y(world_pos.x, world_pos.z, world_pos.y, 1.05, 6.0, owner_node)
+	if bool(surf["hit"]):
+		world_pos.y = float(surf["y"])
 	_park_pos = world_pos
 	_park_yaw = yaw
-	_horse_pitch = 0.0
+	var fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var sf := _sample_surface_y(world_pos.x + fwd.x * 1.1, world_pos.z + fwd.z * 1.1, world_pos.y, 0.85, 2.2, owner_node)
+	var sb := _sample_surface_y(world_pos.x - fwd.x * 1.1, world_pos.z - fwd.z * 1.1, world_pos.y, 0.85, 2.2, owner_node)
+	var hf := float(sf["y"]) if (bool(sf["hit"]) and absf(float(sf["y"]) - world_pos.y) <= 1.1) else world_pos.y
+	var hb := float(sb["y"]) if (bool(sb["hit"]) and absf(float(sb["y"]) - world_pos.y) <= 1.1) else world_pos.y
+	_horse_pitch = clampf(-atan2(hf - hb, 2.2), -0.35, 0.35)
 	if _horse_root != null:
 		_horse_root.top_level = true
 		_horse_root.global_position = world_pos
-		_horse_root.global_rotation = Vector3(0.0, yaw, 0.0)
+		_horse_root.global_rotation = Vector3(_horse_pitch, yaw, 0.0)
 		_horse_root.visible = true
 	if _harness_bars != null:
 		_harness_bars.visible = with_wagon
@@ -191,19 +200,24 @@ func _snap_wagon_behind_horse() -> void:
 func _snap_wagon_to_pose(horse_pos: Vector3, horse_yaw: float) -> void:
 	if _wagon_root == null:
 		return
+	var owner_node := get_parent() as Node3D
 	var fwd := Vector3(sin(horse_yaw), 0.0, cos(horse_yaw))
 	_wagon_yaw = horse_yaw
 	var hitch := horse_pos - fwd * HITCH_BACK_OFFSET
 	var wp := hitch - fwd * WAGON_TRAIL_LEN
-	if world_map != null:
+	var surf := _sample_surface_y(wp.x, wp.z, horse_pos.y, 1.0, 6.0, owner_node)
+	if bool(surf["hit"]) and float(surf["y"]) >= horse_pos.y - 2.0:
+		wp.y = float(surf["y"])
+	elif world_map != null:
 		wp.y = maxf(world_map.get_height(wp.x, wp.z), horse_pos.y - 0.15)
 	else:
 		wp.y = horse_pos.y
 	_wagon_pos = wp
-	_wagon_pitch = 0.0
-	_wagon_roll = 0.0
+	var att := _sample_wagon_attitude(wp, _wagon_yaw, owner_node)
+	_wagon_pitch = float(att["pitch"])
+	_wagon_roll = float(att["roll"])
 	_wagon_root.global_position = _wagon_pos
-	_wagon_root.rotation = Vector3(0.0, _wagon_yaw, 0.0)
+	_wagon_root.rotation = Vector3(_wagon_pitch, _wagon_yaw, _wagon_roll)
 
 ## Retorna o Transform3D global onde o modelo do jogador deve sentar (sela ou boleia da carroça).
 func seat_global_transform() -> Transform3D:
@@ -219,18 +233,20 @@ func update_rig(delta: float, planar_speed: float, in_air: bool, owner_body: Nod
 		return
 	_idle_t += delta
 
-	# Alinha a inclinação longitudinal do cavalo com o declive do terreno.
-	if world_map != null and not in_air:
+	# Alinha a inclinação longitudinal do cavalo com a superfície física real (terreno, pontes, rampas e píeres).
+	if not in_air:
 		var fwd := owner_body.global_transform.basis.z
 		fwd.y = 0.0
 		if fwd.length_squared() > 0.001:
 			fwd = fwd.normalized()
 			var p := owner_body.global_position
-			var hf := world_map.get_height_fast(p.x + fwd.x * 1.1, p.z + fwd.z * 1.1)
-			var hb := world_map.get_height_fast(p.x - fwd.x * 1.1, p.z - fwd.z * 1.1)
+			var sf := _sample_surface_y(p.x + fwd.x * 1.1, p.z + fwd.z * 1.1, p.y, 0.85, 2.4, owner_body)
+			var sb := _sample_surface_y(p.x - fwd.x * 1.1, p.z - fwd.z * 1.1, p.y, 0.85, 2.4, owner_body)
+			var hf := float(sf["y"]) if (bool(sf["hit"]) and absf(float(sf["y"]) - p.y) <= 1.15) else p.y
+			var hb := float(sb["y"]) if (bool(sb["hit"]) and absf(float(sb["y"]) - p.y) <= 1.15) else p.y
 			var want_p := clampf(-atan2(hf - hb, 2.2), -0.42, 0.42)
 			_horse_pitch = lerpf(_horse_pitch, want_p, clampf(delta * 10.0, 0.0, 1.0))
-	elif in_air:
+	else:
 		_horse_pitch = lerpf(_horse_pitch, -0.22, clampf(delta * 6.0, 0.0, 1.0))
 	_horse_root.rotation.x = _horse_pitch
 
@@ -297,7 +313,7 @@ func update_rig(delta: float, planar_speed: float, in_air: bool, owner_body: Nod
 	_neck_pivot.rotation.x = lerpf(_neck_pivot.rotation.x, neck_pitch, clampf(delta * 10.0, 0.0, 1.0))
 
 	if wagon_attached:
-		_update_wagon_trailer(delta, owner_body)
+		_update_wagon_trailer(delta, owner_body, in_air)
 
 func _pose_leg(leg: Dictionary, phase: float, hip_amp: float, knee_amp: float) -> void:
 	var hip: Node3D = leg["hip"]
@@ -308,7 +324,64 @@ func _pose_leg(leg: Dictionary, phase: float, hip_amp: float, knee_amp: float) -
 	# Joelho dobra ao recolher a pata (fase positiva do cosseno) e estende no apoio.
 	knee.rotation.x = maxf(0.0, -c) * knee_amp
 
-func _update_wagon_trailer(delta: float, owner_body: Node3D) -> void:
+## Consulta a superfície física caminhável (pontes, rampas, plataformas, terreno) em (wx, wz).
+## Começa ligeiramente acima de ref_y com hit_from_inside = false para nunca grudar em
+## guarda-corpos de pontes, troncos ou tetos acima do jogador.
+func _sample_surface_y(wx: float, wz: float, ref_y: float, max_up: float = 0.90,
+		max_down: float = 12.0, owner_body: Node3D = null) -> Dictionary:
+	var terrain_y := world_map.get_height(wx, wz) if world_map != null else ref_y
+	if is_inside_tree():
+		var w3 := get_world_3d()
+		if w3 != null:
+			var space := w3.direct_space_state
+			if space != null:
+				var y_from := ref_y + max_up
+				var y_to := minf(ref_y - max_down, terrain_y - 1.5)
+				var q := PhysicsRayQueryParameters3D.create(
+					Vector3(wx, y_from, wz),
+					Vector3(wx, y_to, wz),
+					CombatLayers.WORLD
+				)
+				q.hit_from_inside = false
+				var excl: Array[RID] = []
+				if owner_body is CollisionObject3D:
+					excl.append((owner_body as CollisionObject3D).get_rid())
+				else:
+					var par := get_parent()
+					if par is CollisionObject3D:
+						excl.append((par as CollisionObject3D).get_rid())
+				if not excl.is_empty():
+					q.exclude = excl
+				var hit := space.intersect_ray(q)
+				if not hit.is_empty():
+					var hit_n: Vector3 = hit.get("normal", Vector3.UP)
+					var hit_p: Vector3 = hit.get("position", Vector3.ZERO)
+					if hit_n.y >= 0.52 and hit_p.y <= y_from - 0.05:
+						return {"hit": true, "y": hit_p.y}
+	return {"hit": false, "y": terrain_y}
+
+## Atalho público para alinhar montaria ou jogador ao piso físico real (inclusive em cima de pontes).
+func sample_ground_y(wx: float, wz: float, ref_y: float, owner_body: Node3D = null) -> float:
+	var surf := _sample_surface_y(wx, wz, ref_y, 1.05, 8.0, owner_body)
+	return float(surf["y"])
+
+func _sample_wagon_attitude(center: Vector3, yaw: float, owner_body: Node3D) -> Dictionary:
+	var wf := Vector2(sin(yaw), cos(yaw))
+	var wr := Vector2(wf.y, -wf.x)
+	var sf := _sample_surface_y(center.x + wf.x * 1.25, center.z + wf.y * 1.25, center.y, 0.80, 2.2, owner_body)
+	var sb := _sample_surface_y(center.x - wf.x * 1.25, center.z - wf.y * 1.25, center.y, 0.80, 2.2, owner_body)
+	var sl := _sample_surface_y(center.x - wr.x * 0.85, center.z - wr.y * 0.85, center.y, 0.70, 2.0, owner_body)
+	var sr := _sample_surface_y(center.x + wr.x * 0.85, center.z + wr.y * 0.85, center.y, 0.70, 2.0, owner_body)
+	var hf := float(sf["y"]) if (bool(sf["hit"]) and absf(float(sf["y"]) - center.y) <= 1.05) else center.y
+	var hb := float(sb["y"]) if (bool(sb["hit"]) and absf(float(sb["y"]) - center.y) <= 1.05) else center.y
+	var hl := float(sl["y"]) if (bool(sl["hit"]) and absf(float(sl["y"]) - center.y) <= 0.90) else center.y
+	var hr := float(sr["y"]) if (bool(sr["hit"]) and absf(float(sr["y"]) - center.y) <= 0.90) else center.y
+	return {
+		"pitch": clampf(-atan2(hf - hb, 2.5), -0.40, 0.40),
+		"roll": clampf(atan2(hr - hl, 1.7), -0.28, 0.28),
+	}
+
+func _update_wagon_trailer(delta: float, owner_body: Node3D, in_air: bool = false) -> void:
 	if _wagon_root == null:
 		return
 	var fwd := owner_body.global_transform.basis.z
@@ -321,6 +394,7 @@ func _update_wagon_trailer(delta: float, owner_body: Node3D) -> void:
 	var hitch := owner_body.global_position - fwd * HITCH_BACK_OFFSET
 	var to_hitch := Vector2(hitch.x - _wagon_pos.x, hitch.z - _wagon_pos.z)
 	var dist := to_hitch.length()
+	var teleported := dist > 16.0
 	if dist > 0.05:
 		var dir2 := to_hitch / dist
 		var target_yaw := atan2(dir2.x, dir2.y)
@@ -333,23 +407,61 @@ func _update_wagon_trailer(delta: float, owner_body: Node3D) -> void:
 		_wagon_pos.x = hitch.x - pull_dir.x * WAGON_TRAIL_LEN
 		_wagon_pos.z = hitch.z - pull_dir.y * WAGON_TRAIL_LEN
 
-	var wy := owner_body.global_position.y
+	var horse_y := owner_body.global_position.y
+	var horse_terrain_y := world_map.get_height(owner_body.global_position.x, owner_body.global_position.z) if world_map != null else horse_y
+	var horse_elevated := (not in_air) and (horse_y > horse_terrain_y + 0.55)
+	var ref_y := horse_y if (in_air or teleported) else maxf(_wagon_pos.y, horse_y)
+	var max_up := 0.85
+
+	var c_surf := _sample_surface_y(_wagon_pos.x, _wagon_pos.z, ref_y, max_up, 12.0, owner_body)
+	var wy := float(c_surf["y"])
+
+	if not in_air:
+		# Se o centro da carroça passar momentaneamente pela borda de uma ponte ou rampa,
+		# sonda o eixo e o engate para manter as rodas apoiadas no tabuleiro em vez de cair no cânion.
+		if (not bool(c_surf["hit"])) or wy < horse_y - 1.85:
+			var wf := Vector2(sin(_wagon_yaw), cos(_wagon_yaw))
+			var wr := Vector2(wf.y, -wf.x)
+			var mid_hitch := Vector2(
+				lerpf(_wagon_pos.x, hitch.x, 0.45),
+				lerpf(_wagon_pos.z, hitch.z, 0.45)
+			)
+			var probes := [
+				mid_hitch,
+				Vector2(_wagon_pos.x - wr.x * 0.65, _wagon_pos.z - wr.y * 0.65),
+				Vector2(_wagon_pos.x + wr.x * 0.65, _wagon_pos.z + wr.y * 0.65),
+			]
+			var found_support := false
+			var best_y := -INF
+			for pr in probes:
+				var ps := _sample_surface_y(pr.x, pr.y, ref_y, max_up, 4.0, owner_body)
+				if bool(ps["hit"]) and float(ps["y"]) >= horse_y - 1.85:
+					found_support = true
+					best_y = maxf(best_y, float(ps["y"]))
+			if found_support:
+				wy = best_y
+			elif horse_elevated and wy < horse_y - 1.25:
+				wy = horse_y - 0.10
+	else:
+		# Caindo no ar (ex.: ponte desabou ou desceu penhasco): carroça cai junto com o cavalo.
+		if wy < horse_y - 0.65:
+			wy = horse_y - 0.30
+
 	var want_pitch := 0.0
 	var want_roll := 0.0
-	if world_map != null:
-		wy = world_map.get_height(_wagon_pos.x, _wagon_pos.z)
-		var wf := Vector2(sin(_wagon_yaw), cos(_wagon_yaw))
-		var wr := Vector2(wf.y, -wf.x)
-		var hf := world_map.get_height_fast(_wagon_pos.x + wf.x * 1.4, _wagon_pos.z + wf.y * 1.4)
-		var hb := world_map.get_height_fast(_wagon_pos.x - wf.x * 1.4, _wagon_pos.z - wf.y * 1.4)
-		var hl := world_map.get_height_fast(_wagon_pos.x - wr.x * 0.9, _wagon_pos.z - wr.y * 0.9)
-		var hr := world_map.get_height_fast(_wagon_pos.x + wr.x * 0.9, _wagon_pos.z + wr.y * 0.9)
-		want_pitch = clampf(-atan2(hf - hb, 2.8), -0.40, 0.40)
-		want_roll = clampf(atan2(hl - hr, 1.8), -0.32, 0.32)
+	if not in_air:
+		var att := _sample_wagon_attitude(Vector3(_wagon_pos.x, wy, _wagon_pos.z), _wagon_yaw, owner_body)
+		want_pitch = float(att["pitch"])
+		want_roll = float(att["roll"])
 
-	_wagon_pos.y = lerpf(_wagon_pos.y, wy, clampf(delta * 18.0, 0.0, 1.0))
-	_wagon_pitch = lerpf(_wagon_pitch, want_pitch, clampf(delta * 10.0, 0.0, 1.0))
-	_wagon_roll = lerpf(_wagon_roll, want_roll, clampf(delta * 10.0, 0.0, 1.0))
+	if teleported:
+		_wagon_pos.y = wy
+		_wagon_pitch = want_pitch
+		_wagon_roll = want_roll
+	else:
+		_wagon_pos.y = lerpf(_wagon_pos.y, wy, clampf(delta * 18.0, 0.0, 1.0))
+		_wagon_pitch = lerpf(_wagon_pitch, want_pitch, clampf(delta * 10.0, 0.0, 1.0))
+		_wagon_roll = lerpf(_wagon_roll, want_roll, clampf(delta * 10.0, 0.0, 1.0))
 	_wagon_root.global_position = _wagon_pos
 	_wagon_root.rotation = Vector3(_wagon_pitch, _wagon_yaw, _wagon_roll)
 
