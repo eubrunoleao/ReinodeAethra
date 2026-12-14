@@ -659,4 +659,7 @@ func _process(delta: float) -> void:
 		_compass.queue_redraw()
 
 	if atmosphere != null and _clock_label != null:
-		_clock_label.text = atmosphere.formatted_clock()
+		var icon: String = atmosphere.weather_icon() if atmosphere.has_method("weather_icon") else ""
+		_clock_label.text = ("%s %s" % [icon, atmosphere.formatted_clock()]) if icon != "" else atmosphere.formatted_clock()
+		if atmosphere.has_method("weather_label"):
+			_clock_label.tooltip_text = atmosphere.weather_label()

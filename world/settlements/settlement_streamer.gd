@@ -379,6 +379,10 @@ func _add_light(ctx: Dictionary, color: Color, energy: float) -> void:
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 30.0
+	light.set_meta("base_energy", energy)
+	light.set_meta("day_ratio", 0.20)
+	light.set_meta("flicker", 0.0)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 func _race_light(raca: StringName) -> Color:
@@ -419,6 +423,10 @@ func _torch(ctx: Dictionary, x: float, z: float, color: Color) -> void:
 	light.distance_fade_begin = 75.0
 	light.distance_fade_length = 25.0
 	light.position = Vector3(x, g + 2.45, z)
+	light.set_meta("base_energy", 1.55)
+	light.set_meta("day_ratio", 0.22)
+	light.set_meta("flicker", 0.09)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 ## Mercado circular de bancas e carroças ao redor da praça (sem sobreposição).
@@ -1048,6 +1056,10 @@ func _elevated_lantern(ctx: Dictionary, pos: Vector3, color: Color) -> void:
 	light.distance_fade_begin = 80.0
 	light.distance_fade_length = 25.0
 	light.position = pos + Vector3(0.0, 2.40, 0.0)
+	light.set_meta("base_energy", 1.65)
+	light.set_meta("day_ratio", 0.15)
+	light.set_meta("flicker", 0.06)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 ## Ponte aérea de 4 m de largura ligando duas plataformas de árvores em Elysiania.

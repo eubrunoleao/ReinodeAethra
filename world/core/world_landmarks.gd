@@ -200,6 +200,10 @@ func _build_central_lake_dock() -> void:
 		lantern.distance_fade_begin = 95.0
 		lantern.distance_fade_length = 30.0
 		lantern.position = tip
+		lantern.set_meta("base_energy", 2.2)
+		lantern.set_meta("day_ratio", 0.05)
+		lantern.set_meta("flicker", 0.05)
+		lantern.add_to_group("night_light")
 		root.add_child(lantern)
 
 	_batch_static(root, placements)

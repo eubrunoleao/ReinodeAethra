@@ -572,7 +572,7 @@ func _build_lantern_group(root: Node3D, out: Array, lamps: Array) -> void:
 		orb.position = Vector3(lx, ly + 2.68, lz)
 		orb.visibility_range_end = 220.0
 		root.add_child(orb)
-		_make_light(root, Vector3(lx, ly + 2.8, lz), Color(1.0, 0.82, 0.48), 1.15, 13.0)
+		_make_light(root, Vector3(lx, ly + 2.8, lz), Color(1.0, 0.82, 0.48), 1.35, 14.0, 0.0, 0.05)
 
 func _campfire(root: Node3D, pos: Vector3, color: Color) -> void:
 	var core := MeshInstance3D.new()
@@ -589,9 +589,10 @@ func _campfire(root: Node3D, pos: Vector3, color: Color) -> void:
 	core.material_override = mat
 	core.position = pos + Vector3(0.0, 0.22, 0.0)
 	root.add_child(core)
-	_make_light(root, pos + Vector3(0.0, 1.1, 0.0), color, 1.8, 16.0)
+	_make_light(root, pos + Vector3(0.0, 1.1, 0.0), color, 1.9, 17.0, 0.35, 0.12)
 
-func _make_light(root: Node3D, pos: Vector3, col: Color, energy: float, rng_m: float) -> void:
+func _make_light(root: Node3D, pos: Vector3, col: Color, energy: float, rng_m: float,
+		day_ratio: float = 0.22, flicker: float = 0.08) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = col
 	l.light_energy = energy
@@ -602,6 +603,10 @@ func _make_light(root: Node3D, pos: Vector3, col: Color, energy: float, rng_m: f
 	l.distance_fade_begin = 75.0
 	l.distance_fade_length = 25.0
 	l.position = pos
+	l.set_meta("base_energy", energy)
+	l.set_meta("day_ratio", day_ratio)
+	l.set_meta("flicker", flicker)
+	l.add_to_group("night_light")
 	root.add_child(l)
 
 func _poi_label(root: Node3D, text: String, pos: Vector3, col: Color) -> void:

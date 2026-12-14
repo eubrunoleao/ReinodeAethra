@@ -11,6 +11,7 @@ const FILES := [
 	"res://world/core/waterways_builder.gd",
 	"res://world/core/world_horizon.gd",
 	"res://world/core/world_atmosphere.gd",
+	"res://world/core/world_audio.gd",
 	"res://world/core/world_landmarks.gd",
 	"res://world/core/destructible_bridge.gd",
 	"res://world/core/world_pois.gd",
