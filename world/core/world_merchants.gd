@@ -129,6 +129,8 @@ func _complete_bounty() -> void:
 				var def := ItemCatalog.definition(item_id)
 				drop_txt = " · Item: " + (def.nome if def != null else item_id)
 		profile_changed.emit()
+	Sfx.play("coins")
+	Sfx.play("level_up", Vector3.INF, -8.0)
 	status_message.emit("🏆 Caçada Concluída (%s)! +%d Ouro · +%d XP · +%d %s%s" % [
 		String(b["title"]), gold_r, xp_r, mat_q, mat_id.capitalize(), drop_txt])
 
@@ -435,10 +437,13 @@ func _open_modal(mode: String) -> void:
 	_prompt_panel.visible = false
 	_refresh_modal()
 	_modal_root.visible = true
+	Sfx.play("coins", Vector3.INF, -8.0)
+	Sfx.play("page_place", Vector3.INF, -4.0)
 
 func _close_modal() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("pouch")
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -474,6 +479,7 @@ func _populate_shop_items() -> void:
 		if profile.spend_gold(40):
 			profile.add_potion("vida", 1)
 			profile_changed.emit()
+			Sfx.play("coins")
 			status_message.emit("Comprou Poção de Vida! Use com a tecla [5].")
 			_refresh_modal()
 	)
@@ -481,6 +487,7 @@ func _populate_shop_items() -> void:
 		if profile.spend_gold(35):
 			profile.add_potion("mana", 1)
 			profile_changed.emit()
+			Sfx.play("coins")
 			status_message.emit("Comprou Poção de Mana! Use com a tecla [6].")
 			_refresh_modal()
 	)
@@ -502,6 +509,8 @@ func _populate_shop_items() -> void:
 				return
 			profile.spend_gold(price)
 			profile_changed.emit()
+			Sfx.play("coins")
+			Sfx.play("item_pickup", Vector3.INF, -4.0)
 			status_message.emit("Comprou %s! Veja na mochila [I]." % def.nome)
 			_refresh_modal()
 		)
@@ -514,6 +523,7 @@ func _populate_shop_items() -> void:
 		if profile.consume_materials({"peixe": 1}):
 			profile.add_gold(35)
 			profile_changed.emit()
+			Sfx.play("coins")
 			status_message.emit("Vendeu 1 Peixe por +35 Ouro!")
 			_refresh_modal()
 	)
@@ -522,6 +532,7 @@ func _populate_shop_items() -> void:
 		if profile.consume_materials({"peixe_raro": 1}):
 			profile.add_gold(110)
 			profile_changed.emit()
+			Sfx.play("coins")
 			status_message.emit("Vendeu 1 Peixe Raro por +110 Ouro!")
 			_refresh_modal()
 	)
@@ -530,6 +541,7 @@ func _populate_shop_items() -> void:
 		if profile.consume_materials({"minerio": 1}):
 			profile.add_gold(25)
 			profile_changed.emit()
+			Sfx.play("coins")
 			status_message.emit("Vendeu 1 Minério por +25 Ouro!")
 			_refresh_modal()
 	)
@@ -624,6 +636,7 @@ func _populate_bounties() -> void:
 func _accept_bounty(b: Dictionary, wp_pos: Vector2) -> void:
 	_active_bounty = b.duplicate()
 	_close_modal()
+	Sfx.play("page_place", Vector3.INF, -2.0)
 	if wp_pos != Vector2.INF:
 		waypoint_requested.emit(wp_pos, String(b["title"]))
 	status_message.emit("Caçada aceita: %s! (%d/%d)" % [String(b["title"]), 0, int(b["goal"])])

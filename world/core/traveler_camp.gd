@@ -256,6 +256,8 @@ func _pitch_camp() -> void:
 	add_child(_camp_node)
 	_has_camp = true
 	_cooldown = 6.0
+	Sfx.play("camp_pitch", _camp_pos)
+	Sfx.play("campfire", _camp_pos)
 	status_message.emit("Fogueira de Viajante montada! Pressione [E] perto para descansar ou passar o tempo.")
 
 func _pack_camp() -> void:
@@ -263,6 +265,7 @@ func _pack_camp() -> void:
 	_clear_camp_visual()
 	_has_camp = false
 	_near_camp = false
+	Sfx.play("camp_pack", player.global_position if player != null else Vector3.INF)
 	status_message.emit("Acampamento recolhido.")
 
 func _clear_camp_visual() -> void:
@@ -284,12 +287,14 @@ func _open_menu() -> void:
 			_cook_feast_btn.text = "[6] 🍲 Banquete Real (%d Raro) · +25%% Atq/Vel + Regen (5m)" % frc
 			_cook_feast_btn.disabled = frc < 1
 	_modal_root.visible = true
+	Sfx.play("campfire", _camp_pos)
 
 func _cook_fish() -> void:
 	if profile == null or not profile.consume_materials({"peixe": 1}):
 		status_message.emit("Pesque um peixe perto da água com [P] para assar na fogueira!")
 		return
 	_close_menu()
+	Sfx.play("cook", _camp_pos)
 	_heal_player()
 	_apply_food_buff("🍖 Peixe Assado (+15%)", 1.15, 1.15, 0.0, 180.0)
 	profile_changed.emit()
@@ -299,6 +304,7 @@ func _cook_feast() -> void:
 		status_message.emit("Você precisa de 1 Peixe Raro (pesque com [P] no Lago ou Barco)!")
 		return
 	_close_menu()
+	Sfx.play("cook", _camp_pos, -2.0, 0.9)
 	_heal_player()
 	_apply_food_buff("🍲 Banquete Real (+25%)", 1.25, 1.25, 4.0, 300.0)
 	profile_changed.emit()
@@ -339,10 +345,12 @@ func _heal_player() -> void:
 func _rest_heal_only() -> void:
 	_close_menu()
 	_heal_player()
+	Sfx.play("heal", _camp_pos)
 	status_message.emit("Você descansou junto à fogueira! Vida e Mana restauradas.")
 
 func _rest_until(target_tod: float, label_txt: String) -> void:
 	_resting = true
+	Sfx.play("cloth3", _camp_pos, -4.0)
 	_modal_root.visible = false
 	_prompt_panel.visible = false
 	_fade_rect.visible = true
@@ -361,6 +369,7 @@ func _rest_until(target_tod: float, label_txt: String) -> void:
 		_resting = false
 		if _was_captured:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Sfx.play("heal", _camp_pos)
 		status_message.emit("Tempo avançado até: %s · Vida e Mana restauradas!" % label_txt)
 	)
 

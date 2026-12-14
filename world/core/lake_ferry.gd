@@ -221,6 +221,7 @@ func _open_menu() -> void:
 
 	_refresh_shipyard_section()
 	_modal_root.visible = true
+	Sfx.play("boat_creak", Vector3.INF, -4.0)
 
 func _refresh_shipyard_section() -> void:
 	if _shipyard_box == null:
@@ -288,6 +289,7 @@ func _refresh_shipyard_section() -> void:
 func _close_menu() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("boat_creak", Vector3.INF, -2.0, 0.85)
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -297,6 +299,8 @@ func _sail_to(dest: Dictionary) -> void:
 	_traveling = true
 	_modal_root.visible = false
 	_prompt_panel.visible = false
+	Sfx.play("sail_cloth", player.global_position)
+	Sfx.play("boat_creak", player.global_position, -2.0)
 
 	var dest_pos: Vector3 = dest["pos"]
 	var dest_name: String = String(dest["nome"])

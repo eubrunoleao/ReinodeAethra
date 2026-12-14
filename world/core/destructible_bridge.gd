@@ -296,6 +296,7 @@ func receive_hit(payload: Dictionary, _attacker: Node, hit_position: Vector3,
 	_shake_t = 0.28
 	var fx_pos := hit_position if hit_position != Vector3.ZERO else _span_base_pos + Vector3(0.0, 1.2, 0.0)
 	SpellVFX.sparkle_burst(self, fx_pos, Color(0.92, 0.68, 0.36), 10, "spark")
+	Sfx.play("bridge_hit", fx_pos)
 	_spawn_splinters(fx_pos, 4)
 	bridge_damaged.emit(bridge_name, hp, max_hp)
 	if hp <= 0.0:
@@ -310,6 +311,8 @@ func receive_hit(payload: Dictionary, _attacker: Node, hit_position: Vector3,
 func _collapse() -> void:
 	_broken = true
 	_rebuild_timer = rebuild_duration
+	Sfx.play("collapse", _span_base_pos)
+	Sfx.play("bridge_hit", _span_base_pos, -2.0, 0.8)
 	if _span_visual != null:
 		_span_visual.visible = false
 	for sh in _span_shapes:
@@ -330,6 +333,7 @@ func _rebuild() -> void:
 	_broken = false
 	hp = max_hp
 	_shake_t = 0.0
+	Sfx.play("bridge_rebuild", _span_base_pos)
 	if _span_visual != null:
 		_span_visual.visible = true
 		_span_visual.position = _span_base_pos

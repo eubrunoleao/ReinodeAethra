@@ -342,16 +342,19 @@ func _open_menu() -> void:
 		_contracts_box.add_child(abandon)
 
 	_modal_root.visible = true
+	Sfx.play("page_place", Vector3.INF, -4.0)
 
 func _close_menu() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("pouch")
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _accept_contract(contract: Dictionary) -> void:
 	_active_contract = contract.duplicate()
 	_close_menu()
+	Sfx.play("page_place", Vector3.INF, -2.0)
 	# Engata a carroça automaticamente se o jogador estiver fora da água e desmontado.
 	if player != null and not bool(player.get("wagon_attached")) and not bool(player.get("sailing")):
 		if player.has_method("toggle_wagon"):
@@ -379,6 +382,8 @@ func _complete_contract() -> void:
 			var def := ItemCatalog.definition(item_id)
 			drop_name = " · Item: " + (def.nome if def != null else item_id)
 	profile_changed.emit()
+	Sfx.play("coins")
+	Sfx.play("level_up", Vector3.INF, -8.0)
 	var btxt := " (Bônus Carroça +40%!)" if wagon_bonus else ""
 	status_message.emit("Entrega concluída! +%d Ouro%s · +%d XP · +2 %s%s" % [
 		gold_paid, btxt, xp_paid, mat_id.capitalize(), drop_name])

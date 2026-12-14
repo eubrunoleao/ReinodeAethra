@@ -11,6 +11,10 @@ func _ready() -> void:
 	await _test_world_monster(player)
 	var summary := "MONSTER DAMAGE %s (%d falha(s))" % ["OK" if falhas == 0 else "FALHOU", falhas]
 	print(summary)
+	var file := FileAccess.open("user://test_monster_damage.txt", FileAccess.WRITE)
+	if file != null:
+		file.store_string(summary)
+		file.close()
 	await get_tree().create_timer(0.5).timeout
 	get_tree().quit()
 

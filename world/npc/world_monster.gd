@@ -709,7 +709,7 @@ func _physics_process(delta: float) -> void:
 
 func _effective_attack_range(target_player: Node3D) -> float:
 	var r := attack_range
-	if target_player != null and bool(target_player.get("mounted")):
+	if target_player != null and target_player.get("mounted") == true:
 		r += 0.85
 	return r
 

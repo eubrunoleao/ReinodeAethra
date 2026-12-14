@@ -290,12 +290,14 @@ func _open_dialogue(s: Dictionary) -> void:
 
 	_populate_options(d)
 	_modal_root.visible = true
+	Sfx.play("dialogue_open", Vector3.INF)
 
 func _populate_options(d: Dictionary) -> void:
 	for c in _dlg_opts.get_children():
 		c.queue_free()
 
 	_add_opt("📖 \"Conte-me a história deste reino.\"", Color(0.82, 0.90, 1.0), func():
+		Sfx.play("book_flip", Vector3.INF, -4.0)
 		_dlg_body.text = "\"%s\"" % String(d["lore"])
 	)
 	var rumors: Array = d.get("rumors", [])
@@ -303,6 +305,7 @@ func _populate_options(d: Dictionary) -> void:
 		var rpos: Vector2 = r["pos"]
 		var rwp := String(r["wp"])
 		_add_opt(String(r["label"]), AETHRA_THEME.GOLD_BRIGHT, func():
+			Sfx.play("page_place", Vector3.INF, -2.0)
 			waypoint_requested.emit(rpos, rwp)
 			_close_dialogue()
 			status_message.emit("📍 Rumor marcado no mapa: %s!" % rwp)
@@ -325,5 +328,6 @@ func _add_opt(txt: String, col: Color, cb: Callable) -> void:
 func _close_dialogue() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("dialogue_close", Vector3.INF)
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

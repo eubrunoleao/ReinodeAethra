@@ -369,6 +369,7 @@ func _start_fishing() -> void:
 	_bobber_pos = found_water
 	_fish_region = _detect_fish_region(Vector2(found_water.x, found_water.z))
 	_spawn_bobber(found_water)
+	Sfx.play("fish_cast", found_water, -2.0)
 	if _fish_panel != null:
 		_fish_panel.visible = true
 		_fish_label.text = "🎣 Linha lançada... aguarde a boia afundar! ([ESC] cancelar)"
@@ -397,6 +398,7 @@ func _update_fishing(delta: float) -> void:
 		if _fish_timer <= 0.0:
 			_fish_bite = true
 			_fish_timer = 2.6
+			Sfx.play("fish_bite", _bobber_pos)
 			SpellVFX.sparkle_burst(self, _bobber_pos + Vector3(0.0, 0.25, 0.0), Color(0.75, 0.96, 1.0), 10, "spark")
 			if _fish_label != null:
 				_fish_label.text = "🎣 FISGOU!! Pressione [E] ou [P] AGORA para puxar!"
@@ -405,10 +407,12 @@ func _update_fishing(delta: float) -> void:
 		if _bobber != null:
 			_bobber.position = Vector3(_bobber_pos.x, _bobber_pos.y - 0.22 + sin(_fish_time * 24.0) * 0.14, _bobber_pos.z)
 		if _fish_timer <= 0.0:
+			Sfx.play("fish_escape", _bobber_pos)
 			_stop_fishing("O peixe escapou! Tente novamente com [P].")
 
 func _reel_in_fish() -> void:
 	if not _fish_bite:
+		Sfx.play("fish_escape", _bobber_pos)
 		_stop_fishing("Puxou cedo demais! Espere a boia afundar.")
 		return
 	var is_rare := _rng.randf() < (0.34 if bool(player.get("sailing")) else 0.20)
@@ -421,6 +425,9 @@ func _reel_in_fish() -> void:
 		profile_changed.emit()
 	SpellVFX.sparkle_burst(self, _bobber_pos + Vector3(0.0, 0.5, 0.0),
 		Color(1.0, 0.88, 0.36) if is_rare else Color(0.55, 0.96, 1.0), 14, "star")
+	Sfx.play("fish_catch", _bobber_pos)
+	if is_rare:
+		Sfx.play("level_up", _bobber_pos, -8.0)
 	var tag := " ★ RARO!" if is_rare else ""
 	_stop_fishing("Pescou: %s%s (+%d XP · asse na Fogueira [K] ou venda no Mercador!)" % [fish_name, tag, xp_gained])
 
@@ -469,10 +476,14 @@ func _mine_vein(v: Dictionary) -> void:
 	profile.add_material(tipo, qtd)
 	profile.add_xp(24)
 	v["respawn"] = VEIN_RESPAWN
+	var vein_pos := player.global_position if player != null else Vector3.INF
 	if v["node"] != null:
 		var node := v["node"] as Node3D
+		vein_pos = node.global_position
 		SpellVFX.sparkle_burst(self, node.global_position + Vector3(0.0, 0.9, 0.0), Color(1.0, 0.80, 0.35), 14, "spark")
 		node.visible = false
+	Sfx.play("mine_strike", vein_pos)
+	Sfx.play("coins", vein_pos, -4.0)
 	_near_vein = {}
 	profile_changed.emit()
 	status_message.emit("Minerou +%d %s! (+24 XP · use na Forja de qualquer capital)" % [qtd, String(v["nome"])])
@@ -581,10 +592,12 @@ func _open_forge() -> void:
 	_modal_title.text = "⚒ Forja Real · %s" % String(_near_forge["nome"])
 	_refresh_forge_ui()
 	_modal_root.visible = true
+	Sfx.play("book_open")
 
 func _close_forge() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("book_close")
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -647,6 +660,7 @@ func _refresh_forge_ui() -> void:
 			if profile.consume_materials({"minerio": 2}):
 				profile.add_material("ferro", 2)
 				profile_changed.emit()
+				Sfx.play("forge_melt", player.global_position if player != null else Vector3.INF)
 				status_message.emit("Fundiu +2 Lingotes de Ferro na forja!")
 				_refresh_forge_ui()
 	)
@@ -661,6 +675,7 @@ func _refresh_forge_ui() -> void:
 				profile.consume_materials({"peixe": 1})
 				profile.add_potion("vida", 1)
 				profile_changed.emit()
+				Sfx.play("forge_brew", player.global_position if player != null else Vector3.INF)
 				status_message.emit("Destilou +1 Poção de Vida! Use com [5].")
 				_refresh_forge_ui()
 	)
@@ -674,6 +689,7 @@ func _refresh_forge_ui() -> void:
 				profile.consume_materials({"cristal": 1})
 				profile.add_potion("mana", 1)
 				profile_changed.emit()
+				Sfx.play("forge_brew", player.global_position if player != null else Vector3.INF, 0.0, 1.12)
 				status_message.emit("Destilou +1 Poção de Mana! Use com [6].")
 				_refresh_forge_ui()
 	)
@@ -723,5 +739,7 @@ func _upgrade_weapon(slot_id: String, gold_cost: int, iron_cost: int, cry_cost: 
 	item.nome = "%s +%d" % [base_name, next_r]
 	profile_changed.emit()
 	equipment_upgraded.emit()
+	Sfx.play("forge_hammer", player.global_position if player != null else Vector3.INF)
+	Sfx.play("item_equip", player.global_position if player != null else Vector3.INF, -4.0)
 	status_message.emit("⚒ Forjado com sucesso! %s está ainda mais letal!" % item.nome)
 	_refresh_forge_ui()

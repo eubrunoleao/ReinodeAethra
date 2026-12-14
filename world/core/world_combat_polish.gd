@@ -359,11 +359,14 @@ func _use_potion(kind: String) -> void:
 		return
 	if _potion_cd > 0.0:
 		status_message.emit("Poção em recarga (%.1fs)..." % _potion_cd)
+		Sfx.play("ui_denied")
 		return
 	if not profile.consume_potion(kind):
 		status_message.emit("Sem Poção de %s! Compre no Mercador Real ou destile na Forja." % kind.capitalize())
+		Sfx.play("ui_denied")
 		return
 	_potion_cd = 2.0
+	Sfx.play("potion", player.global_position)
 	if kind == "vida":
 		var heal_amt := fighter.max_health * 0.55
 		fighter.heal(heal_amt)
@@ -381,15 +384,18 @@ func _open_modal() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_prompt_panel.visible = false
 	_modal_root.visible = true
+	Sfx.play("page_place", Vector3.INF, -4.0)
 
 func _close_modal() -> void:
 	if _modal_root != null:
 		_modal_root.visible = false
+	Sfx.play("pouch")
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _start_duel(ch: Dictionary) -> void:
 	_close_modal()
+	Sfx.play("arena_gong")
 	if _active_duel_mob != null and is_instance_valid(_active_duel_mob):
 		_active_duel_mob.queue_free()
 	_active_duel_def = ch.duplicate()
@@ -424,4 +430,6 @@ func _finish_duel_victory() -> void:
 	if profile != null:
 		profile.add_gold(g)
 		profile_changed.emit()
+	Sfx.play("level_up")
+	Sfx.play("coins", Vector3.INF, -3.0)
 	status_message.emit("🏆 Vitória na Arena contra %s! +%d Ouro de prêmio!" % [String(ch.get("nome", "Campeão")), g])

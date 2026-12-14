@@ -201,6 +201,7 @@ func _exit_sailing() -> void:
 		_wake_particles.emitting = false
 	if _sail_hud != null:
 		_sail_hud.visible = false
+	Sfx.play("boat_creak", player.global_position, 2.0, 0.9)
 	player.set("sailing", false)
 	# Procura terra firme ao redor para desembarcar suavemente na praia/cais.
 	var drop := _find_nearby_land(Vector2(_boat_pos.x, _boat_pos.z), 11.0)

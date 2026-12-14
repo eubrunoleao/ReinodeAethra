@@ -423,6 +423,8 @@ func _collect_event_objective() -> void:
 			var def := ItemCatalog.definition(item_id)
 			drop_txt = " · Item: " + (def.nome if def != null else item_id)
 	profile_changed.emit()
+	Sfx.play("coins", Vector3.INF, -2.0)
+	Sfx.play("level_up", Vector3.INF, -8.0)
 	var msg := "Evento concluído! +%d Ouro · +%d XP%s" % [gold_r, xp_r, drop_txt]
 	_clear_active_event(msg)
 
@@ -443,11 +445,14 @@ func _grant_combat_event_victory() -> void:
 			var def := ItemCatalog.definition(item_id)
 			drop_txt = " · Item: " + (def.nome if def != null else item_id)
 	profile_changed.emit()
+	Sfx.play("coins", Vector3.INF, -2.0)
+	Sfx.play("level_up", Vector3.INF, -8.0)
 	var prefix := "Ponte salva!" if kind == &"emboscada" else "Bando de Guerra derrotado!"
 	_clear_active_event("%s +%d Ouro · +%d XP · +3 Madeira%s" % [prefix, gold_r, xp_r, drop_txt])
 
 func _announce_event(msg: String) -> void:
 	event_started.emit(_active.duplicate())
+	Sfx.play("event_bell", Vector3.INF, 0.0, 1.0)
 	status_message.emit("⚡ EVENTO MUNDIAL: " + msg)
 
 func _clear_active_event(msg: String) -> void:

@@ -110,6 +110,7 @@ func _on_player_died() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	_nearest_capital = _find_nearest_capital(Vector2(player.global_position.x, player.global_position.z))
+	Sfx.play("death_toll", player.global_position)
 	var cap_name := String(_nearest_capital.get("nome", "Asmeridios"))
 	_btn_waystone.text = "✦ Renascer na Waystone de %s" % cap_name
 
@@ -156,6 +157,7 @@ func _complete_respawn(dest2: Vector2, dest_label: String) -> void:
 		if player is CharacterBody3D:
 			(player as CharacterBody3D).velocity = Vector3.ZERO
 		player.set_physics_process(true)
+		Sfx.play("cast_magic", player.global_position)
 
 	# Revive o Fighter completamente (re-habilitando Hurtboxes e emitindo sinais para a HUD).
 	if fighter != null:
