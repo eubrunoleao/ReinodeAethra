@@ -60,6 +60,12 @@ var invulnerable := false
 var status_manager: StatusManager
 var hurtbox_rig: Node3D
 
+## Modificadores temporários vindos de Culinária na Fogueira e Bênçãos de Santuários.
+var buff_max_health_mult := 1.0
+var buff_max_posture_mult := 1.0
+var buff_damage_reduction := 0.0
+var buff_elemental_resist: Dictionary = {}
+
 var _dodge_time := 0.0
 var _iframe_time := 0.0
 var _dodge_cd := 0.0
@@ -124,10 +130,10 @@ func _recompute_resources(fill: bool) -> void:
 	var old_health_ratio := 1.0 if fill or max_health <= 0.0 else health / max_health
 	var old_mana_ratio := 1.0 if fill or max_mana <= 0.0 else mana / max_mana
 	var old_posture_ratio := 1.0 if fill or max_posture <= 0.0 else posture / max_posture
-	max_health = base_health + RaceBodyData.base_health(race_id) * 0.5 \
-		+ level() * 14.0 + defense * 6.0 + strength * 2.0 + magic * 0.5
+	max_health = (base_health + RaceBodyData.base_health(race_id) * 0.5 \
+		+ level() * 14.0 + defense * 6.0 + strength * 2.0 + magic * 0.5) * clampf(buff_max_health_mult, 0.5, 2.5)
 	max_mana = float(stats.get("mana", 100))
-	max_posture = RaceBodyData.base_posture(race_id) + defense * 4.0 + strength * 2.0 + level() * 2.0
+	max_posture = (RaceBodyData.base_posture(race_id) + defense * 4.0 + strength * 2.0 + level() * 2.0) * clampf(buff_max_posture_mult, 0.5, 2.5)
 	health = clampf(max_health * old_health_ratio, 0.0, max_health)
 	mana = clampf(max_mana * old_mana_ratio, 0.0, max_mana)
 	posture = clampf(max_posture * old_posture_ratio, 0.0, max_posture)
@@ -151,6 +157,7 @@ func resistance(official_element: String) -> float:
 			if item == null:
 				continue
 			total += float(item.bonus.get("resistencia_%s" % official_element, 0.0))
+	total += float(buff_elemental_resist.get(official_element, 0.0))
 	return clampf(total, -0.50, 0.80)
 
 func equipment_rating() -> Dictionary:
@@ -201,6 +208,12 @@ func receive_hit(payload: Dictionary, _attacker: Node, _hit_position: Vector3,
 	if blocked:
 		incoming *= (1.0 - block_damage_reduction)
 		posture_damage *= 1.4
+	if not dot_damage:
+		var elem_key := DamageSystem.element_group(str(payload.get("elemento", "fisico")))
+		var extra_res := clampf(float(buff_elemental_resist.get(elem_key, 0.0)), 0.0, 0.65)
+		var total_red := clampf(buff_damage_reduction + extra_res * 0.85, 0.0, 0.65)
+		if total_red > 0.0:
+			incoming *= (1.0 - total_red)
 	if status_manager != null and status_manager.has("escudo") and not dot_damage:
 		var absorbed := incoming * 0.25
 		incoming -= absorbed

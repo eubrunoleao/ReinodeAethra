@@ -40,7 +40,7 @@ const SLOT_LABELS := {
 @export var gold: int = 150
 @export var materials: Dictionary = {
 	"madeira": 0, "tecido": 0, "ferro": 0,
-	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0,
+	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0, "erva": 0,
 }
 @export var potions: Dictionary = {"vida": 2, "mana": 2}
 @export var owns_sailboat: bool = false
@@ -48,6 +48,9 @@ const SLOT_LABELS := {
 @export var horse_theme: String = "real"
 @export var unlocked_themes: Array = ["sail:classico", "horse:real"]
 @export var talked_sages: Array = []
+@export var discovered_shrines: Array = []
+@export var synced_towers: Array = []
+@export var opened_secrets: Array = []
 
 func _init() -> void:
 	for slot in SLOT_IDS:

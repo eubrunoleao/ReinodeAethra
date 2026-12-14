@@ -12,6 +12,7 @@ extends Node3D
 
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 const StoneGolemBossScript := preload("res://world/npc/stone_golem_boss.gd")
+const RealmSubBossScript := preload("res://world/npc/realm_subboss.gd")
 
 var world_map: WorldMap
 var target: Node3D
@@ -24,6 +25,7 @@ var _pois: Array[Dictionary] = []
 var _active: Dictionary = {}   # id -> Node3D
 var _parts_cache: Dictionary = {}
 var _npc_queue: Array[Dictionary] = []
+var _windmill_blades: Array[Node3D] = []
 var _check_t := 0.0
 
 ## Catálogo estático dos 12 Acampamentos de Guardas (2 por reino).
@@ -130,15 +132,66 @@ static func ancient_bosses() -> Array[Dictionary]:
 		},
 	]
 
-## Catálogo estático dos Sub-Chefes Regionais (encontros dedicados de 2 fases).
+## Catálogo estático dos 6 Sub-Chefes Regionais (1 por reino, todos com 2 fases únicas).
 static func sub_bosses() -> Array[Dictionary]:
 	return [
 		{
-			"id": "subboss_golem_planicies", "tipo": "sub_chefe_golem",
+			"id": "subboss_golem_planicies", "tipo": "sub_chefe_golem", "arch": "golem",
 			"pos": Vector2(-2650, 1120), "raca": &"humano",
 			"nome": "Colosso de Pedra", "arena_nome": "Cratera do Colosso",
 			"level": 14, "xp": 280, "gold": 180,
 		},
+		{
+			"id": "subboss_hidra_orc", "tipo": "sub_chefe_reino", "arch": "hydra",
+			"pos": Vector2(-2580, -1420), "raca": &"orc",
+			"nome": "Hidra do Brejo", "arena_nome": "Poço da Hidra",
+			"level": 16, "xp": 320, "gold": 210,
+		},
+		{
+			"id": "subboss_ent_elfo", "tipo": "sub_chefe_reino", "arch": "ent",
+			"pos": Vector2(-1080, -2060), "raca": &"elfo",
+			"nome": "Ent Ancião", "arena_nome": "Bosque das Raízes",
+			"level": 18, "xp": 360, "gold": 240,
+		},
+		{
+			"id": "subboss_automato_anao", "tipo": "sub_chefe_reino", "arch": "automaton",
+			"pos": Vector2(1740, -1580), "raca": &"anao",
+			"nome": "Autômato de Forja", "arena_nome": "Forja Esquecida",
+			"level": 20, "xp": 410, "gold": 280,
+		},
+		{
+			"id": "subboss_eclipse_sombrio", "tipo": "sub_chefe_reino", "arch": "eclipse",
+			"pos": Vector2(2760, -1080), "raca": &"sombrio",
+			"nome": "Cavaleiro do Eclipse", "arena_nome": "Altar do Eclipse",
+			"level": 22, "xp": 460, "gold": 320,
+		},
+		{
+			"id": "subboss_wyvern_draco", "tipo": "sub_chefe_reino", "arch": "wyvern",
+			"pos": Vector2(2480, 1780), "raca": &"draconiano",
+			"nome": "Wyvern Ancião", "arena_nome": "Ninho de Cinzas",
+			"level": 25, "xp": 540, "gold": 380,
+		},
+	]
+
+## Catálogo estático dos 3 Moinhos de Vento + Campos de Trigo nas planícies humanas.
+static func windmills() -> Array[Dictionary]:
+	return [
+		{"id": "moinho_asmeridios", "nome": "Moinho das Planícies", "raca": &"humano", "pos": Vector2(-3020, 1290)},
+		{"id": "moinho_trigo",      "nome": "Moinho do Trigo",      "raca": &"humano", "pos": Vector2(-2520, 440)},
+		{"id": "moinho_sul",        "nome": "Grande Moinho do Sul", "raca": &"humano", "pos": Vector2(-2350, 1790)},
+	]
+
+## Catálogo estático das 8 Placas de Sinalização nos cruzamentos das estradas continentais.
+static func road_signposts() -> Array[Dictionary]:
+	return [
+		{"id": "sign_asmeridios", "pos": Vector2(-3060, 1340), "yaw": 0.4,  "text": "← Asmeridios  ·  ↑ Campos de Trigo\n→ Cratera do Colosso"},
+		{"id": "sign_trigo",      "pos": Vector2(-2580, 360),  "yaw": 0.0,  "text": "↑ Pântano de Oritio  ·  → Lago Aethra\n↓ Asmeridios"},
+		{"id": "sign_sul",        "pos": Vector2(-1820, 1540), "yaw": 0.2,  "text": "← Asmeridios  ·  ↑ Aldeia do Riacho\n→ Ponte Real do Sul"},
+		{"id": "sign_lago_w",     "pos": Vector2(-480, -140),  "yaw": 0.0,  "text": "← Estrada Real (Asmeridios)\n✦ Cais Oeste · Lago Central"},
+		{"id": "sign_elfo",       "pos": Vector2(-520, -1620), "yaw": -0.2, "text": "↑ Elysiania (Yggdrasil)\n↓ Lago Central · ← Bosque das Raízes"},
+		{"id": "sign_norte",      "pos": Vector2(-710, -2060), "yaw": 0.1,  "text": "← Pântano Orc  ·  ✦ Elysiania\n→ Monte Eldros"},
+		{"id": "sign_eldros",     "pos": Vector2(1520, -1620), "yaw": 0.3,  "text": "↑ Eldros  ·  → Forja Esquecida\n↓ Lago Leste"},
+		{"id": "sign_cinzas",     "pos": Vector2(1620, 1780),  "yaw": -0.3, "text": "← Lago Sul  ·  → Forte de Ragnar\n→ Ninho de Cinzas"},
 	]
 
 ## Bando de pássaros em 1 único MultiMeshInstance3D.
@@ -178,9 +231,21 @@ func _build_poi_catalog() -> void:
 	for boss in ancient_bosses():
 		_pois.append(boss.duplicate())
 
-	# Sub-Chefes Regionais (ex.: Colosso de Pedra nas planícies do reino humano).
+	# Sub-Chefes Regionais (1 por reino, todos com 2 fases).
 	for sb in sub_bosses():
 		_pois.append(sb.duplicate())
+
+	# Moinhos de Vento giratórios + Campos de Trigo nas planícies humanas.
+	for wm in windmills():
+		_add_poi(String(wm["id"]), "moinho", wm["pos"], wm["raca"], String(wm["nome"]))
+
+	# Placas de sinalização nos cruzamentos das estradas.
+	for sg in road_signposts():
+		var d := sg.duplicate()
+		d["tipo"] = "placa"
+		d["raca"] = &"humano"
+		d["nome"] = "Placa"
+		_pois.append(d)
 
 func _add_poi(id: String, tipo: String, pos: Vector2, raca: StringName, nome: String) -> void:
 	_pois.append({"id": id, "tipo": tipo, "pos": pos, "raca": raca, "nome": nome})
@@ -230,6 +295,7 @@ func _process(delta: float) -> void:
 	if target == null or world_map == null:
 		return
 	_update_birds(delta)
+	_update_windmills(delta)
 	_process_npc_queue()
 	_check_t += delta
 	if _check_t < 0.45:
@@ -297,6 +363,12 @@ func _spawn_poi(poi: Dictionary) -> void:
 			_build_ancient_lair(root, placements, colliders, gfn, poi)
 		"sub_chefe_golem":
 			_build_golem_arena(root, placements, colliders, gfn, poi)
+		"sub_chefe_reino":
+			_build_realm_subboss_arena(root, placements, colliders, gfn, poi)
+		"moinho":
+			_build_windmill(root, placements, colliders, gfn, poi)
+		"placa":
+			_build_signpost(root, gfn, poi)
 		"lanternas":
 			_build_lantern_group(root, placements, poi["lamps"])
 
@@ -609,6 +681,158 @@ func _build_golem_arena(root: Node3D, out: Array, cols: Array, gfn: Callable, po
 		int(poi.get("xp", 280)), int(poi.get("gold", 180))
 	)
 	root.add_child(golem)
+
+func _build_realm_subboss_arena(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	var arch := String(poi.get("arch", "hydra"))
+	var pillar_piece := "Corner_ExteriorWide_Wood" if (arch == "ent" or arch == "hydra") else "Corner_ExteriorWide_Brick"
+	var floor_piece := "Floor_WoodDark" if arch == "ent" else "Floor_UnevenBrick"
+	var flame_col := Color(0.32, 0.92, 0.36) if arch == "hydra" else (
+		Color(0.34, 0.95, 0.72) if arch == "ent" else (
+		Color(0.72, 0.36, 1.0) if arch == "eclipse" else Color(1.0, 0.44, 0.12)))
+	for i in 10:
+		var a := TAU * float(i) / 10.0
+		var sx := cos(a) * 19.0
+		var sz := sin(a) * 19.0
+		var gy: float = float(gfn.call(sx, sz))
+		var h_sc := 2.05 if i % 2 == 0 else 1.45
+		HouseFactory.place_scaled_xyz(out, pillar_piece,
+			Vector3(sx, gy - 0.5, sz), a, Vector3(1.45, h_sc, 1.45))
+		cols.append({"pos": Vector3(sx, gy + h_sc * 1.3, sz), "size": Vector3(1.3, h_sc * 2.6, 1.3), "rot": a})
+		if i % 2 == 0:
+			var bx := cos(a) * 15.6
+			var bz := sin(a) * 15.6
+			_campfire(root, Vector3(bx, float(gfn.call(bx, bz)), bz), flame_col)
+	var g0: float = float(gfn.call(0.0, 0.0))
+	for rx in [-2.0, 0.0, 2.0]:
+		for rz in [-2.0, 0.0, 2.0]:
+			HouseFactory.place(out, floor_piece, Vector3(rx, float(gfn.call(rx, rz)) + 0.04, rz), 0.0)
+	_make_light(root, Vector3(0.0, g0 + 4.2, 0.0), flame_col, 2.6, 28.0)
+	_poi_label(root, String(poi.get("arena_nome", "Arena de Sub-Chefe")), Vector3(0.0, g0 + 7.2, 0.0), flame_col.lightened(0.28))
+
+	var sb := RealmSubBossScript.new()
+	sb.position = Vector3(0.0, g0 + 0.35, 0.0)
+	sb.setup_subboss(
+		world_map, arch, String(poi["nome"]), int(poi.get("level", 16)),
+		int(poi.get("xp", 320)), int(poi.get("gold", 210))
+	)
+	root.add_child(sb)
+
+func _build_windmill(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	var g0: float = float(gfn.call(0.0, 0.0))
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color("#b8ad9a"); stone_mat.roughness = 0.88
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#634124"); wood_mat.roughness = 0.86
+	var roof_mat := StandardMaterial3D.new()
+	roof_mat.albedo_color = Color("#8c3824"); roof_mat.roughness = 0.84
+	var sail_mat := StandardMaterial3D.new()
+	sail_mat.albedo_color = Color("#efe5cc"); sail_mat.roughness = 0.90; sail_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	# Torre cônica medieval do moinho (8,5 m) + telhado cônico + colisão sólida.
+	var tower := MeshInstance3D.new()
+	var tm := CylinderMesh.new(); tm.top_radius = 1.95; tm.bottom_radius = 2.85; tm.height = 8.4; tm.radial_segments = 10
+	tower.mesh = tm; tower.material_override = stone_mat; tower.position = Vector3(0.0, g0 + 4.1, 0.0)
+	tower.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	root.add_child(tower)
+	cols.append({"pos": Vector3(0.0, g0 + 4.1, 0.0), "size": Vector3(4.8, 8.4, 4.8), "rot": 0.0})
+
+	var roof := MeshInstance3D.new()
+	var rm := CylinderMesh.new(); rm.top_radius = 0.12; rm.bottom_radius = 2.45; rm.height = 2.6; rm.radial_segments = 10
+	roof.mesh = rm; roof.material_override = roof_mat; roof.position = Vector3(0.0, g0 + 9.5, 0.0)
+	roof.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	root.add_child(roof)
+
+	# Rotor giratório com 4 pás grandes de madeira e lona (5,4 m de raio!).
+	var rotor := Node3D.new()
+	rotor.position = Vector3(0.0, g0 + 7.25, 2.28)
+	var hub := MeshInstance3D.new()
+	var hm := CylinderMesh.new(); hm.top_radius = 0.36; hm.bottom_radius = 0.36; hm.height = 0.95; hm.radial_segments = 8
+	hub.mesh = hm; hub.material_override = wood_mat; hub.rotation.x = PI * 0.5
+	rotor.add_child(hub)
+	for i in 4:
+		var arm := Node3D.new()
+		arm.rotation.z = float(i) * (PI * 0.5)
+		var spar := MeshInstance3D.new()
+		var sm := BoxMesh.new(); sm.size = Vector3(0.18, 5.2, 0.14)
+		spar.mesh = sm; spar.material_override = wood_mat; spar.position = Vector3(0.0, 2.6, 0.0)
+		spar.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		arm.add_child(spar)
+		var sail := MeshInstance3D.new()
+		var slm := BoxMesh.new(); slm.size = Vector3(1.12, 4.1, 0.05)
+		sail.mesh = slm; sail.material_override = sail_mat; sail.position = Vector3(0.58, 3.05, 0.04); sail.rotation.y = 0.14
+		sail.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		arm.add_child(sail)
+		rotor.add_child(arm)
+	root.add_child(rotor)
+	_windmill_blades.append(rotor)
+
+	# Fardos de feno + caixotes de grãos + campo de trigo dourado (1 MultiMesh!).
+	for off in [Vector2(-4.2, 2.6), Vector2(-3.2, 3.8), Vector2(4.4, 2.2)]:
+		var gy: float = float(gfn.call(off.x, off.y))
+		HouseFactory.place_grounded(out, "Prop_Crate", Vector3(off.x, gy, off.y), off.x * 0.5)
+	var wheat_mm := MultiMesh.new()
+	wheat_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var stalk := BoxMesh.new(); stalk.size = Vector3(0.16, 1.05, 0.16)
+	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color("#dbb248"); wmat.roughness = 0.88
+	stalk.material = wmat
+	wheat_mm.mesh = stalk
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(String(poi["id"]))
+	var count := 96
+	wheat_mm.instance_count = count
+	for i in count:
+		var wx := rng.randf_range(-13.5, 13.5)
+		var wz := rng.randf_range(-13.5, 13.5)
+		if wx * wx + wz * wz < 26.0:
+			wx += 6.0 if wx >= 0.0 else -6.0
+		var wy: float = float(gfn.call(wx, wz))
+		var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, rng.randf_range(0.75, 1.25), 1.0))
+		wheat_mm.set_instance_transform(i, Transform3D(b, Vector3(wx, wy + 0.48, wz)))
+	var wmmi := MultiMeshInstance3D.new()
+	wmmi.multimesh = wheat_mm
+	wmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wmmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	wmmi.visibility_range_end = 190.0
+	root.add_child(wmmi)
+	_make_light(root, Vector3(0.0, g0 + 3.2, 3.2), Color(1.0, 0.84, 0.45), 1.5, 16.0)
+	_poi_label(root, String(poi["nome"]), Vector3(0.0, g0 + 11.4, 0.0), Color(1.0, 0.92, 0.62))
+
+func _build_signpost(root: Node3D, gfn: Callable, poi: Dictionary) -> void:
+	var g0: float = float(gfn.call(0.0, 0.0))
+	var yaw := float(poi.get("yaw", 0.0))
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#5d3c20"); wood_mat.roughness = 0.88
+	var board_mat := StandardMaterial3D.new()
+	board_mat.albedo_color = Color("#8f653c"); board_mat.roughness = 0.84
+	var post := MeshInstance3D.new()
+	var pm := CylinderMesh.new(); pm.top_radius = 0.09; pm.bottom_radius = 0.11; pm.height = 2.9; pm.radial_segments = 6
+	post.mesh = pm; post.material_override = wood_mat; post.position = Vector3(0.0, g0 + 1.4, 0.0)
+	root.add_child(post)
+	for bspec in [{"y": 2.48, "ry": yaw}, {"y": 2.12, "ry": yaw + 0.55}]:
+		var brd := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(1.45, 0.24, 0.07)
+		brd.mesh = bm; brd.material_override = board_mat
+		brd.position = Vector3(0.0, g0 + float(bspec["y"]), 0.0)
+		brd.rotation.y = float(bspec["ry"])
+		root.add_child(brd)
+	var lbl := Label3D.new()
+	lbl.text = String(poi.get("text", "Estrada"))
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 20; lbl.pixel_size = 0.0075; lbl.outline_size = 5
+	lbl.modulate = Color(1.0, 0.95, 0.76)
+	lbl.position = Vector3(0.0, g0 + 3.25, 0.0)
+	lbl.visibility_range_end = 42.0
+	root.add_child(lbl)
+
+func _update_windmills(delta: float) -> void:
+	var i := _windmill_blades.size() - 1
+	while i >= 0:
+		var r := _windmill_blades[i]
+		if not is_instance_valid(r):
+			_windmill_blades.remove_at(i)
+		else:
+			r.rotation.z -= delta * 0.85
+		i -= 1
 
 func _build_lantern_group(root: Node3D, out: Array, lamps: Array) -> void:
 	for lp in lamps:

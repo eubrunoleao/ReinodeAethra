@@ -26,14 +26,17 @@ var _was_captured: bool = false
 var _resting: bool = false
 var _check_timer: float = 0.0
 
-# Buff culinário ativo (peixe assado / banquete real).
+# Buff culinário ativo (peixe assado / banquete real / caldo de ervas / elixir dourado).
 var _buff_time: float = 0.0
 var _buff_label_txt: String = ""
 var _buff_regen: float = 0.0
+var _buff_mana_regen: float = 0.0
 var _buff_panel: PanelContainer
 var _buff_hud_label: Label
 var _cook_fish_btn: Button
 var _cook_feast_btn: Button
+var _cook_broth_btn: Button
+var _cook_elixir_btn: Button
 
 var _ui_layer: CanvasLayer
 var _prompt_panel: PanelContainer
@@ -117,6 +120,8 @@ func _build_ui() -> void:
 	vb.add_child(AETHRA_THEME.divider())
 	_cook_fish_btn = _add_opt(vb, "[5] 🍖 Assar Peixe (+15% Ataque e Vel · 3 min)", Color(1.0, 0.78, 0.38), _cook_fish)
 	_cook_feast_btn = _add_opt(vb, "[6] 🍲 Banquete Real (+25% Ataque/Vel + Regen · 5 min)", Color(1.0, 0.90, 0.42), _cook_feast)
+	_cook_broth_btn = _add_opt(vb, "[7] 🍵 Caldo de Ervas & Rocha (+30% Def · +35% Postura · 6 min)", Color(0.55, 0.96, 0.64), _cook_herb_broth)
+	_cook_elixir_btn = _add_opt(vb, "[8] ✨ Elixir Dourado (+30% HP Máx · Regen Mana · +20% Atq · 6 min)", Color(0.66, 0.88, 1.0), _cook_golden_elixir)
 	vb.add_child(AETHRA_THEME.divider())
 	_add_opt(vb, "[4] Recolher Fogueira", AETHRA_THEME.TEXT_DIM, _pack_camp)
 
@@ -171,8 +176,11 @@ func _process(delta: float) -> void:
 		_cooldown = maxf(_cooldown - delta, 0.0)
 	if _buff_time > 0.0:
 		_buff_time = maxf(_buff_time - delta, 0.0)
-		if _buff_regen > 0.0 and fighter != null and not fighter.dead and fighter.health < fighter.max_health:
-			fighter.heal(_buff_regen * delta)
+		if fighter != null and not fighter.dead:
+			if _buff_regen > 0.0 and fighter.health < fighter.max_health:
+				fighter.heal(_buff_regen * delta)
+			if _buff_mana_regen > 0.0 and fighter.mana < fighter.max_mana:
+				fighter.restore_mana(_buff_mana_regen * delta)
 		if _buff_panel != null:
 			_buff_panel.visible = true
 			var mins := int(_buff_time) / 60
@@ -215,6 +223,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_cook_fish()
 			KEY_6, KEY_KP_6:
 				_cook_feast()
+			KEY_7, KEY_KP_7:
+				_cook_herb_broth()
+			KEY_8, KEY_KP_8:
+				_cook_golden_elixir()
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -280,12 +292,19 @@ func _open_menu() -> void:
 	if profile != null:
 		var fc := profile.material_count("peixe")
 		var frc := profile.material_count("peixe_raro")
+		var hc := profile.material_count("erva")
 		if _cook_fish_btn != null:
-			_cook_fish_btn.text = "[5] 🍖 Assar Peixe (%d disp.) · +15%% Atq/Vel (3m)" % fc
+			_cook_fish_btn.text = "[5] 🍖 Assar Peixe (%d Peixe) · +15%% Atq/Vel (3m)" % fc
 			_cook_fish_btn.disabled = fc < 1
 		if _cook_feast_btn != null:
 			_cook_feast_btn.text = "[6] 🍲 Banquete Real (%d Raro) · +25%% Atq/Vel + Regen (5m)" % frc
 			_cook_feast_btn.disabled = frc < 1
+		if _cook_broth_btn != null:
+			_cook_broth_btn.text = "[7] 🍵 Caldo de Ervas (%d Peixe · %d/2 Ervas) · +30%% Def/Postura (6m)" % [fc, hc]
+			_cook_broth_btn.disabled = fc < 1 or hc < 2
+		if _cook_elixir_btn != null:
+			_cook_elixir_btn.text = "[8] ✨ Elixir Dourado (%d Raro · %d/2 Ervas) · +30%% HP/Mana (6m)" % [frc, hc]
+			_cook_elixir_btn.disabled = frc < 1 or hc < 2
 	_modal_root.visible = true
 	Sfx.play("campfire", _camp_pos)
 
@@ -296,7 +315,7 @@ func _cook_fish() -> void:
 	_close_menu()
 	Sfx.play("cook", _camp_pos)
 	_heal_player()
-	_apply_food_buff("🍖 Peixe Assado (+15%)", 1.15, 1.15, 0.0, 180.0)
+	_apply_food_buff("🍖 Peixe Assado (+15%)", 1.15, 1.15, 0.0, 0.0, 1.0, 1.0, 0.0, 180.0)
 	profile_changed.emit()
 
 func _cook_feast() -> void:
@@ -306,26 +325,58 @@ func _cook_feast() -> void:
 	_close_menu()
 	Sfx.play("cook", _camp_pos, -2.0, 0.9)
 	_heal_player()
-	_apply_food_buff("🍲 Banquete Real (+25%)", 1.25, 1.25, 4.0, 300.0)
+	_apply_food_buff("🍲 Banquete Real (+25%)", 1.25, 1.25, 5.0, 0.0, 1.0, 1.0, 0.0, 300.0)
 	profile_changed.emit()
 
-func _apply_food_buff(lbl: String, atk_m: float, spd_m: float, regen: float, dur: float) -> void:
+func _cook_herb_broth() -> void:
+	if profile == null or not profile.consume_materials({"peixe": 1, "erva": 2}):
+		status_message.emit("Precisa de 1 Peixe ([P] na água) + 2 Ervas Silvestres (colha [E] nas planícies/florestas)!")
+		return
+	_close_menu()
+	_heal_player()
+	_apply_food_buff("🍵 Caldo de Ervas (+30% Def)", 1.10, 1.08, 2.5, 0.0, 1.15, 1.35, 0.30, 360.0)
+	profile_changed.emit()
+
+func _cook_golden_elixir() -> void:
+	if profile == null or not profile.consume_materials({"peixe_raro": 1, "erva": 2}):
+		status_message.emit("Precisa de 1 Peixe Raro + 2 Ervas Silvestres para destilar o Elixir Dourado!")
+		return
+	_close_menu()
+	_heal_player()
+	_apply_food_buff("✨ Elixir Dourado (+30% HP)", 1.20, 1.15, 4.0, 8.0, 1.30, 1.20, 0.15, 360.0)
+	profile_changed.emit()
+
+func _apply_food_buff(lbl: String, atk_m: float, spd_m: float, hp_reg: float, mp_reg: float,
+		hp_mult: float, post_mult: float, dmg_red: float, dur: float) -> void:
 	_buff_label_txt = lbl
 	_buff_time = dur
-	_buff_regen = regen
+	_buff_regen = hp_reg
+	_buff_mana_regen = mp_reg
 	if player != null:
 		player.set("speed_buff_mult", spd_m)
 	if combat_controller != null:
 		combat_controller.attack_buff_mult = atk_m
+	if fighter != null and not fighter.dead:
+		fighter.buff_max_health_mult = hp_mult
+		fighter.buff_max_posture_mult = post_mult
+		fighter.buff_damage_reduction = dmg_red
+		fighter.refresh_resources()
+		fighter.heal(fighter.max_health)
 	status_message.emit("Buff culinário ativo: %s por %.0f minutos!" % [lbl, dur / 60.0])
 
 func _clear_food_buff() -> void:
 	_buff_time = 0.0
 	_buff_regen = 0.0
+	_buff_mana_regen = 0.0
 	if player != null:
 		player.set("speed_buff_mult", 1.0)
 	if combat_controller != null:
 		combat_controller.attack_buff_mult = 1.0
+	if fighter != null:
+		fighter.buff_max_health_mult = 1.0
+		fighter.buff_max_posture_mult = 1.0
+		fighter.buff_damage_reduction = 0.0
+		fighter.refresh_resources()
 	if _buff_panel != null:
 		_buff_panel.visible = false
 

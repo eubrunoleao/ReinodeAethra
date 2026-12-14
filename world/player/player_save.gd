@@ -46,6 +46,9 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"horse_theme": profile.horse_theme,
 		"unlocked_themes": profile.unlocked_themes.duplicate(),
 		"talked_sages": profile.talked_sages.duplicate(),
+		"discovered_shrines": profile.discovered_shrines.duplicate(),
+		"synced_towers": profile.synced_towers.duplicate(),
+		"opened_secrets": profile.opened_secrets.duplicate(),
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -91,6 +94,7 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 		"cristal": maxi(int(saved_mats.get("cristal", 0)), 0),
 		"peixe": maxi(int(saved_mats.get("peixe", 0)), 0),
 		"peixe_raro": maxi(int(saved_mats.get("peixe_raro", 0)), 0),
+		"erva": maxi(int(saved_mats.get("erva", 0)), 0),
 	}
 	var saved_pots: Dictionary = data.get("potions", {})
 	profile.potions = {
@@ -112,6 +116,15 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 	profile.talked_sages = []
 	for sid in saved_sages:
 		profile.talked_sages.append(str(sid))
+	profile.discovered_shrines = []
+	for shid in data.get("discovered_shrines", []):
+		profile.discovered_shrines.append(str(shid))
+	profile.synced_towers = []
+	for twid in data.get("synced_towers", []):
+		profile.synced_towers.append(str(twid))
+	profile.opened_secrets = []
+	for scid in data.get("opened_secrets", []):
+		profile.opened_secrets.append(str(scid))
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

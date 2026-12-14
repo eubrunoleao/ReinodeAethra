@@ -80,6 +80,7 @@ var _letter_items: Array[Dictionary] = []
 var _marker_items: Array[Dictionary] = []
 var _bridge_markers: Dictionary = {}   # bridge_id -> item dict
 var _broken_bridges: Dictionary = {}   # bridge_id -> bool
+var _secret_markers: Array[Dictionary] = []
 
 class Arrow:
 	extends Control
@@ -571,12 +572,12 @@ func _add_landmark_markers() -> void:
 	for sh in WORLD_POIS.shrines():
 		_add_poi_marker(
 			sh["pos"], String(sh["nome"]),
-			"Santuário Antigo\nClique para marcar destino",
+			"Santuário Antigo · Bênção & Viagem Rápida [E]\nClique para marcar destino",
 			"✦", Color(0.55, 0.96, 1.0), "landmarks", 12, 1.85)
 	for rt in WORLD_POIS.ruin_towers():
 		_add_poi_marker(
 			rt["pos"], String(rt["nome"]),
-			"Torre em Ruínas\nClique para marcar destino",
+			"Torre de Vigia · Sincronize [E] para revelar tesouros!\nClique para marcar destino",
 			"♜", Color(0.84, 0.80, 0.74), "landmarks", 11, 2.2)
 	if world_map != null and world_map.has_method("swamp_hazards"):
 		for h in world_map.swamp_hazards():
@@ -673,6 +674,32 @@ func _on_mount_clicked() -> void:
 
 func set_sailing_system(s) -> void:
 	sailing_system = s
+
+## Atualiza marcadores de Baús Escondidos e Puzzles Rúnicos revelados pelas Torres de Vigia.
+func set_revealed_secrets(secrets: Array) -> void:
+	for sm in _secret_markers:
+		_marker_items.erase(sm)
+		var btn: Button = sm.get("btn")
+		if btn != null and is_instance_valid(btn):
+			btn.queue_free()
+		var lbl = sm.get("lbl")
+		if lbl != null and is_instance_valid(lbl):
+			(lbl as Node).queue_free()
+	_secret_markers.clear()
+	if _canvas == null:
+		return
+	for sc in secrets:
+		var kind: StringName = sc.get("kind", &"chest")
+		var is_pz := kind == &"puzzle"
+		var tip := "Puzzle Rúnico (I → II → III) · Drop Épico/Lendário!\nClique para marcar destino" if is_pz \
+			else "Baú de Tesouro Revelado!\nClique para marcar destino"
+		var item := _add_poi_marker(
+			sc["pos"], String(sc["nome"]), tip,
+			"❖" if is_pz else "💎",
+			Color(0.86, 0.56, 1.0) if is_pz else Color(1.0, 0.88, 0.34),
+			"landmarks", 12, 1.65)
+		_secret_markers.append(item)
+	_apply_transform()
 
 func set_world_event(active: bool, world_pos: Vector2, title: String = "",
 		col: Color = Color(1.0, 0.56, 0.16), glyph: String = "⚡") -> void:
