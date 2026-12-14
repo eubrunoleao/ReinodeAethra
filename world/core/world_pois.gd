@@ -100,7 +100,13 @@ static func shrines() -> Array[Dictionary]:
 	]
 
 ## Catálogo estático dos 4 Covis de Monstros Antigos (World Bosses).
+## Desativados a pedido: os Monstros Antigos não são mais colocados no mapa.
+## O catálogo abaixo fica preservado para reativação futura.
+const ANCIENT_BOSSES_ENABLED := false
+
 static func ancient_bosses() -> Array[Dictionary]:
+	if not ANCIENT_BOSSES_ENABLED:
+		return []
 	return [
 		{
 			"id": "boss_1", "tipo": "boss_antigo", "pos": Vector2(2850, 2080), "raca": &"draconiano",
