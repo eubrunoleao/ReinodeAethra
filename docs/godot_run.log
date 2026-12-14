@@ -1,73 +1,9 @@
-Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
 
 [MCPRuntimeServer] port: scanning 6570-6585 (default)
-[MCPRuntimeServer] listening on 127.0.0.1:6571
-[MCPRegistry] runtime port 6571 registered for c:/ia local/projeto definitivo rpg
-CHECK res://world/settlements/settlement_streamer.gd -> OK
-CHECK res://world/settlements/house_factory.gd -> OK
-CHECK res://world/world_root.gd -> OK
-CHECK res://world/core/world_map.gd -> OK
-CHECK res://world/core/chunk_manager.gd -> OK
-CHECK res://world/core/waterways_builder.gd -> OK
-CHECK res://world/core/world_horizon.gd -> OK
-CHECK res://world/core/world_atmosphere.gd -> OK
-CHECK res://world/core/world_audio.gd -> OK
-CHECK res://world/core/world_effects.gd -> OK
-CHECK res://world/core/world_landmarks.gd -> OK
-CHECK res://world/core/world_caravans.gd -> OK
-CHECK res://world/core/lake_ferry.gd -> OK
-CHECK res://world/core/sailing_system.gd -> OK
-CHECK res://world/core/trade_routes.gd -> OK
-CHECK res://world/core/traveler_camp.gd -> OK
-CHECK res://world/core/world_events.gd -> OK
-CHECK res://world/core/world_professions.gd -> OK
-CHECK res://world/core/world_merchants.gd -> OK
-CHECK res://world/core/world_combat_polish.gd -> OK
-CHECK res://world/core/world_interiors.gd -> OK
-CHECK res://world/core/world_dialogues.gd -> OK
-CHECK res://world/core/world_death_respawn.gd -> OK
-CHECK res://world/core/destructible_bridge.gd -> OK
-CHECK res://world/core/world_pois.gd -> OK
-CHECK res://world/core/world_enemies.gd -> OK
-CHECK res://world/core/world_fauna.gd -> OK
-CHECK res://world/core/spectator_camera.gd -> OK
-CHECK res://world/terrain/terrain_chunk.gd -> OK
-CHECK res://world/settlements/settlement_data.gd -> OK
-CHECK res://world/npc/wanderer.gd -> OK
-CHECK res://world/npc/world_monster.gd -> OK
-CHECK res://world/player/player_controller.gd -> OK
-CHECK res://world/player/mount_system.gd -> OK
-CHECK res://world/vfx/spell_vfx.gd -> OK
-CHECK res://world/ui/world_map_overlay.gd -> OK
-CHECK res://world/ui/world_hud_extras.gd -> OK
-CHECK res://world/combat/combat_data.gd -> OK
-CHECK res://world/combat/combat_calculator.gd -> OK
-CHECK res://world/combat/status_manager.gd -> OK
-CHECK res://world/combat/ability_cast.gd -> OK
-CHECK res://world/combat/combat_controller.gd -> OK
-CHECK res://world/combat/race_body_data.gd -> OK
-CHECK res://world/combat/combat_layers.gd -> OK
-CHECK res://world/combat/hurtbox.gd -> OK
-CHECK res://world/combat/hitbox.gd -> OK
-CHECK res://world/combat/level_scaling.gd -> OK
-CHECK res://world/combat/equipment_power.gd -> OK
-CHECK res://world/combat/pvp_rules.gd -> OK
-CHECK res://world/combat/fighter.gd -> OK
-CHECK res://world/combat/damage_system.gd -> OK
-CHECK res://world/combat/target_lock.gd -> OK
-CHECK res://world/combat/combat_input.gd -> OK
-CHECK res://world/combat/pvp_session.gd -> OK
-CHECK res://world/combat/weapon_manager.gd -> OK
-CHECK res://world/combat/skill_manager.gd -> OK
-CHECK res://world/combat/vfx_manager.gd -> OK
-CHECK res://world/ui/combat_hud.gd -> OK
-CHECK res://world/ui/combat_arc_gauge.gd -> OK
-CHECK res://tools/test_combat.gd -> OK
-CHECK res://tools/test_pvp.gd -> OK
-CHECK res://tools/animation_inventory.gd -> OK
-CHECK res://world/creatures/monster.gd -> OK
-CHECK res://world/creatures/creature_spawner.gd -> OK
-CHECK res://world/creatures/monster_animator.gd -> OK
-CHECK res://tools/test_monster_animation.gd -> OK
-CHECK res://tools/test_monster_damage.gd -> OK
-CHECK_DONE fails=0
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+Embedded window can't be resized.
+AETHRA: mapa gerado em 27395 ms
+AETHRA_SETTLE capital_aethra: 4308 colocacoes em 1027 ms
