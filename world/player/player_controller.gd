@@ -80,11 +80,11 @@ func _ready() -> void:
 	_spring.top_level = true
 	_spring.spring_length = camera_distance
 	_spring.collision_mask = 1
-	# Esfera real + margem generosa impede a câmera de entrar no chão ao olhar para cima.
+	# Esfera compacta + margem equilibrada evita atravessar o chão sem travar a câmera ao olhar para cima.
 	var cam_shape := SphereShape3D.new()
-	cam_shape.radius = 0.36
+	cam_shape.radius = 0.22
 	_spring.shape = cam_shape
-	_spring.margin = 0.28
+	_spring.margin = 0.14
 	_spring.add_excluded_object(get_rid())
 	add_child(_spring)
 	_cam = Camera3D.new()
@@ -270,8 +270,15 @@ func _process(delta: float) -> void:
 		elif mounted:
 			want_len = 10.6 if wagon_attached else 8.4
 			pivot_h = 2.35 if wagon_attached else 2.15
+		# Ao olhar para cima, eleva o pivô suavemente e abre leve deslocamento sobre o ombro
+		# para enxergar o céu, torres e copas das árvores sem o corpo do personagem bloquear a visão.
+		var up_t := clampf(_pitch / 1.15, 0.0, 1.0)
+		var up_smooth := up_t * up_t * (3.0 - 2.0 * up_t)
+		pivot_h += up_smooth * (0.30 if (mounted or sailing) else 0.42)
 		_spring.spring_length = lerpf(_spring.spring_length, want_len, clampf(delta * 6.0, 0.0, 1.0))
-		var desired := global_position + Vector3(0, pivot_h, 0)
+		var desired := global_position + Vector3(0.0, pivot_h, 0.0)
+		if not mounted and not sailing and up_smooth > 0.001:
+			desired += _spring.global_transform.basis.x * (up_smooth * 0.40)
 		if _shake_time > 0.0:
 			_shake_time = maxf(_shake_time - delta, 0.0)
 			var amp := _shake_intensity * minf(_shake_time * 5.0, 1.0)
@@ -299,15 +306,16 @@ func _clamp_camera_above_ground() -> void:
 	var pivot := _spring.global_position
 	var cam_pos := pivot + back_dir * arm_len
 	var ground_y := _max_ground_near(cam_pos.x, cam_pos.z)
-	var min_y := ground_y + 0.52
+	var min_y := ground_y + 0.36
 	if cam_pos.y < min_y:
-		# Se o braço aponta para baixo (olhando para cima), encurta o braço até ficar acima do solo.
+		# Se o braço aponta para baixo (olhando para cima), encurta o braço suavemente acima do solo.
 		if back_dir.y < -0.05 and pivot.y > min_y:
-			var safe_len := clampf((min_y - pivot.y) / back_dir.y, 1.1, arm_len)
+			var min_len := minf(0.45, arm_len)
+			var safe_len := clampf((min_y - pivot.y) / back_dir.y, min_len, arm_len)
 			cam_pos = pivot + back_dir * safe_len
 			var g2 := _max_ground_near(cam_pos.x, cam_pos.z)
-			if cam_pos.y < g2 + 0.48:
-				cam_pos.y = g2 + 0.48
+			if cam_pos.y < g2 + 0.32:
+				cam_pos.y = g2 + 0.32
 		else:
 			cam_pos.y = min_y
 		_cam.global_position = cam_pos
@@ -328,7 +336,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _captured else Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseMotion and _captured:
 		_yaw -= event.relative.x * Settings.mouse_sensitivity
-		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.25, 0.48)
+		_pitch = clampf(_pitch - event.relative.y * Settings.mouse_sensitivity, -1.30, 1.32)
 		_spring.rotation = Vector3(_pitch, _yaw, 0.0)
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		if (event as InputEventKey).keycode == KEY_E:
