@@ -36,6 +36,10 @@ var _mount_rig
 var mounted := false
 var wagon_attached := false
 var sailing := false
+var in_interior := false
+var speed_buff_mult := 1.0
+var _shake_time := 0.0
+var _shake_intensity := 0.0
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -117,6 +121,14 @@ func get_parked_mount_pos() -> Vector3:
 	if _mount_rig != null and not mounted and _mount_rig.parked:
 		return _mount_rig.parked_position()
 	return Vector3.INF
+
+func apply_horse_theme(theme_id: String) -> void:
+	if _mount_rig != null and _mount_rig.has_method("apply_horse_theme"):
+		_mount_rig.apply_horse_theme(theme_id)
+
+func trigger_camera_shake(intensity: float, duration: float = 0.22) -> void:
+	_shake_intensity = maxf(_shake_intensity, intensity)
+	_shake_time = maxf(_shake_time, duration)
 
 func interact_nearby_mount() -> bool:
 	if _mount_rig == null or mounted or not _mount_rig.parked:
@@ -241,8 +253,17 @@ func _process(delta: float) -> void:
 			pivot_h = 2.35 if wagon_attached else 2.15
 		_spring.spring_length = lerpf(_spring.spring_length, want_len, clampf(delta * 6.0, 0.0, 1.0))
 		var desired := global_position + Vector3(0, pivot_h, 0)
+		if _shake_time > 0.0:
+			_shake_time = maxf(_shake_time - delta, 0.0)
+			var amp := _shake_intensity * minf(_shake_time * 5.0, 1.0)
+			desired += Vector3(randf_range(-amp, amp), randf_range(-amp, amp), randf_range(-amp, amp))
+			if _shake_time <= 0.0:
+				_shake_intensity = 0.0
 		_spring.global_position = _spring.global_position.lerp(desired, clampf(delta * 24.0, 0.0, 1.0))
-		_clamp_camera_above_ground()
+		if not in_interior:
+			_clamp_camera_above_ground()
+		elif _cam != null:
+			_cam.position = Vector3(0.0, 0.0, _spring.get_hit_length())
 	if _cam != null:
 		var speed := Vector2(velocity.x, velocity.z).length()
 		var max_ref := 19.0 if mounted else maxf(run_speed, 1.0)
@@ -295,11 +316,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			if not sailing and interact_nearby_mount():
 				get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_mount"):
-			if not sailing:
+			if not sailing and not in_interior:
 				toggle_mount()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_wagon"):
-			if not sailing:
+			if not sailing and not in_interior:
 				toggle_wagon()
 			get_viewport().set_input_as_handled()
 
@@ -368,7 +389,7 @@ func _physics_process(delta: float) -> void:
 			speed_target = run_speed
 		elif Input.is_action_pressed("jog"):
 			speed_target = jog_speed
-	speed_target *= clampf(combat_speed_multiplier, 0.1, 2.0)
+	speed_target *= clampf(combat_speed_multiplier, 0.1, 2.0) * clampf(speed_buff_mult, 0.5, 1.8)
 	if _in_bog:
 		speed_target *= 0.62
 	if _swimming:
@@ -400,8 +421,8 @@ func _physics_process(delta: float) -> void:
 	# No chão, zera a velocidade vertical residual: evita tremer ao correr.
 	if is_on_floor() and not _swimming:
 		velocity.y = 0.0
-	# Rede de segurança contra queda sob chunks ainda em carregamento.
-	if world_map != null:
+	# Rede de segurança contra queda sob chunks ainda em carregamento (desativada em interiores/masmorras).
+	if world_map != null and not in_interior:
 		var terrain_h := world_map.get_height(global_position.x, global_position.z)
 		if global_position.y < terrain_h - 3.5:
 			global_position.y = terrain_h + 1.2
@@ -441,7 +462,7 @@ func _physics_process(delta: float) -> void:
 ## existe profundidade real.
 func _in_water() -> bool:
 	_water_level = -INF
-	if world_map == null:
+	if world_map == null or in_interior:
 		return false
 	_water_level = world_map.get_water_level(global_position.x, global_position.z)
 	if _water_level == -INF:

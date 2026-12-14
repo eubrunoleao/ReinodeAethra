@@ -37,6 +37,19 @@ var _wagon_pos := Vector3.ZERO
 var _wagon_pitch := 0.0
 var _wagon_roll := 0.0
 
+var _cloth_mat: StandardMaterial3D
+var _gold_mat: StandardMaterial3D
+var _coat_mat: StandardMaterial3D
+
+const HORSE_THEMES := {
+	"real":      {"cloth": Color("#1f477a"), "trim": Color("#cfa444"), "coat": Color("#6b3c20")},
+	"esmeralda": {"cloth": Color("#1e6e48"), "trim": Color("#d8c26a"), "coat": Color("#4a2d18")},
+	"obsidiana": {"cloth": Color("#7c2214"), "trim": Color("#f07828"), "coat": Color("#262022")},
+	"prata":     {"cloth": Color("#4e5a6b"), "trim": Color("#d2dce8"), "coat": Color("#544c48")},
+	"sombrio":   {"cloth": Color("#4a2468"), "trim": Color("#b472e8"), "coat": Color("#231c2b")},
+	"dourado":   {"cloth": Color("#9c1f28"), "trim": Color("#f5d25c"), "coat": Color("#c8b698")},
+}
+
 var _gait_t := 0.0
 var _idle_t := 0.0
 var _horse_pitch := 0.0
@@ -124,6 +137,16 @@ func distance_to_parked(world_pos: Vector3) -> float:
 	if parked_with_wagon and _wagon_root != null:
 		d = minf(d, world_pos.distance_to(_wagon_pos))
 	return d
+
+## Aplica paleta de manta/armadura/pelagem escolhida na loja.
+func apply_horse_theme(theme_id: String) -> void:
+	var th: Dictionary = HORSE_THEMES.get(theme_id, HORSE_THEMES["real"])
+	if _cloth_mat != null:
+		_cloth_mat.albedo_color = th["cloth"] as Color
+	if _gold_mat != null:
+		_gold_mat.albedo_color = th["trim"] as Color
+	if _coat_mat != null:
+		_coat_mat.albedo_color = th["coat"] as Color
 
 func _refresh_park_label() -> void:
 	if _park_label == null:
@@ -337,12 +360,15 @@ func _build_horse() -> void:
 	_horse_root.name = "Cavalo"
 	add_child(_horse_root)
 
-	var coat_mat := _mat(Color("#6b3c20"), 0.82)
+	_coat_mat = _mat(Color("#6b3c20"), 0.82)
+	var coat_mat := _coat_mat
 	var dark_mat := _mat(Color("#24150d"), 0.88)
 	var blaze_mat := _mat(Color("#e6dcc9"), 0.85)
 	var leather_mat := _mat(Color("#3a2212"), 0.72)
-	var cloth_mat := _mat(Color("#1f477a"), 0.84)
-	var gold_mat := _mat(Color("#cfa444"), 0.38, 0.45)
+	_cloth_mat = _mat(Color("#1f477a"), 0.84)
+	var cloth_mat := _cloth_mat
+	_gold_mat = _mat(Color("#cfa444"), 0.38, 0.45)
+	var gold_mat := _gold_mat
 
 	_body_pivot = Node3D.new()
 	_body_pivot.position = Vector3(0.0, 1.24, 0.0)

@@ -340,6 +340,9 @@ func _spawn_event_monsters() -> void:
 		var mname := "Campeão de Guerra" if is_boss else "Saqueador da Incursão"
 		mob.setup_monster(sp, mname, 3 if is_boss else 2, lv + (3 if is_boss else 0),
 			world_map, 110 if is_boss else 42, 1.48 if is_boss else 1.08)
+		if is_boss:
+			mob.is_boss_tier = true
+			mob.boss_title = "Campeão de Incursão"
 		mob.respawn_time = 9999.0
 		mob.position = Vector3(mx, my, mz) - _event_node.position
 		_event_node.add_child(mob)

@@ -18,6 +18,15 @@ const REVERSE_SPEED := -4.2
 const TURN_RATE := 1.55
 const RESOURCE_RESPAWN := 160.0
 
+const SAIL_THEMES := {
+	"classico":  {"main": Color("#f7eed4"), "crest": Color("#d9aa42")},
+	"real":      {"main": Color("#2a5ea8"), "crest": Color("#f5d25c")},
+	"elfico":    {"main": Color("#289460"), "crest": Color("#9ef5c8")},
+	"draconico": {"main": Color("#9e2618"), "crest": Color("#ff9438")},
+	"sombrio":   {"main": Color("#381f54"), "crest": Color("#c87cff")},
+	"dourado":   {"main": Color("#f0c648"), "crest": Color("#fff8d6")},
+}
+
 var world_map: WorldMap
 var player: Node3D
 var profile: PlayerProfile
@@ -27,6 +36,7 @@ var is_sailing: bool = false
 var _boat_spawned: bool = false
 var _boat_root: Node3D
 var _sail_pivot: Node3D
+var _sail_mesh_inst: MeshInstance3D
 var _wake_particles: GPUParticles3D
 var _boat_pos: Vector3 = Vector3.ZERO
 var _boat_yaw: float = 0.0
@@ -106,6 +116,34 @@ func get_boat_world_pos() -> Vector3:
 	if not _boat_spawned or _boat_root == null:
 		return Vector3.INF
 	return _boat_pos
+
+## Atualiza imediatamente as cores da vela e do brasão do barco conforme o tema comprado.
+func apply_sail_theme(theme_id: String) -> void:
+	if _sail_mesh_inst == null:
+		return
+	var th: Dictionary = SAIL_THEMES.get(theme_id, SAIL_THEMES["classico"])
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(th["main"] as Color)
+	var a := Vector3(0.0, 4.95, 0.0)
+	var b := Vector3(0.0, 0.15, 2.55)
+	var c := Vector3(0.45, 0.15, -2.05)
+	st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+	st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+	st.set_color(th["crest"] as Color)
+	var d := Vector3(0.12, 3.6, 0.0)
+	var e := Vector3(0.12, 2.3, 1.15)
+	var f := Vector3(0.32, 2.3, -0.95)
+	st.add_vertex(d); st.add_vertex(e); st.add_vertex(f)
+	st.add_vertex(d); st.add_vertex(f); st.add_vertex(e)
+	st.generate_normals()
+	var smat := StandardMaterial3D.new()
+	smat.vertex_color_use_as_albedo = true
+	smat.roughness = 0.86
+	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var smesh := st.commit()
+	smesh.surface_set_material(0, smat)
+	_sail_mesh_inst.mesh = smesh
 
 ## Lança o barco na água perto de um ponto (ex.: ao sair de um cais) e embarca imediatamente.
 func launch_and_board_near(ref_pos: Vector3) -> bool:
@@ -499,13 +537,15 @@ func _ensure_boat_visual() -> void:
 
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_color(Color("#f7eed4"))
+	var th_id := profile.sail_theme if profile != null else "classico"
+	var th: Dictionary = SAIL_THEMES.get(th_id, SAIL_THEMES["classico"])
+	st.set_color(th["main"] as Color)
 	var a := Vector3(0.0, 4.95, 0.0)
 	var b := Vector3(0.0, 0.15, 2.55)
 	var c := Vector3(0.45, 0.15, -2.05)
 	st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
 	st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
-	st.set_color(Color("#d9aa42"))
+	st.set_color(th["crest"] as Color)
 	var d := Vector3(0.12, 3.6, 0.0)
 	var e := Vector3(0.12, 2.3, 1.15)
 	var f := Vector3(0.32, 2.3, -0.95)
@@ -518,10 +558,10 @@ func _ensure_boat_visual() -> void:
 	smat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var smesh := st.commit()
 	smesh.surface_set_material(0, smat)
-	var smi := MeshInstance3D.new()
-	smi.mesh = smesh
-	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_sail_pivot.add_child(smi)
+	_sail_mesh_inst = MeshInstance3D.new()
+	_sail_mesh_inst.mesh = smesh
+	_sail_mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sail_pivot.add_child(_sail_mesh_inst)
 
 	# Lanterna de proa (acende automaticamente à noite).
 	var orb := MeshInstance3D.new()

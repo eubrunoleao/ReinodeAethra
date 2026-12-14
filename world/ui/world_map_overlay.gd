@@ -539,12 +539,24 @@ func _add_landmark_markers() -> void:
 	var lake_r: float = float(world_map.lake.get("raio", 420.0))
 	_add_poi_marker(
 		lake_c, "Ilha de Aethra",
-		"Santuário da Convergência · Ponto Neutro das 6 Raças\nClique para marcar destino",
+		"Santuário da Convergência · Arena de Duelo & Santuário Submerso\nClique para marcar destino",
 		"❖", Color(0.55, 0.96, 1.0), "landmarks", 13, 1.45)
 	_add_poi_marker(
 		Vector2(lake_c.x - lake_r - 10.0, lake_c.y), "Cais de Aethra",
-		"Porto Neutro do Lago Central\nClique para marcar destino",
+		"Porto Neutro & Estaleiro do Lago Central\nClique para marcar destino",
 		"⚓", Color(0.68, 0.90, 1.0), "landmarks", 12, 1.85)
+	_add_poi_marker(
+		Vector2(1920.0, -2440.0), "Mina Profunda de Eldros",
+		"Masmorra Entrável · Mini-Chefe: Golem de Granito\nClique para marcar destino",
+		"⛩", Color(1.0, 0.72, 0.34), "landmarks", 12, 1.65)
+	_add_poi_marker(
+		Vector2(3220.0, -1280.0), "Cripta Sombria",
+		"Masmorra Entrável · Mini-Chefe: Carcereiro do Véu\nClique para marcar destino",
+		"⛩", Color(0.82, 0.48, 1.0), "landmarks", 12, 1.65)
+	_add_poi_marker(
+		Vector2(18.0, -140.0), "Santuário Submerso",
+		"Masmorra Entrável · Mini-Chefe: Sentinela das Águas\nClique para marcar destino",
+		"⛩", Color(0.38, 0.92, 1.0), "landmarks", 12, 1.85)
 	for sh in WORLD_POIS.shrines():
 		_add_poi_marker(
 			sh["pos"], String(sh["nome"]),

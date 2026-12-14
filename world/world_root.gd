@@ -17,6 +17,12 @@ const SailingSystemScript := preload("res://world/core/sailing_system.gd")
 const TradeRoutesScript := preload("res://world/core/trade_routes.gd")
 const TravelerCampScript := preload("res://world/core/traveler_camp.gd")
 const WorldEventsScript := preload("res://world/core/world_events.gd")
+const WorldProfessionsScript := preload("res://world/core/world_professions.gd")
+const WorldMerchantsScript := preload("res://world/core/world_merchants.gd")
+const WorldCombatPolishScript := preload("res://world/core/world_combat_polish.gd")
+const WorldInteriorsScript := preload("res://world/core/world_interiors.gd")
+const WorldDialoguesScript := preload("res://world/core/world_dialogues.gd")
+const WorldDeathRespawnScript := preload("res://world/core/world_death_respawn.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -45,6 +51,12 @@ var sailing_system
 var trade_routes
 var traveler_camp
 var world_events
+var world_professions
+var world_merchants
+var world_combat_polish
+var world_interiors
+var world_dialogues
+var world_death_respawn
 var world_pois
 var world_enemies
 var world_fauna
@@ -567,7 +579,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 820
+	hud_panel.offset_right = 880
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -647,7 +659,7 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [P] pescar" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon")]
@@ -689,6 +701,8 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 		return
 	if sailing_system != null and sailing_system.is_sailing:
 		sailing_system.force_disembark()
+	if world_interiors != null and world_interiors.is_inside_interior():
+		world_interiors.force_exit_interior()
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
 	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
@@ -816,8 +830,9 @@ func _build_world_systems() -> void:
 	traveler_camp = TravelerCampScript.new()
 	traveler_camp.name = "AcampamentoViajante"
 	add_child(traveler_camp)
-	traveler_camp.setup(world_map, camera_rig, fighter, world_atmosphere)
+	traveler_camp.setup(world_map, camera_rig, fighter, world_atmosphere, player_profile, combat_controller)
 	traveler_camp.status_message.connect(_show_toast)
+	traveler_camp.profile_changed.connect(_save_profile)
 
 	world_events = WorldEventsScript.new()
 	world_events.name = "EventosMundiais"
@@ -827,6 +842,62 @@ func _build_world_systems() -> void:
 	world_events.profile_changed.connect(_save_profile)
 	world_events.event_started.connect(_on_world_event_started)
 	world_events.event_ended.connect(_on_world_event_ended)
+
+	# Pacote F: Pesca, Mineração e Forja & Ferreiro
+	world_professions = WorldProfessionsScript.new()
+	world_professions.name = "ProfissoesMundo"
+	add_child(world_professions)
+	world_professions.setup(world_map, camera_rig, player_profile, sailing_system)
+	world_professions.status_message.connect(_show_toast)
+	world_professions.profile_changed.connect(_save_profile)
+	world_professions.equipment_upgraded.connect(_on_equipment_changed)
+
+	# Pacote G: Mercadores Reais, Customização (Barco/Cavalo) e Quadro de Caçadas
+	world_merchants = WorldMerchantsScript.new()
+	world_merchants.name = "MercadoresECacadas"
+	add_child(world_merchants)
+	world_merchants.setup(world_map, camera_rig, player_profile, sailing_system)
+	world_merchants.status_message.connect(_show_toast)
+	world_merchants.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_merchants.waypoint_requested.connect(map_overlay.set_waypoint)
+
+	# Pacote H: Barra de Chefe, Poções Rápidas [5]/[6] e Arena de Duelo
+	world_combat_polish = WorldCombatPolishScript.new()
+	world_combat_polish.name = "CombateEArena"
+	add_child(world_combat_polish)
+	world_combat_polish.setup(world_map, camera_rig, player_profile, fighter)
+	world_combat_polish.status_message.connect(_show_toast)
+	world_combat_polish.profile_changed.connect(_save_profile)
+
+	# Pacote I: Tavernas Entráveis nas 6 Capitais e 3 Masmorras
+	world_interiors = WorldInteriorsScript.new()
+	world_interiors.name = "InterioresEMasmorras"
+	add_child(world_interiors)
+	world_interiors.setup(world_map, camera_rig, player_profile, fighter, chunk_manager)
+	world_interiors.status_message.connect(_show_toast)
+	world_interiors.profile_changed.connect(_save_profile)
+
+	# Pacote J: NPCs Sábios com Lore/Rumores e Morte/Ressurreição
+	world_dialogues = WorldDialoguesScript.new()
+	world_dialogues.name = "DialogosSabios"
+	add_child(world_dialogues)
+	world_dialogues.setup(world_map, camera_rig, player_profile)
+	world_dialogues.status_message.connect(_show_toast)
+	world_dialogues.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_dialogues.waypoint_requested.connect(map_overlay.set_waypoint)
+
+	world_death_respawn = WorldDeathRespawnScript.new()
+	world_death_respawn.name = "MorteERessurreicao"
+	add_child(world_death_respawn)
+	world_death_respawn.setup(world_map, camera_rig, fighter, chunk_manager,
+		traveler_camp, sailing_system, world_interiors)
+	world_death_respawn.status_message.connect(_show_toast)
+
+	# Aplica temas cosméticos salvos do cavalo e do barco.
+	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
 
 func _on_world_event_started(info: Dictionary) -> void:
 	var pos2: Vector2 = info.get("pos", Vector2.ZERO)
@@ -855,6 +926,10 @@ func _on_progress_restored(data: Dictionary) -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
+	if player != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
+	if sailing_system != null and sailing_system.has_method("apply_sail_theme"):
+		sailing_system.apply_sail_theme(player_profile.sail_theme)
 
 ## Arma equipada mudou: o combate acompanha e o progresso é salvo.
 func _on_equipment_changed() -> void:
@@ -862,6 +937,10 @@ func _on_equipment_changed() -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
+	if player != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
+	if sailing_system != null and sailing_system.has_method("apply_sail_theme"):
+		sailing_system.apply_sail_theme(player_profile.sail_theme)
 	_save_profile()
 
 func _on_inventory_changed() -> void:

@@ -38,8 +38,16 @@ const SLOT_LABELS := {
 @export var applied_books: Array = []
 ## Economia e embarcação do jogador (salvos em PlayerSave/Account).
 @export var gold: int = 150
-@export var materials: Dictionary = {"madeira": 0, "tecido": 0, "ferro": 0}
+@export var materials: Dictionary = {
+	"madeira": 0, "tecido": 0, "ferro": 0,
+	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0,
+}
+@export var potions: Dictionary = {"vida": 2, "mana": 2}
 @export var owns_sailboat: bool = false
+@export var sail_theme: String = "classico"
+@export var horse_theme: String = "real"
+@export var unlocked_themes: Array = ["sail:classico", "horse:real"]
+@export var talked_sages: Array = []
 
 func _init() -> void:
 	for slot in SLOT_IDS:
@@ -117,6 +125,25 @@ func consume_materials(cost: Dictionary) -> bool:
 		var ks := String(k)
 		materials[ks] = maxi(material_count(ks) - int(cost[k]), 0)
 	return true
+
+func potion_count(kind: String) -> int:
+	return int(potions.get(kind, 0))
+
+func add_potion(kind: String, amount: int) -> void:
+	potions[kind] = maxi(potion_count(kind) + amount, 0)
+
+func consume_potion(kind: String) -> bool:
+	if potion_count(kind) <= 0:
+		return false
+	potions[kind] = potion_count(kind) - 1
+	return true
+
+func has_theme(theme_key: String) -> bool:
+	return unlocked_themes.has(theme_key)
+
+func unlock_theme(theme_key: String) -> void:
+	if not unlocked_themes.has(theme_key):
+		unlocked_themes.append(theme_key)
 
 # --- Classe e subclasse ------------------------------------------------------
 

@@ -6,6 +6,7 @@ extends Node3D
 ##   (amanhecer 06:00 ou anoitecer 20:30) com transição suave.
 
 signal status_message(text: String)
+signal profile_changed
 
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
@@ -13,6 +14,8 @@ var world_map: WorldMap
 var player: Node3D
 var fighter: Fighter
 var atmosphere
+var profile: PlayerProfile
+var combat_controller: CombatController
 
 var _camp_node: Node3D
 var _camp_pos: Vector3 = Vector3.ZERO
@@ -23,18 +26,36 @@ var _was_captured: bool = false
 var _resting: bool = false
 var _check_timer: float = 0.0
 
+# Buff culinário ativo (peixe assado / banquete real).
+var _buff_time: float = 0.0
+var _buff_label_txt: String = ""
+var _buff_regen: float = 0.0
+var _buff_panel: PanelContainer
+var _buff_hud_label: Label
+var _cook_fish_btn: Button
+var _cook_feast_btn: Button
+
 var _ui_layer: CanvasLayer
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _modal_root: Control
 var _fade_rect: ColorRect
 
-func setup(p_map: WorldMap, p_player: Node3D, p_fighter: Fighter, p_atmo) -> void:
+func setup(p_map: WorldMap, p_player: Node3D, p_fighter: Fighter, p_atmo,
+		p_profile: PlayerProfile = null, p_combat: CombatController = null) -> void:
 	world_map = p_map
 	player = p_player
 	fighter = p_fighter
 	atmosphere = p_atmo
+	profile = p_profile
+	combat_controller = p_combat
 	_build_ui()
+
+func has_active_camp() -> bool:
+	return _has_camp
+
+func get_camp_pos() -> Vector3:
+	return _camp_pos
 
 func is_open() -> bool:
 	return _modal_root != null and _modal_root.visible
@@ -93,6 +114,10 @@ func _build_ui() -> void:
 	_add_opt(vb, "[1] Descansar e Curar (100% Vida e Mana)", Color(0.45, 0.96, 0.65), _rest_heal_only)
 	_add_opt(vb, "[2] Dormir até o Amanhecer (06:00)", Color(1.0, 0.88, 0.45), _rest_until.bind(0.255, "Amanhecer (06:00)"))
 	_add_opt(vb, "[3] Descansar até o Anoitecer (20:30)", Color(0.62, 0.80, 1.0), _rest_until.bind(0.855, "Noite (20:30)"))
+	vb.add_child(AETHRA_THEME.divider())
+	_cook_fish_btn = _add_opt(vb, "[5] 🍖 Assar Peixe (+15% Ataque e Vel · 3 min)", Color(1.0, 0.78, 0.38), _cook_fish)
+	_cook_feast_btn = _add_opt(vb, "[6] 🍲 Banquete Real (+25% Ataque/Vel + Regen · 5 min)", Color(1.0, 0.90, 0.42), _cook_feast)
+	vb.add_child(AETHRA_THEME.divider())
 	_add_opt(vb, "[4] Recolher Fogueira", AETHRA_THEME.TEXT_DIM, _pack_camp)
 
 	var cancel := Button.new()
@@ -104,6 +129,21 @@ func _build_ui() -> void:
 	cancel.pressed.connect(_close_menu)
 	vb.add_child(cancel)
 
+	# Pill discreto no canto superior direito mostrando o buff culinário ativo.
+	_buff_panel = PanelContainer.new()
+	_buff_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_buff_panel.offset_left = -280; _buff_panel.offset_right = -14
+	_buff_panel.offset_top = 14; _buff_panel.offset_bottom = 44
+	_buff_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buff_panel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(Color(0.04, 0.03, 0.02, 0.82), Color(1.0, 0.72, 0.28), 8, 1))
+	_buff_panel.visible = false
+	_ui_layer.add_child(_buff_panel)
+
+	_buff_hud_label = AETHRA_THEME.label("", 11, Color(1.0, 0.90, 0.56))
+	_buff_hud_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_buff_panel.add_child(_buff_hud_label)
+
 	_fade_rect = ColorRect.new()
 	_fade_rect.color = Color(0.01, 0.012, 0.02, 0.0)
 	_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -111,7 +151,7 @@ func _build_ui() -> void:
 	_fade_rect.visible = false
 	_ui_layer.add_child(_fade_rect)
 
-func _add_opt(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> void:
+func _add_opt(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = txt
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -124,11 +164,23 @@ func _add_opt(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> v
 	b.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 8))
 	b.pressed.connect(cb)
 	parent.add_child(b)
+	return b
 
 func _process(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown = maxf(_cooldown - delta, 0.0)
-	if not _has_camp or player == null:
+	if _buff_time > 0.0:
+		_buff_time = maxf(_buff_time - delta, 0.0)
+		if _buff_regen > 0.0 and fighter != null and not fighter.dead and fighter.health < fighter.max_health:
+			fighter.heal(_buff_regen * delta)
+		if _buff_panel != null:
+			_buff_panel.visible = true
+			var mins := int(_buff_time) / 60
+			var secs := int(_buff_time) % 60
+			_buff_hud_label.text = "%s (%d:%02d)" % [_buff_label_txt, mins, secs]
+		if _buff_time <= 0.0:
+			_clear_food_buff()
+	if not _has_camp or player == null or bool(player.get("in_interior")):
 		if _prompt_panel != null:
 			_prompt_panel.visible = false
 		return
@@ -159,6 +211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_rest_until(0.855, "Noite (20:30)")
 			KEY_4, KEY_KP_4:
 				_pack_camp()
+			KEY_5, KEY_KP_5:
+				_cook_fish()
+			KEY_6, KEY_KP_6:
+				_cook_feast()
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -177,8 +233,8 @@ func _pitch_camp() -> void:
 	if _cooldown > 0.0:
 		status_message.emit("Aguarde %.0f s para montar outro acampamento." % _cooldown)
 		return
-	if bool(player.get("sailing")):
-		status_message.emit("Não é possível acender fogueira no barco!")
+	if bool(player.get("sailing")) or bool(player.get("in_interior")):
+		status_message.emit("Não é possível acender fogueira aqui!")
 		return
 	var p := player.global_position
 	var fwd := Vector3(sin(player.rotation.y), 0.0, cos(player.rotation.y))
@@ -218,7 +274,54 @@ func _open_menu() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_prompt_panel.visible = false
+	if profile != null:
+		var fc := profile.material_count("peixe")
+		var frc := profile.material_count("peixe_raro")
+		if _cook_fish_btn != null:
+			_cook_fish_btn.text = "[5] 🍖 Assar Peixe (%d disp.) · +15%% Atq/Vel (3m)" % fc
+			_cook_fish_btn.disabled = fc < 1
+		if _cook_feast_btn != null:
+			_cook_feast_btn.text = "[6] 🍲 Banquete Real (%d Raro) · +25%% Atq/Vel + Regen (5m)" % frc
+			_cook_feast_btn.disabled = frc < 1
 	_modal_root.visible = true
+
+func _cook_fish() -> void:
+	if profile == null or not profile.consume_materials({"peixe": 1}):
+		status_message.emit("Pesque um peixe perto da água com [P] para assar na fogueira!")
+		return
+	_close_menu()
+	_heal_player()
+	_apply_food_buff("🍖 Peixe Assado (+15%)", 1.15, 1.15, 0.0, 180.0)
+	profile_changed.emit()
+
+func _cook_feast() -> void:
+	if profile == null or not profile.consume_materials({"peixe_raro": 1}):
+		status_message.emit("Você precisa de 1 Peixe Raro (pesque com [P] no Lago ou Barco)!")
+		return
+	_close_menu()
+	_heal_player()
+	_apply_food_buff("🍲 Banquete Real (+25%)", 1.25, 1.25, 4.0, 300.0)
+	profile_changed.emit()
+
+func _apply_food_buff(lbl: String, atk_m: float, spd_m: float, regen: float, dur: float) -> void:
+	_buff_label_txt = lbl
+	_buff_time = dur
+	_buff_regen = regen
+	if player != null:
+		player.set("speed_buff_mult", spd_m)
+	if combat_controller != null:
+		combat_controller.attack_buff_mult = atk_m
+	status_message.emit("Buff culinário ativo: %s por %.0f minutos!" % [lbl, dur / 60.0])
+
+func _clear_food_buff() -> void:
+	_buff_time = 0.0
+	_buff_regen = 0.0
+	if player != null:
+		player.set("speed_buff_mult", 1.0)
+	if combat_controller != null:
+		combat_controller.attack_buff_mult = 1.0
+	if _buff_panel != null:
+		_buff_panel.visible = false
 
 func _close_menu() -> void:
 	if _modal_root != null:

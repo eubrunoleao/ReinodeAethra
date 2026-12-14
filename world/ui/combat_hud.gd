@@ -592,8 +592,11 @@ func _update_target() -> void:
 
 func _on_damage_taken(amount: float, element: String, critical: bool, blocked: bool,
 		dodged: bool, part: String) -> void:
+	get_tree().call_group("combat_music_listener", "notify_combat")
 	if dodged:
 		_add_feed("ESQUIVA", Color(0.65, 0.70, 0.80))
+		if fighter != null and fighter.actor != null:
+			_spawn_floating_text(fighter.actor, "ESQUIVA!", Color(0.55, 0.92, 1.0), false)
 		return
 	var color := HEALTH_COLOR
 	var prefix := ""
@@ -603,17 +606,55 @@ func _on_damage_taken(amount: float, element: String, critical: bool, blocked: b
 	elif critical:
 		color = Color(1.0, 0.70, 0.25)
 		prefix = "CRÍTICO "
+	if amount >= 10.0 and fighter != null and fighter.actor != null and fighter.actor.has_method("trigger_camera_shake"):
+		fighter.actor.call("trigger_camera_shake", 0.22 if critical else 0.12, 0.18)
 	_add_feed("%s%d %s%s" % [prefix, roundi(amount), element.capitalize(),
 		" (%s)" % part if part != "" else ""], color)
 
-func _on_hit_landed(target: Node, result: Dictionary, _payload: Dictionary) -> void:
+func _on_hit_landed(target: Node, result: Dictionary, payload: Dictionary) -> void:
+	get_tree().call_group("combat_music_listener", "notify_combat")
+	if bool(result.get("esquivado", false)):
+		_spawn_floating_text(target, "ESQUIVA", Color(0.70, 0.78, 0.88), false)
+		return
 	var amount := float(result.get("dano", 0.0))
 	if amount <= 0.0:
 		return
-	var color := Color(1.0, 0.88, 0.55)
-	if bool(result.get("bloqueado", false)):
-		color = Color(0.55, 0.72, 1.0)
-	_spawn_floating_text(target, roundi(amount), color)
+	var is_crit := bool(payload.get("critico", false))
+	var is_blocked := bool(result.get("bloqueado", false))
+	var elem := str(payload.get("elemento", "fisico"))
+	var color := _element_damage_color(elem)
+	var text := str(roundi(amount))
+	if is_blocked:
+		color = Color(0.55, 0.76, 1.0)
+		text = "BLOQ %d" % roundi(amount)
+	elif is_crit:
+		color = Color(1.0, 0.88, 0.24)
+		text = "★ %d!" % roundi(amount)
+	_spawn_floating_text(target, text, color, is_crit)
+	# Impacto tátil: camera shake e leve hitstop em golpes críticos/pesados.
+	if fighter != null and fighter.actor != null and fighter.actor.has_method("trigger_camera_shake"):
+		fighter.actor.call("trigger_camera_shake", 0.20 if is_crit else 0.08, 0.16 if is_crit else 0.10)
+	if is_crit or amount >= 32.0:
+		_trigger_hitstop(0.038)
+
+func _trigger_hitstop(real_dur: float) -> void:
+	if Engine.time_scale < 0.9:
+		return
+	Engine.time_scale = 0.28
+	var t := get_tree().create_timer(real_dur, true, false, true)
+	t.timeout.connect(func() -> void:
+		Engine.time_scale = 1.0
+	)
+
+static func _element_damage_color(elem: String) -> Color:
+	match elem:
+		"fogo": return Color(1.0, 0.52, 0.22)
+		"gelo", "agua": return Color(0.45, 0.88, 1.0)
+		"raio", "vento": return Color(1.0, 0.94, 0.36)
+		"veneno": return Color(0.46, 0.95, 0.38)
+		"sombra", "sombrio": return Color(0.82, 0.48, 1.0)
+		"sagrado", "arcano", "luz": return Color(1.0, 0.96, 0.70)
+		_: return Color(1.0, 0.90, 0.62)
 
 func _on_healed(amount: float) -> void:
 	_add_feed("+%d vida" % roundi(amount), ALLY_COLOR)
@@ -631,8 +672,8 @@ func _on_ability_failed(id: String, reason: String) -> void:
 	_add_feed("%s: %s" % [str(CombatData.ability(id).get("nome", id)), reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_failed(id: String, _slot: int, reason: String) -> void:
-	var name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
-	_add_feed("%s: %s" % [name, reason], Color(0.80, 0.40, 0.40))
+	var skill_name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
+	_add_feed("%s: %s" % [skill_name, reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_used(_id: String, slot: int) -> void:
 	if slot < 0 or slot >= _skill_slots.size():
@@ -670,28 +711,31 @@ func _add_feed(text: String, color: Color) -> void:
 		_feed.remove_child(oldest)
 		oldest.queue_free()
 
-func _spawn_floating_text(target: Node, amount: int, color: Color) -> void:
+func _spawn_floating_text(target: Node, display_val, color: Color, is_crit: bool = false) -> void:
 	if not (target is Node3D):
 		return
 	var world := (target as Node3D).get_parent()
 	if world == null:
 		return
 	var label := Label3D.new()
-	label.text = str(amount)
-	label.font_size = 64
+	label.text = str(display_val)
+	label.font_size = 86 if is_crit else 64
 	label.pixel_size = 0.01
 	label.modulate = color
-	label.outline_size = 12
-	label.outline_modulate = Color(0, 0, 0, 0.8)
+	label.outline_size = 14 if is_crit else 12
+	label.outline_modulate = Color(0, 0, 0, 0.85)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.position = (target as Node3D).global_position + Vector3(
-		randf_range(-0.5, 0.5), 2.0, randf_range(-0.5, 0.5))
+		randf_range(-0.55, 0.55), 2.15 if is_crit else 2.0, randf_range(-0.55, 0.55))
 	world.add_child(label)
 	var tween := label.create_tween()
+	if is_crit:
+		label.scale = Vector3(1.5, 1.5, 1.5)
+		tween.tween_property(label, "scale", Vector3.ONE, 0.16)
 	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + 1.4, 0.9)
-	tween.tween_property(label, "modulate:a", 0.0, 0.9)
+	tween.tween_property(label, "position:y", label.position.y + (1.75 if is_crit else 1.4), 0.95)
+	tween.tween_property(label, "modulate:a", 0.0, 0.95)
 	tween.chain().tween_callback(label.queue_free)
 
 # --- Ícones -----------------------------------------------------------------

@@ -10,7 +10,7 @@ const NOISE_RATE := 16000
 const TONE_RATE := 22050
 const SILENT_DB := -60.0
 
-## Acordes harmônicos sutis (Hz) para o pad ambiental de cada território.
+## Acordes harmônicos sutis (Hz) para cada território + temas adaptativos de barco e combate.
 const BIOME_CHORDS := {
 	&"humano":     [146.83, 220.00, 293.66, 369.99], # Ré maior aberto (pastoral)
 	&"elfo":       [196.00, 293.66, 392.00, 493.88], # Sol lídio (etéreo)
@@ -18,6 +18,19 @@ const BIOME_CHORDS := {
 	&"orc":        [110.00, 164.81, 196.00, 261.63], # Lá menor terroso
 	&"draconiano": [82.41,  123.47, 164.81, 174.61], # Mi frígio vulcânico
 	&"sombrio":    [92.50,  138.59, 185.00, 220.00], # Fá# menor crepuscular
+	&"sailing":    [164.81, 246.94, 329.63, 415.30], # Mi maior náutico brilhante
+	&"combat":     [73.42,  110.00, 146.83, 174.61], # Ré menor bélico com tambores
+}
+
+const BIOME_MELODIES := {
+	&"humano":     [293.66, 369.99, 440.00, 369.99, 493.88, 440.00, 369.99, 293.66],
+	&"elfo":       [392.00, 493.88, 587.33, 739.99, 587.33, 493.88, 440.00, 392.00],
+	&"anao":       [196.00, 220.00, 293.66, 220.00, 196.00, 146.83, 196.00, 220.00],
+	&"orc":        [220.00, 261.63, 220.00, 196.00, 164.81, 196.00, 220.00, 164.81],
+	&"draconiano": [164.81, 174.61, 220.00, 246.94, 220.00, 174.61, 164.81, 123.47],
+	&"sombrio":    [277.18, 329.63, 277.18, 246.94, 220.00, 246.94, 277.18, 185.00],
+	&"sailing":    [329.63, 415.30, 493.88, 659.25, 493.88, 415.30, 493.88, 329.63],
+	&"combat":     [146.83, 174.61, 220.00, 174.61, 233.08, 220.00, 174.61, 146.83],
 }
 
 var world_map: WorldMap
@@ -58,12 +71,14 @@ var _cur_rain: float = 0.0
 var _cur_water: float = 0.0
 var _cur_magma: float = 0.0
 var _pad_blend: float = 1.0
+var _combat_timer: float = 0.0
 
 func setup(p_map: WorldMap, p_target: Node3D, p_atmo) -> void:
 	world_map = p_map
 	target = p_target
 	atmosphere = p_atmo
 	_rng.randomize()
+	add_to_group("combat_music_listener")
 	_sfx_bus = "SFX" if AudioServer.get_bus_index("SFX") != -1 else "Master"
 	_music_bus = "Music" if AudioServer.get_bus_index("Music") != -1 else "Master"
 
@@ -74,6 +89,10 @@ func setup(p_map: WorldMap, p_target: Node3D, p_atmo) -> void:
 	if atmosphere != null and atmosphere.has_signal("thunder_struck"):
 		atmosphere.thunder_struck.connect(_on_thunder_struck)
 	_evaluate_environment()
+
+## Chamado pelo combate/monstros para ativar a trilha musical de batalha por alguns segundos.
+func notify_combat() -> void:
+	_combat_timer = 6.5
 
 func _build_loop_players() -> void:
 	_wind_player = _make_loop_player("SomVento", _synth_filtered_noise(2.4, 0.08, 0.0, 0.42), _sfx_bus)
@@ -121,6 +140,9 @@ func _make_loop_player(p_name: String, stream: AudioStreamWAV, bus_name: String)
 func _process(delta: float) -> void:
 	if target == null or world_map == null:
 		return
+
+	if _combat_timer > 0.0:
+		_combat_timer = maxf(_combat_timer - delta, 0.0)
 
 	_sample_timer += delta
 	if _sample_timer >= 0.35:
@@ -201,9 +223,14 @@ func _evaluate_environment() -> void:
 			magma_prox = maxf(magma_prox, clampf(1.0 - near_m / 75.0, 0.0, 1.0))
 	_target_magma = magma_prox
 
-	# 5. Pad ambiental do território.
-	if bid != _current_pad_biome:
-		_switch_biome_pad(bid)
+	# 5. Trilha musical adaptativa: Combate > Navegação no Barco > Território atual.
+	var want_theme: StringName = bid
+	if _combat_timer > 0.0:
+		want_theme = &"combat"
+	elif target != null and bool(target.get("sailing")):
+		want_theme = &"sailing"
+	if want_theme != _current_pad_biome:
+		_switch_biome_pad(want_theme)
 
 func _switch_biome_pad(bid: StringName) -> void:
 	_current_pad_biome = bid
@@ -212,7 +239,8 @@ func _switch_biome_pad(bid: StringName) -> void:
 	var stream: AudioStreamWAV = _pad_cache.get(bid, null)
 	if stream == null:
 		var freqs: Array = BIOME_CHORDS.get(bid, BIOME_CHORDS[&"humano"])
-		stream = _synth_biome_pad(freqs, 3.6)
+		var mel: Array = BIOME_MELODIES.get(bid, BIOME_MELODIES[&"humano"])
+		stream = _synth_adaptive_theme(bid, freqs, mel, 4.8)
 		_pad_cache[bid] = stream
 	_active_pad_idx = 1 - _active_pad_idx
 	var next_p := _pad_players[_active_pad_idx]
@@ -339,21 +367,41 @@ func _synth_magma_loop(dur: float) -> AudioStreamWAV:
 		raw[i] = clampf((lp * 1.35 + sub) * 0.46 * pulse, -0.95, 0.95)
 	return _pack_loop_wav(raw, count, fade, NOISE_RATE)
 
-func _synth_biome_pad(freqs: Array, dur: float) -> AudioStreamWAV:
+func _synth_adaptive_theme(theme_id: StringName, freqs: Array, melody: Array, dur: float) -> AudioStreamWAV:
 	var count := int(dur * float(TONE_RATE))
 	var fade := int(0.45 * float(TONE_RATE))
 	var raw := PackedFloat32Array()
 	raw.resize(count + fade)
 	var inv_n := 1.0 / float(maxi(freqs.size(), 1))
+	var is_combat := theme_id == &"combat"
+	var is_sail := theme_id == &"sailing"
+	var note_dur := dur / float(maxi(melody.size(), 1))
 	for i in count + fade:
 		var t := float(i) / float(TONE_RATE)
+		# Camada 1: pad harmônico quente
 		var acc := 0.0
 		for k in freqs.size():
 			var f: float = float(freqs[k])
 			var detune := 1.0 + 0.0022 * sin(t * (0.4 + float(k) * 0.17))
 			acc += sin(TAU * f * detune * t) * (1.0 - float(k) * 0.12)
-		var breath := 0.84 + 0.16 * sin(TAU * t / dur)
-		raw[i] = clampf(acc * inv_n * 0.42 * breath, -0.9, 0.9)
+		var pad := acc * inv_n * (0.34 if is_combat else 0.36) * (0.86 + 0.14 * sin(TAU * t / dur))
+
+		# Camada 2: melodia dedilhada (harpa/alaúde/sino) própria de cada reino ou mar
+		var t_loop := fmod(t, dur)
+		var n_idx := clampi(int(t_loop / note_dur), 0, melody.size() - 1)
+		var n_local := fmod(t_loop, note_dur)
+		var mf: float = float(melody[n_idx])
+		var env := smoothstep(0.0, 0.025, n_local) * exp(-n_local * (5.2 if is_combat else (3.6 if is_sail else 2.8)))
+		var pluck := (sin(TAU * mf * t) * 0.72 + sin(TAU * mf * 2.0 * t) * 0.22 + sin(TAU * mf * 3.0 * t) * 0.06) * env * (0.28 if is_sail else 0.20)
+
+		# Camada 3: percussão de tambor de guerra apenas no tema de combate
+		var drum := 0.0
+		if is_combat:
+			var beat_t := fmod(t, 0.40)
+			var d_env := exp(-beat_t * 14.0)
+			drum = sin(TAU * lerpf(92.0, 44.0, minf(beat_t * 6.0, 1.0)) * beat_t) * d_env * 0.32
+
+		raw[i] = clampf(pad + pluck + drum, -0.92, 0.92)
 	return _pack_loop_wav(raw, count, fade, TONE_RATE)
 
 func _synth_thunder(dur: float) -> AudioStreamWAV:

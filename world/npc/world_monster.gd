@@ -21,6 +21,11 @@ const BESTIARY_TEX := "res://assets/packs/bestiary/Textures/"
 @export var xp_reward := 35
 @export var visual_scale := 1.0
 @export var ancient_id := ""
+@export var is_boss_tier := false
+@export var boss_title := "Monstro Antigo"
+@export var custom_drop_enabled := true
+
+const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
 
 var world_map: WorldMap
 var fighter: Fighter
@@ -37,6 +42,15 @@ var _hit_flash := 0.0
 var _lunge_t := 0.0
 var _respawn_timer := 0.0
 var _rng := RandomNumberGenerator.new()
+
+# Ataque pesado telegrafado no chão (para Chefes / Monstros Antigos).
+var _telegraph_cd := 6.5
+var _telegraph_t := 0.0
+var _telegraph_dur := 1.45
+var _telegraph_rad := 5.2
+var _telegraph_center := Vector3.ZERO
+var _telegraph_node: Node3D
+var _telegraph_fill: MeshInstance3D
 
 # Articulação dedicada de crocodilo (natação, caminhada reptiliana, cauda e mordida).
 var _croc_in_water := false
@@ -60,6 +74,7 @@ func setup_monster(p_species: String, p_name: String, p_variant: int, p_level: i
 	var boss_mult := 1.8 if ancient_id != "" else 1.0
 	attack_damage = (8.0 + float(monster_level) * 1.8) * boss_mult
 	if ancient_id != "":
+		is_boss_tier = true
 		aggro_radius = 24.0
 		leash_radius = 48.0
 		attack_range = 3.2
@@ -81,6 +96,8 @@ func _ready() -> void:
 	name = display_name.replace(" ", "_")
 	add_to_group("monster")
 	add_to_group("combat_target")
+	if is_boss_tier:
+		add_to_group("boss_monster")
 
 	# Cápsula de colisão proporcional ao modelo (Imp ~1,68 m, Puglin ~0,93 m, Crocodilo ~3,6 m).
 	var col := CollisionShape3D.new()
@@ -333,6 +350,7 @@ func _on_damage_taken(amount: float, _elem: String, _crit: bool, _blocked: bool,
 func _on_died() -> void:
 	_respawn_timer = respawn_time
 	velocity = Vector3.ZERO
+	_clear_telegraph()
 	_update_label()
 	if _visual_pivot != null:
 		var tw := create_tween()
@@ -353,18 +371,21 @@ func _grant_player_reward() -> void:
 		if world != null and world.get("player_profile") != null:
 			var pprof: PlayerProfile = world.get("player_profile")
 			var lvls := pprof.add_xp(xp_reward)
-			var drop := RewardService.grant_ancient(ancient_id, pprof, _rng) if ancient_id != "" else RewardService.grant("monstro_comum", pprof, _rng)
-			var granted: Array = drop.get("concedidos", [])
-			if not granted.is_empty():
-				var names: PackedStringArray = []
-				for g in granted:
-					var gd: Dictionary = g
-					names.append(String(gd.get("item", "")))
-				loot_text = "  ·  Drop: " + ", ".join(names)
+			if custom_drop_enabled:
+				var drop := RewardService.grant_ancient(ancient_id, pprof, _rng) if ancient_id != "" else RewardService.grant("monstro_comum", pprof, _rng)
+				var granted: Array = drop.get("concedidos", [])
+				if not granted.is_empty():
+					var names: PackedStringArray = []
+					for g in granted:
+						var gd: Dictionary = g
+						names.append(String(gd.get("item", "")))
+					loot_text = "  ·  Drop: " + ", ".join(names)
 			if lvls > 0:
 				loot_text += "  ·  SUBIU PARA NV. %d!" % pprof.level
 			if world.has_method("_show_toast"):
 				world.call("_show_toast", "+%d XP (%s)%s" % [xp_reward, display_name, loot_text])
+	var bid: StringName = world_map.get_biome_id(global_position.x, global_position.z) if world_map != null else &""
+	get_tree().call_group("bounty_listener", "on_monster_defeated", display_name, bid, ancient_id)
 	defeated.emit(display_name, xp_reward, loot_text)
 
 func _respawn() -> void:
@@ -411,6 +432,11 @@ func _physics_process(delta: float) -> void:
 	_attack_cd = maxf(_attack_cd - delta, 0.0)
 	_hit_flash = maxf(_hit_flash - delta, 0.0)
 	_lunge_t = maxf(_lunge_t - delta, 0.0)
+	if is_boss_tier:
+		_telegraph_cd = maxf(_telegraph_cd - delta, 0.0)
+		if _telegraph_t > 0.0:
+			_update_telegraph(delta)
+			return
 
 	# Segurança de terreno e flutuabilidade anfíbia (crocodilos nadam na superfície do rio!).
 	_croc_in_water = false
@@ -435,6 +461,7 @@ func _physics_process(delta: float) -> void:
 	var moving := false
 
 	if target_player != null:
+		get_tree().call_group("combat_music_listener", "notify_combat")
 		var to := target_player.global_position - global_position
 		to.y = 0.0
 		var d := to.length()
@@ -443,6 +470,11 @@ func _physics_process(delta: float) -> void:
 			# Volta ao território de origem.
 			_move_toward_point(_home, move_speed * 1.1)
 			moving = true
+		elif is_boss_tier and _telegraph_cd <= 0.0 and d <= 9.5 and fighter.can_act():
+			velocity.x = 0.0
+			velocity.z = 0.0
+			_face_vector(to)
+			_start_telegraph(target_player.global_position)
 		elif d <= attack_range:
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -515,6 +547,95 @@ func _perform_attack(target_player: Node3D) -> void:
 			"elemento": elem,
 			"origem": "monstro:" + species,
 		}, self, target_player.global_position + Vector3(0.0, 1.0, 0.0), dir)
+
+# --- Ataque Telegrafado no Chão (Chefes / Monstros Antigos) ------------------
+
+func _start_telegraph(target_pos: Vector3) -> void:
+	_telegraph_cd = 7.5
+	_telegraph_t = _telegraph_dur
+	var ty := target_pos.y
+	if world_map != null and target_pos.y > -120.0:
+		ty = world_map.get_height(target_pos.x, target_pos.z)
+	_telegraph_center = Vector3(target_pos.x, ty + 0.08, target_pos.z)
+	_clear_telegraph()
+
+	_telegraph_node = Node3D.new()
+	_telegraph_node.top_level = true
+	_telegraph_node.position = _telegraph_center
+
+	# Anel externo vermelho indicando exatamente a área de impacto.
+	var outer := MeshInstance3D.new()
+	var om := CylinderMesh.new()
+	om.top_radius = _telegraph_rad; om.bottom_radius = _telegraph_rad; om.height = 0.06; om.radial_segments = 28
+	outer.mesh = om
+	var omat := StandardMaterial3D.new()
+	omat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	omat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	omat.albedo_color = Color(1.0, 0.16, 0.12, 0.28)
+	omat.emission_enabled = true; omat.emission = Color(1.0, 0.22, 0.12); omat.emission_energy_multiplier = 1.6
+	outer.material_override = omat
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_telegraph_node.add_child(outer)
+
+	# Disco interno crescendo até a borda — quando encosta, explode!
+	_telegraph_fill = MeshInstance3D.new()
+	var im := CylinderMesh.new()
+	im.top_radius = _telegraph_rad; im.bottom_radius = _telegraph_rad; im.height = 0.09; im.radial_segments = 28
+	_telegraph_fill.mesh = im
+	var imat := StandardMaterial3D.new()
+	imat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	imat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	imat.albedo_color = Color(1.0, 0.36, 0.10, 0.52)
+	imat.emission_enabled = true; imat.emission = Color(1.0, 0.42, 0.12); imat.emission_energy_multiplier = 2.4
+	_telegraph_fill.material_override = imat
+	_telegraph_fill.scale = Vector3(0.08, 1.0, 0.08)
+	_telegraph_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_telegraph_node.add_child(_telegraph_fill)
+
+	add_child(_telegraph_node)
+
+func _update_telegraph(delta: float) -> void:
+	_telegraph_t -= delta
+	var u := clampf(1.0 - _telegraph_t / maxf(_telegraph_dur, 0.01), 0.05, 1.0)
+	if _telegraph_fill != null:
+		_telegraph_fill.scale = Vector3(u, 1.0, u)
+	if _visual_pivot != null:
+		_visual_pivot.position.y = sin(u * PI) * 0.45
+	if _telegraph_t <= 0.0:
+		_detonate_telegraph()
+
+func _detonate_telegraph() -> void:
+	var blast_pos := _telegraph_center
+	_clear_telegraph()
+	_lunge_t = 0.32
+	SpellVFX.sparkle_burst(self, blast_pos + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.42, 0.12), 22, "spark")
+	SpellVFX.glow_sprite(self, blast_pos + Vector3(0.0, 0.5, 0.0), "ring", Color(1.0, 0.35, 0.14, 0.9), _telegraph_rad * 1.4, 0.42, 0.55)
+
+	var players := get_tree().get_nodes_in_group("player")
+	if not players.is_empty():
+		var p := players[0] as Node3D
+		if p != null and is_instance_valid(p):
+			var flat_d := Vector2(p.global_position.x - blast_pos.x, p.global_position.z - blast_pos.z).length()
+			if flat_d <= 16.0 and p.has_method("trigger_camera_shake"):
+				p.call("trigger_camera_shake", 0.34 if flat_d <= _telegraph_rad else 0.16, 0.28)
+			if flat_d <= _telegraph_rad + 0.45:
+				var pf := p.get_node_or_null("Fighter") as Fighter
+				if pf != null and not pf.dead:
+					var dir := (p.global_position - blast_pos).normalized()
+					pf.receive_hit({
+						"dano": attack_damage * 1.65,
+						"postura": attack_damage * 1.5,
+						"elemento": "fogo" if species == "Imp" else "terra",
+						"critico": true,
+						"origem": "chefe_slam:" + display_name,
+					}, self, p.global_position + Vector3(0.0, 1.0, 0.0), dir)
+
+func _clear_telegraph() -> void:
+	_telegraph_t = 0.0
+	if _telegraph_node != null and is_instance_valid(_telegraph_node):
+		_telegraph_node.queue_free()
+	_telegraph_node = null
+	_telegraph_fill = null
 
 func _animate_procedural(delta: float, moving: bool) -> void:
 	if _visual_pivot == null:

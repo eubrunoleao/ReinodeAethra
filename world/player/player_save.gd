@@ -37,7 +37,12 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"applied_books": profile.applied_books.duplicate(),
 		"gold": profile.gold,
 		"materials": profile.materials.duplicate(true),
+		"potions": profile.potions.duplicate(true),
 		"owns_sailboat": profile.owns_sailboat,
+		"sail_theme": profile.sail_theme,
+		"horse_theme": profile.horse_theme,
+		"unlocked_themes": profile.unlocked_themes.duplicate(),
+		"talked_sages": profile.talked_sages.duplicate(),
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -79,8 +84,31 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 		"madeira": maxi(int(saved_mats.get("madeira", 0)), 0),
 		"tecido": maxi(int(saved_mats.get("tecido", 0)), 0),
 		"ferro": maxi(int(saved_mats.get("ferro", 0)), 0),
+		"minerio": maxi(int(saved_mats.get("minerio", 0)), 0),
+		"cristal": maxi(int(saved_mats.get("cristal", 0)), 0),
+		"peixe": maxi(int(saved_mats.get("peixe", 0)), 0),
+		"peixe_raro": maxi(int(saved_mats.get("peixe_raro", 0)), 0),
+	}
+	var saved_pots: Dictionary = data.get("potions", {})
+	profile.potions = {
+		"vida": maxi(int(saved_pots.get("vida", 2)), 0),
+		"mana": maxi(int(saved_pots.get("mana", 2)), 0),
 	}
 	profile.owns_sailboat = bool(data.get("owns_sailboat", false))
+	profile.sail_theme = str(data.get("sail_theme", "classico"))
+	profile.horse_theme = str(data.get("horse_theme", "real"))
+	var saved_themes: Array = data.get("unlocked_themes", ["sail:classico", "horse:real"])
+	profile.unlocked_themes = []
+	for tk in saved_themes:
+		profile.unlocked_themes.append(str(tk))
+	if not profile.unlocked_themes.has("sail:classico"):
+		profile.unlocked_themes.append("sail:classico")
+	if not profile.unlocked_themes.has("horse:real"):
+		profile.unlocked_themes.append("horse:real")
+	var saved_sages: Array = data.get("talked_sages", [])
+	profile.talked_sages = []
+	for sid in saved_sages:
+		profile.talked_sages.append(str(sid))
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:
