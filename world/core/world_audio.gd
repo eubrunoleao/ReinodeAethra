@@ -46,6 +46,8 @@ var _water_player: AudioStreamPlayer
 var _magma_player: AudioStreamPlayer
 var _thunder_player: AudioStreamPlayer
 var _nature_player: AudioStreamPlayer
+var _combat_sfx_players: Array[AudioStreamPlayer] = []
+var _combat_sfx_idx: int = 0
 
 var _pad_players: Array[AudioStreamPlayer] = []
 var _active_pad_idx: int = 0
@@ -57,6 +59,7 @@ var _sfx_cricket: AudioStreamWAV
 var _sfx_frog: AudioStreamWAV
 var _sfx_shadow_chime: AudioStreamWAV
 var _sfx_thunder: AudioStreamWAV
+var _sfx_combat: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 var _sample_timer: float = 0.0
@@ -94,6 +97,21 @@ func setup(p_map: WorldMap, p_target: Node3D, p_atmo) -> void:
 func notify_combat() -> void:
 	_combat_timer = 6.5
 
+## Toca efeitos sonoros procedurais de golpe/impacto/bloqueio no bus SFX.
+func play_combat_sfx(kind: String) -> void:
+	if _combat_sfx_players.is_empty():
+		return
+	var stream: AudioStreamWAV = _sfx_combat.get(kind, null)
+	if stream == null:
+		return
+	var p := _combat_sfx_players[_combat_sfx_idx % _combat_sfx_players.size()]
+	_combat_sfx_idx += 1
+	p.stream = stream
+	p.pitch_scale = _rng.randf_range(0.90, 1.12)
+	var vol := 0.36 if kind == "monster_hit" or kind == "monster_fire" else (0.30 if kind == "block" else 0.22)
+	_set_linear_volume(p, vol)
+	p.play()
+
 func _build_loop_players() -> void:
 	_wind_player = _make_loop_player("SomVento", _synth_filtered_noise(2.4, 0.08, 0.0, 0.42), _sfx_bus)
 	_rain_player = _make_loop_player("SomChuva", _synth_filtered_noise(2.2, 0.48, 0.10, 0.28), _sfx_bus)
@@ -116,6 +134,20 @@ func _build_oneshot_streams() -> void:
 	_sfx_cricket = _synth_cricket_pulse()
 	_sfx_frog = _synth_frog_croak()
 	_sfx_shadow_chime = _synth_shadow_chime()
+
+	_combat_sfx_players.clear()
+	for i in 3:
+		var cp := AudioStreamPlayer.new()
+		cp.name = "SomCombate_%d" % i
+		cp.bus = _sfx_bus
+		add_child(cp)
+		_combat_sfx_players.append(cp)
+	_sfx_combat = {
+		"monster_swing": _synth_swing(),
+		"monster_hit": _synth_impact(),
+		"monster_fire": _synth_fire_hit(),
+		"block": _synth_block_clank(),
+	}
 
 func _build_pad_players() -> void:
 	_pad_players.clear()
@@ -479,6 +511,65 @@ func _synth_shadow_chime() -> AudioStreamWAV:
 		var env := smoothstep(0.0, 0.06, u) * exp(-u * 3.8)
 		var tone := sin(TAU * 554.37 * t) * 0.6 + sin(TAU * 830.61 * t) * 0.28 + sin(TAU * 1108.73 * t) * 0.12
 		raw[i] = tone * env * 0.30
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_swing() -> AudioStreamWAV:
+	var dur := 0.16
+	var count := int(dur * float(NOISE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * lerpf(0.08, 0.34, sin(PI * u))
+		var env := sin(PI * u) * exp(-u * 1.4)
+		raw[i] = clampf(lp * env * 1.35, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, NOISE_RATE)
+
+func _synth_impact() -> AudioStreamWAV:
+	var dur := 0.20
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * 0.28
+		var thud := sin(TAU * lerpf(165.0, 48.0, minf(u * 2.5, 1.0)) * t) * exp(-u * 7.5)
+		var crack := lp * exp(-u * 11.0) * 0.75
+		raw[i] = clampf((thud * 0.78 + crack) * 0.85, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_fire_hit() -> AudioStreamWAV:
+	var dur := 0.28
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * lerpf(0.42, 0.10, u)
+		var boom := sin(TAU * lerpf(130.0, 42.0, u) * t) * exp(-u * 5.2)
+		var flame := lp * smoothstep(0.0, 0.08, u) * exp(-u * 4.2) * 0.95
+		raw[i] = clampf((boom * 0.65 + flame) * 0.82, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_block_clank() -> AudioStreamWAV:
+	var dur := 0.22
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := float(i) / float(count)
+		var env := exp(-u * 9.5)
+		var ring := sin(TAU * 620.0 * t) * 0.45 + sin(TAU * 985.0 * t) * 0.35 + sin(TAU * 1540.0 * t) * 0.20
+		raw[i] = clampf(ring * env * 0.75, -0.95, 0.95)
 	return _pack_oneshot_wav(raw, TONE_RATE)
 
 static func _pack_loop_wav(raw: PackedFloat32Array, count: int, fade: int, rate: int) -> AudioStreamWAV:

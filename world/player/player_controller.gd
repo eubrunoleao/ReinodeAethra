@@ -72,6 +72,7 @@ static var _soft_tex: Texture2D
 
 func _ready() -> void:
 	add_to_group("player")
+	collision_layer |= CombatLayers.PLAYER_BODY
 	floor_snap_length = 1.0
 	floor_max_angle = deg_to_rad(50.0)
 	floor_stop_on_slope = false
@@ -192,15 +193,33 @@ func _dismount_and_park(toast_msg: String, keep_parked: bool) -> void:
 	var was_wagon := wagon_attached
 	var park_pos := global_position
 	var park_yaw := rotation.y
-	if world_map != null:
+	if _mount_rig != null and _mount_rig.has_method("sample_ground_y"):
+		park_pos.y = float(_mount_rig.sample_ground_y(park_pos.x, park_pos.z, park_pos.y, self))
+	elif world_map != null:
 		park_pos.y = maxf(world_map.get_height(park_pos.x, park_pos.z) + 0.04, park_pos.y - 0.15)
 	_set_mount_state(false, false, toast_msg)
 	if _mount_rig != null:
 		if keep_parked:
 			_mount_rig.park_at(park_pos, park_yaw, was_wagon)
-			# Desloca o jogador 1,8 m para o lado esquerdo do cavalo ao descer.
+			# Desloca o jogador para um lado seguro do cavalo (evita cair da borda de uma ponte).
 			var left := Vector3(cos(park_yaw), 0.0, -sin(park_yaw))
-			global_position = park_pos + left * 1.85 + Vector3(0.0, 0.25, 0.0)
+			var fwd := Vector3(sin(park_yaw), 0.0, cos(park_yaw))
+			var drop_pos := park_pos + left * 1.85
+			if _mount_rig.has_method("sample_ground_y"):
+				var chosen := false
+				for cand in [
+					park_pos + left * 1.85,
+					park_pos - left * 1.85,
+					park_pos + fwd * 1.85,
+				]:
+					var cy := float(_mount_rig.sample_ground_y(cand.x, cand.z, park_pos.y, self))
+					if cy >= park_pos.y - 1.35:
+						drop_pos = Vector3(cand.x, cy, cand.z)
+						chosen = true
+						break
+				if not chosen:
+					drop_pos = park_pos + fwd * 1.15
+			global_position = drop_pos + Vector3(0.0, 0.25, 0.0)
 		else:
 			_mount_rig.hide_parked()
 
@@ -559,6 +578,12 @@ func play_oneshot_animation(animation_name: String, duration := 0.30) -> bool:
 	_action_lock = maxf(duration, 0.05)
 	_anim.play(full, 0.08)
 	return true
+
+## Reação curta ao receber golpe de inimigo (sem interromper ataques, montaria ou nado).
+func play_hit_reaction() -> void:
+	if mounted or _swimming or sailing or _action_lock > 0.0:
+		return
+	play_oneshot_animation("Hit_Chest", 0.22)
 
 ## Esquiva direcional com i-frames (o Fighter controla a invulnerabilidade).
 func combat_dash(direction: Vector3, distance := 4.0) -> void:

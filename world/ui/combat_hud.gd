@@ -55,8 +55,11 @@ var _root: Control
 var _arc: CombatArcGauge
 var _name_label: Label
 var _level_label: Label
+var _vitals_label: Label
 var _status_row: HBoxContainer
 var _lock_label: Label
+var _damage_flash: ColorRect
+var _damage_flash_tween: Tween
 var _weapon_slots: Array = []
 var _skill_slots: Array = []
 var _target_panel: PanelContainer
@@ -120,6 +123,11 @@ func _build_ui() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_damage_flash = ColorRect.new()
+	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_damage_flash.color = Color(0.86, 0.10, 0.12, 0.0)
+	_root.add_child(_damage_flash)
 	_build_portrait_panel()
 	_build_action_bar()
 	_build_target_frame()
@@ -131,8 +139,8 @@ func _build_portrait_panel() -> void:
 	panel.offset_left = 14
 	panel.offset_right = 214
 	panel.offset_bottom = -40
-	panel.offset_top = -272
-	panel.custom_minimum_size = Vector2(200, 232)
+	panel.offset_top = -290
+	panel.custom_minimum_size = Vector2(200, 250)
 	_root.add_child(panel)
 
 	var vb := VBoxContainer.new()
@@ -195,6 +203,12 @@ void fragment() {
 	_level_label.add_theme_font_size_override("font_size", 11)
 	_level_label.add_theme_color_override("font_color", TEXT_DIM)
 	vb.add_child(_level_label)
+
+	_vitals_label = Label.new()
+	_vitals_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vitals_label.add_theme_font_size_override("font_size", 11)
+	_vitals_label.add_theme_color_override("font_color", Color(0.95, 0.84, 0.84))
+	vb.add_child(_vitals_label)
 
 	_status_row = HBoxContainer.new()
 	_status_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -508,10 +522,20 @@ func _refresh_all() -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	if _arc != null:
 		_arc.health_ratio = current / maxf(maximum, 1.0)
+	_update_vitals_label()
 
 func _on_mana_changed(current: float, maximum: float) -> void:
 	if _arc != null:
 		_arc.mana_ratio = current / maxf(maximum, 1.0)
+	_update_vitals_label()
+
+func _update_vitals_label() -> void:
+	if _vitals_label == null or fighter == null:
+		return
+	_vitals_label.text = "HP %d/%d  ·  MP %d/%d" % [
+		roundi(fighter.health), roundi(fighter.max_health),
+		roundi(fighter.mana), roundi(fighter.max_mana),
+	]
 
 func _update_statuses() -> void:
 	if _status_row == null or fighter == null or fighter.status_manager == null:
@@ -624,10 +648,26 @@ func _on_damage_taken(amount: float, element: String, critical: bool, blocked: b
 	elif critical:
 		color = Color(1.0, 0.70, 0.25)
 		prefix = "CRÍTICO "
-	if amount >= 10.0 and fighter != null and fighter.actor != null and fighter.actor.has_method("trigger_camera_shake"):
-		fighter.actor.call("trigger_camera_shake", 0.22 if critical else 0.12, 0.18)
+	if amount > 0.0 and fighter != null and fighter.actor != null:
+		var float_txt := ("BLOQ -%d" % roundi(amount)) if blocked else (("★ -%d!" % roundi(amount)) if critical else ("-%d" % roundi(amount)))
+		_spawn_floating_text(fighter.actor, float_txt, color, critical)
+		_trigger_damage_flash(critical, blocked)
+		if fighter.actor.has_method("trigger_camera_shake"):
+			var shake_amp := 0.24 if critical else (0.06 if blocked else 0.13)
+			fighter.actor.call("trigger_camera_shake", shake_amp, 0.18)
 	_add_feed("%s%d %s%s" % [prefix, roundi(amount), element.capitalize(),
 		" (%s)" % part if part != "" else ""], color)
+
+func _trigger_damage_flash(critical: bool, blocked: bool) -> void:
+	if _damage_flash == null:
+		return
+	if _damage_flash_tween != null and _damage_flash_tween.is_valid():
+		_damage_flash_tween.kill()
+	var tint := Color(0.32, 0.56, 0.96, 0.14) if blocked else (
+		Color(0.95, 0.18, 0.12, 0.30) if critical else Color(0.86, 0.10, 0.12, 0.20))
+	_damage_flash.color = tint
+	_damage_flash_tween = create_tween()
+	_damage_flash_tween.tween_property(_damage_flash, "color:a", 0.0, 0.28)
 
 func _on_hit_landed(target: Node, result: Dictionary, payload: Dictionary) -> void:
 	get_tree().call_group("combat_music_listener", "notify_combat")
@@ -754,10 +794,13 @@ func _add_feed(text: String, color: Color) -> void:
 func _spawn_floating_text(target: Node, display_val, color: Color, is_crit: bool = false) -> void:
 	if not (target is Node3D):
 		return
-	var world := (target as Node3D).get_parent()
-	if world == null:
+	var host: Node = get_tree().current_scene
+	if host == null:
+		host = (target as Node3D).get_parent()
+	if host == null:
 		return
 	var label := Label3D.new()
+	label.top_level = true
 	label.text = str(display_val)
 	label.font_size = 86 if is_crit else 64
 	label.pixel_size = 0.01
@@ -766,15 +809,16 @@ func _spawn_floating_text(target: Node, display_val, color: Color, is_crit: bool
 	label.outline_modulate = Color(0, 0, 0, 0.85)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.position = (target as Node3D).global_position + Vector3(
+	var start_pos := (target as Node3D).global_position + Vector3(
 		randf_range(-0.55, 0.55), 2.15 if is_crit else 2.0, randf_range(-0.55, 0.55))
-	world.add_child(label)
+	host.add_child(label)
+	label.global_position = start_pos
 	var tween := label.create_tween()
 	if is_crit:
 		label.scale = Vector3(1.5, 1.5, 1.5)
 		tween.tween_property(label, "scale", Vector3.ONE, 0.16)
 	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + (1.75 if is_crit else 1.4), 0.95)
+	tween.tween_property(label, "global_position:y", start_pos.y + (1.75 if is_crit else 1.4), 0.95)
 	tween.tween_property(label, "modulate:a", 0.0, 0.95)
 	tween.chain().tween_callback(label.queue_free)
 

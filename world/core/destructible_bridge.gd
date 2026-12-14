@@ -86,8 +86,11 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	var steps := maxi(ceili(total_span / 2.0), 8)
 	var break_start_i := maxi(int(floor(float(steps) * 0.22)), 2)
 	var break_end_i := mini(int(ceil(float(steps) * 0.78)), steps - 2)
-	var p_break_a := p_start.lerp(p_end, float(break_start_i) / float(steps))
-	var p_break_b := p_start.lerp(p_end, float(break_end_i) / float(steps))
+	var t_break_a := float(break_start_i) / float(steps)
+	var t_break_b := float(break_end_i) / float(steps)
+	var t_span_mid := (t_break_a + t_break_b) * 0.5
+	var p_break_a := p_start.lerp(p_end, t_break_a)
+	var p_break_b := p_start.lerp(p_end, t_break_b)
 	var span_mid := p_break_a.lerp(p_break_b, 0.5)
 	_central_len = maxf(p_break_a.distance_to(p_break_b), 8.0)
 	_span_base_pos = Vector3(span_mid.x, _deck_y, span_mid.z)
@@ -133,18 +136,27 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	_build_approach_ramp(world_map, abut_placements, abut_colliders, p_start, -_dir, deck_piece)
 	_build_approach_ramp(world_map, abut_placements, abut_colliders, p_end, _dir, deck_piece)
 
-	# Colisores permanentes das cabeceiras (ficam intactos quando o centro desaba).
+	# Colisores permanentes das cabeceiras (alinhados exatamente ao arco visual, sem degraus).
+	var arch_a := sin(t_break_a * PI) * 0.85
+	var arch_mid := sin(t_span_mid * PI) * 0.85
+	var arch_b := sin(t_break_b * PI) * 0.85
+	var pt_start := Vector3(p_start.x, _deck_y + 0.01, p_start.z)
+	var pt_break_a := Vector3(p_break_a.x, _deck_y + arch_a + 0.01, p_break_a.z)
+	var pt_span_mid := Vector3(span_mid.x, _deck_y + arch_mid + 0.01, span_mid.z)
+	var pt_break_b := Vector3(p_break_b.x, _deck_y + arch_b + 0.01, p_break_b.z)
+	var pt_end := Vector3(p_end.x, _deck_y + 0.01, p_end.z)
+
 	var abut_len_a := p_start.distance_to(p_break_a)
-	var abut_mid_a := p_start.lerp(p_break_a, 0.5)
-	abut_colliders.append({"pos": Vector3(abut_mid_a.x, _deck_y + 0.12, abut_mid_a.z), "size": Vector3(6.2, 0.45, abut_len_a + 0.8), "rot": _rot})
+	var abut_mid_a := pt_start.lerp(pt_break_a, 0.5)
+	abut_colliders.append(_make_sloped_deck_collider(pt_start, pt_break_a, 6.4, 0.55, 0.4))
 	var abut_len_b := p_break_b.distance_to(p_end)
-	var abut_mid_b := p_break_b.lerp(p_end, 0.5)
-	abut_colliders.append({"pos": Vector3(abut_mid_b.x, _deck_y + 0.12, abut_mid_b.z), "size": Vector3(6.2, 0.45, abut_len_b + 0.8), "rot": _rot})
-	for edge_s in [-3.0, 3.0]:
-		var ra: Vector3 = Vector3(abut_mid_a.x, _deck_y + 0.85, abut_mid_a.z) + _side * edge_s
-		abut_colliders.append({"pos": ra, "size": Vector3(0.3, 1.1, abut_len_a), "rot": _rot})
-		var rb: Vector3 = Vector3(abut_mid_b.x, _deck_y + 0.85, abut_mid_b.z) + _side * edge_s
-		abut_colliders.append({"pos": rb, "size": Vector3(0.3, 1.1, abut_len_b), "rot": _rot})
+	var abut_mid_b := pt_break_b.lerp(pt_end, 0.5)
+	abut_colliders.append(_make_sloped_deck_collider(pt_break_b, pt_end, 6.4, 0.55, 0.4))
+	for edge_s in [-3.05, 3.05]:
+		var ra := Vector3(abut_mid_a.x, abut_mid_a.y + 0.72, abut_mid_a.z) + _side * edge_s
+		abut_colliders.append({"pos": ra, "size": Vector3(0.32, 1.45, abut_len_a + 0.4), "rot": _rot})
+		var rb := Vector3(abut_mid_b.x, abut_mid_b.y + 0.72, abut_mid_b.z) + _side * edge_s
+		abut_colliders.append({"pos": rb, "size": Vector3(0.32, 1.45, abut_len_b + 0.4), "rot": _rot})
 
 	var abut_root := Node3D.new()
 	abut_root.name = "Cabeceiras"
@@ -152,7 +164,7 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	_batch_into(abut_root, abut_placements)
 	_build_static_body(abut_root, "ColisaoCabeceiras", abut_colliders)
 
-	# Vão central destrutível (visual + colisão + Hurtbox de combate).
+	# Vão central destrutível (visual + colisão contínua em duas rampas arqueadas + Hurtbox).
 	_span_visual = Node3D.new()
 	_span_visual.name = "VaoCentral"
 	_span_visual.position = _span_base_pos
@@ -162,21 +174,25 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	_span_body = StaticBody3D.new()
 	_span_body.name = "ColisaoVaoCentral"
 	add_child(_span_body)
-	var deck_col := CollisionShape3D.new()
-	var deck_box := BoxShape3D.new()
-	deck_box.size = Vector3(6.2, 0.50, _central_len + 0.8)
-	deck_col.shape = deck_box
-	deck_col.position = Vector3(span_mid.x, _deck_y + 0.42, span_mid.z)
-	deck_col.rotation.y = _rot
-	_span_body.add_child(deck_col)
-	_span_shapes.append(deck_col)
+	for span_seg in [
+		_make_sloped_deck_collider(pt_break_a, pt_span_mid, 6.4, 0.55, 0.4),
+		_make_sloped_deck_collider(pt_span_mid, pt_break_b, 6.4, 0.55, 0.4),
+	]:
+		var deck_col := CollisionShape3D.new()
+		var deck_box := BoxShape3D.new()
+		deck_box.size = span_seg["size"]
+		deck_col.shape = deck_box
+		deck_col.position = span_seg["pos"]
+		deck_col.rotation = Vector3(float(span_seg["pitch"]), float(span_seg["rot"]), 0.0)
+		_span_body.add_child(deck_col)
+		_span_shapes.append(deck_col)
 
-	for edge_s in [-3.0, 3.0]:
+	for edge_s in [-3.05, 3.05]:
 		var rc := CollisionShape3D.new()
 		var rbox := BoxShape3D.new()
-		rbox.size = Vector3(0.32, 1.15, _central_len)
+		rbox.size = Vector3(0.32, 1.65, _central_len + 0.4)
 		rc.shape = rbox
-		var rp: Vector3 = Vector3(span_mid.x, _deck_y + 1.15, span_mid.z) + _side * edge_s
+		var rp := Vector3(span_mid.x, _deck_y + arch_mid + 0.72, span_mid.z) + _side * edge_s
 		rc.position = rp
 		rc.rotation.y = _rot
 		_span_body.add_child(rc)
@@ -228,14 +244,33 @@ func _find_rim_distance(world_map: WorldMap, center: Vector2, outward: Vector2,
 		d += 4.0
 	return best_d
 
+func _make_sloped_deck_collider(p_a: Vector3, p_b: Vector3, width: float,
+		thickness: float, extra_len: float = 0.4) -> Dictionary:
+	var d := p_b - p_a
+	var horiz := Vector2(d.x, d.z).length()
+	var slope_len := maxf(d.length(), 0.2)
+	var yaw := atan2(d.x, d.z)
+	var pitch := -atan2(d.y, maxf(horiz, 0.001))
+	var b := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var pos := p_a.lerp(p_b, 0.5) - b.y * (thickness * 0.5)
+	return {
+		"pos": pos,
+		"size": Vector3(width, thickness, slope_len + extra_len),
+		"rot": yaw,
+		"pitch": pitch,
+	}
+
 func _build_approach_ramp(world_map: WorldMap, placements: Array, colliders: Array,
 		rim_pos: Vector3, out_dir: Vector3, deck_piece: String) -> void:
 	var ramp_len := 8.0
 	var outer := rim_pos + out_dir * ramp_len
 	var h_outer := world_map.get_height(outer.x, outer.z)
 	var h_inner := _deck_y
-	var dy := h_inner - h_outer
-	var ramp_steps := 4
+	if absf(h_inner - h_outer) > 3.5:
+		ramp_len = clampf(absf(h_inner - h_outer) * 2.2, 8.0, 14.0)
+		outer = rim_pos + out_dir * ramp_len
+		h_outer = world_map.get_height(outer.x, outer.z)
+	var ramp_steps := maxi(ceili(ramp_len / 2.0), 4)
 	for i in ramp_steps:
 		var t := (float(i) + 0.5) / float(ramp_steps)
 		var p := rim_pos.lerp(outer, t)
@@ -243,17 +278,9 @@ func _build_approach_ramp(world_map: WorldMap, placements: Array, colliders: Arr
 		for lane in [-2.0, 0.0, 2.0]:
 			var lp: Vector3 = p + _side * lane
 			HouseFactory.place(placements, deck_piece, Vector3(lp.x, py, lp.z), _rot)
-	var mid := rim_pos.lerp(outer, 0.5)
-	var slope_len := sqrt(ramp_len * ramp_len + dy * dy)
-	var pitch := atan2(dy, ramp_len)
-	# Alinha o colisor inclinado ao longo do eixo +Z rotacionado de out_dir.
-	var r_yaw := atan2(out_dir.x, out_dir.z)
-	colliders.append({
-		"pos": Vector3(mid.x, (h_inner + h_outer) * 0.5 - 0.15, mid.z),
-		"size": Vector3(6.2, 0.45, slope_len + 1.0),
-		"rot": r_yaw,
-		"pitch": pitch,
-	})
+	var p_outer := Vector3(outer.x, h_outer, outer.z)
+	var p_inner := Vector3(rim_pos.x, h_inner + 0.01, rim_pos.z)
+	colliders.append(_make_sloped_deck_collider(p_outer, p_inner, 6.4, 0.55, 0.8))
 
 # --- Combate e destruição -----------------------------------------------------
 
