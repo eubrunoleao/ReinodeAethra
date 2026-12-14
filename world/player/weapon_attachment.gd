@@ -71,12 +71,14 @@ const GRIPS := {
 		"secondary": HAND_LEFT, "secondary_offset": Vector3(0.0, -0.35, 0.0),
 	},
 	"martelo": {
-		"path": KAYKIT + "hammer_C.gltf", "hand": HAND_RIGHT,
+		# Martelo: cabeça larga e maciça (o martelo grande da prancha).
+		"path": KAYKIT + "hammer_A.gltf", "hand": HAND_RIGHT,
 		"scale": 0.90, "shaft": Vector3.UP, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.04, 0.0),
 	},
 	"clava": {
-		"path": KAYKIT + "hammer_A.gltf", "hand": HAND_RIGHT,
+		# Clava: corpo estreito e alongado, mais próximo de uma clava/moça.
+		"path": KAYKIT + "hammer_C.gltf", "hand": HAND_RIGHT,
 		"scale": 1.0, "shaft": Vector3.UP, "up": Vector3.BACK,
 		"roll": 0.0, "offset": Vector3(0.0, 0.02, 0.0),
 	},
