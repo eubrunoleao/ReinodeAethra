@@ -703,6 +703,8 @@ func _tint_yggdrasil(node: Node) -> void:
 			var mat := mi.get_active_material(i)
 			if mat is StandardMaterial3D:
 				var m: StandardMaterial3D = (mat as StandardMaterial3D).duplicate()
+				# Filtragem anisotrópica: superfícies nítidas, sem serrilhado.
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 				var tex_path := ""
 				if m.albedo_texture != null:
 					tex_path = m.albedo_texture.resource_path
@@ -738,7 +740,7 @@ func _build_yggdrasil() -> void:
 		var inst: Node3D = scene.instantiate()
 		var box := HouseFactory.collect_aabb(inst, Transform3D.IDENTITY, AABB())
 		var s: float = 550.0 / maxf(box.size.y, 1.0)
-		inst.scale = Vector3(s * 1.6, s * (1.0 + i * 0.03), s * 1.6)
+		inst.scale = Vector3(s * 2.2, s * (1.0 + i * 0.03), s * 2.2)
 		inst.rotation.y = PI * 0.5 * float(i) + PI * 0.25
 		root.add_child(inst)
 		_tint_yggdrasil(inst)
@@ -748,29 +750,30 @@ func _build_yggdrasil() -> void:
 	body.name = "ColisaoYggdrasil"
 	var cs := CollisionShape3D.new()
 	var cyl := CylinderShape3D.new()
-	cyl.radius = 10.0
-	cyl.height = 60.0
+	cyl.radius = 14.0
+	cyl.height = 120.0
 	cs.shape = cyl
-	cs.position.y = 30.0
+	cs.position.y = 60.0
 	body.add_child(cs)
 	root.add_child(body)
 
 ## Caule espiral que circunda a Yggdrasil, no mesmo estilo/textura do tronco.
 func _build_yggdrasil_stem(root: Node3D, bark_mat: Material) -> void:
-	var turns := 2.5
-	var steps := 52
+	var turns := 3.5
+	var steps := 64
 	var prev := Vector3.ZERO
 	for i in steps + 1:
 		var t := float(i) / steps
-		var y := 3.0 + t * 220.0
-		var radius := lerpf(26.0, 11.0, t)
+		var y := 3.0 + t * 260.0
+		# Raio sempre externo ao tronco (envolve a árvore por fora).
+		var radius := lerpf(42.0, 16.0, t)
 		var a := t * TAU * turns
 		var p := Vector3(cos(a) * radius, y, sin(a) * radius)
 		if i > 0:
 			var seg := CylinderMesh.new()
 			seg.radial_segments = 8
-			seg.bottom_radius = lerpf(4.2, 1.8, float(i - 1) / steps)
-			seg.top_radius = lerpf(4.2, 1.8, float(i) / steps)
+			seg.bottom_radius = lerpf(5.0, 2.2, float(i - 1) / steps)
+			seg.top_radius = lerpf(5.0, 2.2, float(i) / steps)
 			seg.height = prev.distance_to(p) * 1.1
 			var mi := MeshInstance3D.new()
 			mi.mesh = seg
