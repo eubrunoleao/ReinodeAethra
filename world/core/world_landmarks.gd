@@ -834,7 +834,7 @@ func _build_orc_toxic_bogs() -> void:
 
 	for h in hazards:
 		var pos2: Vector2 = h["pos"]
-		var rad: float = float(h["raio"])
+		var rad: float = float(h["radius"])
 		var gy := world_map.get_height(pos2.x, pos2.y)
 		var node := Node3D.new()
 		node.position = Vector3(pos2.x, gy, pos2.y)

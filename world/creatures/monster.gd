@@ -138,6 +138,11 @@ func _on_died() -> void:
 	var player := get_tree().get_first_node_in_group("player")
 	if player != null and player.has_method("gain_xp"):
 		player.gain_xp(xp_reward)
+	else:
+		# Sem o método no controlador: credita na ficha do jogador.
+		var world = get_tree().current_scene
+		if world != null and world.get("player_profile") != null:
+			world.player_profile.add_xp(xp_reward)
 	remove_from_group("monster")
 	# Deixa a animação de morte terminar antes de remover o corpo.
 	await get_tree().create_timer(2.0).timeout

@@ -3,6 +3,7 @@ extends Node3D
 ## quantidade e descarregamento por distância (sem pesar o mundo).
 
 const MONSTER_SCRIPT := preload("res://world/creatures/monster.gd")
+const HorseScript := preload("res://world/creatures/horse.gd")
 
 var world_map: WorldMap
 var target: Node3D
@@ -12,6 +13,7 @@ var spawn_radius_max := 62.0
 var despawn_radius := 130.0
 
 var _timer := 0.0
+var _horse: Node3D
 var _rng := RandomNumberGenerator.new()
 
 ## Criaturas por bioma (GLB do Bestiário + atributos + arma e estilo).
@@ -30,8 +32,16 @@ func setup(map: WorldMap, p_target: Node3D) -> void:
 	_rng.randomize()
 
 func _process(delta: float) -> void:
+	# Auto-inicialização: encontra jogador e mapa mesmo sem chamada do WorldRoot.
+	if target == null:
+		target = get_tree().get_first_node_in_group("player") as Node3D
+	if world_map == null:
+		var world = get_tree().current_scene
+		if world != null:
+			world_map = world.get("world_map")
 	if target == null or world_map == null:
 		return
+	_ensure_horse()
 	_timer -= delta
 	if _timer > 0.0:
 		return
@@ -45,6 +55,22 @@ func _despawn_far() -> void:
 	for m in get_tree().get_nodes_in_group("monster"):
 		if m is Node3D and (m as Node3D).global_position.distance_to(target.global_position) > despawn_radius:
 			m.queue_free()
+
+## Cavalo de montaria no território humano, perto do jogador.
+func _ensure_horse() -> void:
+	if _horse != null and is_instance_valid(_horse):
+		if (_horse as Node3D).global_position.distance_to(target.global_position) > 220.0:
+			_horse.queue_free()
+			_horse = null
+		return
+	if world_map.get_biome_id(target.global_position.x, target.global_position.z) != &"humano":
+		return
+	var spot := target.global_position + Vector3(5.0, 0.0, 5.0)
+	spot.y = world_map.get_height(spot.x, spot.z)
+	var horse := HorseScript.new()
+	horse.position = spot
+	add_child(horse)
+	_horse = horse
 
 func _try_spawn() -> void:
 	for attempt in 10:

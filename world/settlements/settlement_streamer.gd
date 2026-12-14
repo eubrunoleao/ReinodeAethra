@@ -25,6 +25,7 @@ var _shadow_overrides: Dictionary = {}  # instance id -> cast_shadow original
 const NATURE := "res://assets/packs/nature_stylized/glTF/"
 const NATURE_ULT := "res://assets/packs/nature_ultimate/glTF/"
 const BESTIARY := "res://assets/packs/bestiary/GLB/"
+const HorseScript := preload("res://world/creatures/horse.gd")
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 
 func setup(map: WorldMap, p_target: Node3D) -> void:

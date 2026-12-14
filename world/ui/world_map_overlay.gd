@@ -251,22 +251,29 @@ func _add_territory_legend(vb: VBoxContainer) -> void:
 		row.add_child(l)
 	vb.add_child(row)
 
+func _input(event: InputEvent) -> void:
+	# Tratado em _input para funcionar mesmo com um controle focado no mapa.
+	if event.is_action_pressed("map") and not event.is_echo():
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused is LineEdit or focused is TextEdit:
+			return
+		_toggle_map()
+		get_viewport().set_input_as_handled()
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("map"):
-		_root.visible = not _root.visible
-		if _root.visible:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-			_layout_markers()
-			Sfx.play("book_open", Vector3.INF, -4.0)
-		else:
-			Sfx.play("book_close", Vector3.INF, -4.0)
-		map_toggled.emit(_root.visible)
+	if _root.visible and event.is_action_pressed("ui_cancel"):
+		_toggle_map()
 		get_viewport().set_input_as_handled()
-	elif _root.visible and event.is_action_pressed("ui_cancel"):
-		_root.visible = false
+
+func _toggle_map() -> void:
+	_root.visible = not _root.visible
+	if _root.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_layout_markers()
+		Sfx.play("book_open", Vector3.INF, -4.0)
+	else:
 		Sfx.play("book_close", Vector3.INF, -4.0)
-		map_toggled.emit(false)
-		get_viewport().set_input_as_handled()
+	map_toggled.emit(_root.visible)
 
 func _process(_delta: float) -> void:
 	if _root == null or not _root.visible or player == null:

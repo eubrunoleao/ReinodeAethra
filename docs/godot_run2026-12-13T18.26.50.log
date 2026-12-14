@@ -1,0 +1,40 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+WARNING: The variable "a" is declared below in the parent block.
+   at: GDScript::reload (res://world/npc/world_monster.gd:443)
+WARNING: The variable "r" is declared below in the parent block.
+   at: GDScript::reload (res://world/npc/world_monster.gd:444)
+WARNING: The local variable "tr" is shadowing an already-declared method in the base class "Object".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:126)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:211)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:226)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:684)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:1021)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:1063)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/settlements/settlement_streamer.gd:1113)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/core/world_pois.gd:272)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/core/world_pois.gd:653)
+WARNING: The function "swamp_hazards()" is a static function but was called from an instance. Instead, it should be directly called from the type: "WorldMap.swamp_hazards()".
+   at: GDScript::reload (res://world/core/world_landmarks.gd:796)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/core/world_fauna.gd:479)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/core/world_fauna.gd:562)
+WARNING: The local variable "basis" is shadowing an already-declared property in the base class "Node3D".
+   at: GDScript::reload (res://world/core/world_fauna.gd:743)
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+AETHRA: mapa carregado do cache em 21 ms
+AETHRA_SETTLE capital_aethra: 4308 colocacoes em 1009 ms
+[MCPTools] execute.code: get_tree().get_nodes_in_group('mount').size()
+[MCPTools] execute.code: perf_stats()
