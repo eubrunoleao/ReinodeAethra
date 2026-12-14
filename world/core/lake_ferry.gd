@@ -12,6 +12,7 @@ const INTERACT_RADIUS := 15.0
 
 var player: Node3D
 var chunk_manager: ChunkManager
+var sailing_system
 var stops: Array[Dictionary] = []
 
 var _prompt_panel: PanelContainer
@@ -19,6 +20,7 @@ var _prompt_label: Label
 var _modal_root: Control
 var _modal_title: Label
 var _dest_box: VBoxContainer
+var _shipyard_box: VBoxContainer
 var _fade_rect: ColorRect
 
 var _near_stop: Dictionary = {}
@@ -27,10 +29,11 @@ var _was_captured: bool = false
 var _traveling: bool = false
 var _check_timer: float = 0.0
 
-func setup(p_player: Node3D, p_chunks: ChunkManager, p_stops: Array[Dictionary]) -> void:
+func setup(p_player: Node3D, p_chunks: ChunkManager, p_stops: Array[Dictionary], p_sailing = null) -> void:
 	player = p_player
 	chunk_manager = p_chunks
 	stops = p_stops
+	sailing_system = p_sailing
 	add_to_group("modal_ui")
 	layer = 12
 	_build_ui()
@@ -98,6 +101,12 @@ func _build_ui() -> void:
 	_dest_box.add_theme_constant_override("separation", 6)
 	vb.add_child(_dest_box)
 
+	vb.add_child(AETHRA_THEME.divider())
+
+	_shipyard_box = VBoxContainer.new()
+	_shipyard_box.add_theme_constant_override("separation", 6)
+	vb.add_child(_shipyard_box)
+
 	var btn_cancel := Button.new()
 	btn_cancel.text = "Cancelar (ESC)"
 	btn_cancel.focus_mode = Control.FOCUS_NONE
@@ -125,6 +134,12 @@ func _process(delta: float) -> void:
 		return
 	_check_timer = 0.0
 
+	if bool(player.get("sailing")):
+		_near_stop = {}
+		if _prompt_panel != null:
+			_prompt_panel.visible = false
+		return
+
 	var p := player.global_position
 	var best: Dictionary = {}
 	var best_d := INTERACT_RADIUS
@@ -140,7 +155,7 @@ func _process(delta: float) -> void:
 		var show_p := (not _near_stop.is_empty()) and (not is_open())
 		_prompt_panel.visible = show_p
 		if show_p:
-			_prompt_label.text = "[E] Balsa de Aethra  ·  Embarcar em %s" % String(_near_stop["nome"])
+			_prompt_label.text = "[E] Porto & Estaleiro  ·  %s" % String(_near_stop["nome"])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _traveling or not (event is InputEventKey):
@@ -174,7 +189,7 @@ func _open_menu() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_prompt_panel.visible = false
-	_modal_title.text = "⚓ Balsa · %s" % String(_near_stop["nome"])
+	_modal_title.text = "⚓ Porto & Estaleiro · %s" % String(_near_stop["nome"])
 
 	for child in _dest_box.get_children():
 		child.queue_free()
@@ -204,7 +219,71 @@ func _open_menu() -> void:
 		_dest_box.add_child(btn)
 		idx += 1
 
+	_refresh_shipyard_section()
 	_modal_root.visible = true
+
+func _refresh_shipyard_section() -> void:
+	if _shipyard_box == null:
+		return
+	for child in _shipyard_box.get_children():
+		child.queue_free()
+	if sailing_system == null:
+		return
+
+	var hdr := AETHRA_THEME.label("⛵ Estaleiro de Aethra", 14, AETHRA_THEME.AZURE)
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shipyard_box.add_child(hdr)
+
+	if sailing_system.owns_boat():
+		var launch_btn := Button.new()
+		launch_btn.text = "⛵ Lançar e Velejar no Meu Barco à Vela"
+		launch_btn.focus_mode = Control.FOCUS_NONE
+		launch_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		launch_btn.add_theme_font_size_override("font_size", 13)
+		launch_btn.add_theme_color_override("font_color", Color(0.75, 0.96, 1.0))
+		launch_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(Color(0.04, 0.10, 0.16, 0.9), AETHRA_THEME.AZURE, 8))
+		launch_btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(Color(0.08, 0.18, 0.28, 0.95), Color(0.55, 0.96, 1.0), 8))
+		launch_btn.pressed.connect(func() -> void:
+			var ref_p: Vector3 = _near_stop.get("pos", player.global_position) as Vector3
+			_close_menu()
+			sailing_system.launch_and_board_near(ref_p)
+		)
+		_shipyard_box.add_child(launch_btn)
+	else:
+		var gold_cur: int = sailing_system.profile.gold if sailing_system.profile != null else 0
+		var info := AETHRA_THEME.dim("Ouro: %d  ·  %s" % [gold_cur, sailing_system.craft_progress_text()], 11)
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_shipyard_box.add_child(info)
+
+		var buy_btn := Button.new()
+		buy_btn.text = "💰 Comprar Barco à Vela (%d Ouro)" % SailingSystem.BUY_PRICE
+		buy_btn.focus_mode = Control.FOCUS_NONE
+		buy_btn.disabled = not sailing_system.can_buy_boat()
+		buy_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		buy_btn.add_theme_font_size_override("font_size", 12)
+		buy_btn.add_theme_color_override("font_color", AETHRA_THEME.GOLD_BRIGHT)
+		buy_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, AETHRA_THEME.GOLD, 8))
+		buy_btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, AETHRA_THEME.GOLD_BRIGHT, 8))
+		buy_btn.pressed.connect(func() -> void:
+			if sailing_system.buy_boat():
+				_refresh_shipyard_section()
+		)
+		_shipyard_box.add_child(buy_btn)
+
+		var craft_btn := Button.new()
+		craft_btn.text = "🔨 Construir Barco à Vela (10 Mad · 5 Tec · 4 Fer)"
+		craft_btn.focus_mode = Control.FOCUS_NONE
+		craft_btn.disabled = not sailing_system.can_craft_boat()
+		craft_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		craft_btn.add_theme_font_size_override("font_size", 12)
+		craft_btn.add_theme_color_override("font_color", Color(0.62, 0.96, 0.78))
+		craft_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, Color(0.32, 0.76, 0.56), 8))
+		craft_btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, Color(0.55, 0.98, 0.78), 8))
+		craft_btn.pressed.connect(func() -> void:
+			if sailing_system.craft_boat():
+				_refresh_shipyard_section()
+		)
+		_shipyard_box.add_child(craft_btn)
 
 func _close_menu() -> void:
 	if _modal_root != null:

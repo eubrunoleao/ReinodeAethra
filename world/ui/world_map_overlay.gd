@@ -36,6 +36,7 @@ const FILTER_DEFS := [
 
 var world_map
 var player: Node3D
+var sailing_system
 var map_texture: ImageTexture
 
 var _root: Control
@@ -45,6 +46,8 @@ var _map_rect: TextureRect
 var _vector_layer: MapVectorOverlay
 var _arrow: Arrow
 var _mount_marker: Button
+var _boat_marker: Button
+var _event_marker: Button
 var _status_label: Label
 var _zoom_label: Label
 var _clear_wp_btn: Button
@@ -63,6 +66,11 @@ var _anim_time: float = 0.0
 var _has_waypoint: bool = false
 var _waypoint_world: Vector2 = Vector2.ZERO
 var _waypoint_name: String = ""
+
+var _has_event: bool = false
+var _event_world: Vector2 = Vector2.ZERO
+var _event_title: String = ""
+var _event_color: Color = Color(1.0, 0.56, 0.16)
 
 var _filters: Dictionary = {}
 var _filter_buttons: Dictionary = {}
@@ -98,6 +106,9 @@ class MapVectorOverlay:
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 	var waypoint_dist_text: String = ""
+	var has_event: bool = false
+	var event_pos: Vector2 = Vector2.ZERO
+	var event_color: Color = Color(1.0, 0.56, 0.16)
 	var broken_bridge_pts: Array[Vector2] = []
 	var pulse_time: float = 0.0
 
@@ -112,6 +123,13 @@ class MapVectorOverlay:
 			var r_outer := 8.0 + pulse * 6.0
 			draw_arc(bp, r_outer, 0.0, TAU, 24, Color(1.0, 0.25, 0.22, 0.85 - pulse * 0.45), 2.0, true)
 			draw_circle(bp, 3.0, Color(1.0, 0.28, 0.24, 0.9))
+
+		# Anel duplo pulsante no Evento Mundial ativo.
+		if has_event:
+			var r_ev1 := 11.0 + pulse * 9.0
+			var r_ev2 := 16.0 + (1.0 - pulse) * 7.0
+			draw_arc(event_pos, r_ev1, 0.0, TAU, 32, Color(event_color.r, event_color.g, event_color.b, 0.92 - pulse * 0.45), 2.4, true)
+			draw_arc(event_pos, r_ev2, 0.0, TAU, 32, Color(event_color.r, event_color.g, event_color.b, 0.50 * pulse), 1.5, true)
 
 		if not has_waypoint:
 			return
@@ -301,6 +319,35 @@ func _build_ui() -> void:
 	_mount_marker.pressed.connect(_on_mount_clicked)
 	_mount_marker.visible = false
 	_canvas.add_child(_mount_marker)
+
+	_boat_marker = Button.new()
+	_boat_marker.text = "⛵"
+	_boat_marker.custom_minimum_size = Vector2(22, 22)
+	_boat_marker.size = Vector2(22, 22)
+	_boat_marker.flat = true
+	_boat_marker.focus_mode = Control.FOCUS_NONE
+	_boat_marker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_boat_marker.tooltip_text = "Seu Barco à Vela (ancorado)\nClique para marcar no mapa · [B] perto da água para lançar"
+	_boat_marker.add_theme_font_size_override("font_size", 16)
+	_boat_marker.add_theme_color_override("font_color", Color(0.45, 0.94, 1.0))
+	_boat_marker.add_theme_color_override("font_hover_color", Color.WHITE)
+	_boat_marker.pressed.connect(_on_boat_clicked)
+	_boat_marker.visible = false
+	_canvas.add_child(_boat_marker)
+
+	_event_marker = Button.new()
+	_event_marker.text = "⚡"
+	_event_marker.custom_minimum_size = Vector2(26, 26)
+	_event_marker.size = Vector2(26, 26)
+	_event_marker.flat = true
+	_event_marker.focus_mode = Control.FOCUS_NONE
+	_event_marker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_event_marker.add_theme_font_size_override("font_size", 18)
+	_event_marker.add_theme_color_override("font_color", Color(1.0, 0.86, 0.34))
+	_event_marker.add_theme_color_override("font_hover_color", Color.WHITE)
+	_event_marker.pressed.connect(_on_event_clicked)
+	_event_marker.visible = false
+	_canvas.add_child(_event_marker)
 
 	_arrow = Arrow.new()
 	_arrow.custom_minimum_size = Vector2.ZERO
@@ -601,6 +648,32 @@ func _on_mount_clicked() -> void:
 		if mpos != Vector3.INF:
 			set_waypoint(Vector2(mpos.x, mpos.z), "Cavalo e Carroça")
 
+func set_sailing_system(s) -> void:
+	sailing_system = s
+
+func set_world_event(active: bool, world_pos: Vector2, title: String = "",
+		col: Color = Color(1.0, 0.56, 0.16), glyph: String = "⚡") -> void:
+	_has_event = active
+	_event_world = world_pos
+	_event_title = title
+	_event_color = col
+	if _event_marker != null:
+		_event_marker.visible = active
+		_event_marker.text = glyph
+		_event_marker.add_theme_color_override("font_color", col.lightened(0.18))
+		_event_marker.tooltip_text = "EVENTO MUNDIAL: %s\nClique para marcar destino" % title
+	_update_dynamic_positions()
+
+func _on_boat_clicked() -> void:
+	if sailing_system != null and sailing_system.has_method("get_boat_world_pos"):
+		var bpos: Vector3 = sailing_system.call("get_boat_world_pos")
+		if bpos != Vector3.INF:
+			set_waypoint(Vector2(bpos.x, bpos.z), "Meu Barco à Vela")
+
+func _on_event_clicked() -> void:
+	if _has_event:
+		set_waypoint(_event_world, _event_title)
+
 # --- Layout, Zoom e Pan ------------------------------------------------------
 
 func is_open() -> bool:
@@ -739,6 +812,24 @@ func _update_dynamic_positions() -> void:
 		else:
 			_mount_marker.visible = false
 
+	if _boat_marker != null:
+		if sailing_system != null and sailing_system.has_method("get_boat_world_pos"):
+			var bpos: Vector3 = sailing_system.call("get_boat_world_pos")
+			if bpos != Vector3.INF:
+				var bnorm := _world_to_norm(Vector2(bpos.x, bpos.z))
+				_boat_marker.position = bnorm * csz - _boat_marker.size * 0.5
+				_boat_marker.visible = true
+			else:
+				_boat_marker.visible = false
+		else:
+			_boat_marker.visible = false
+
+	if _event_marker != null:
+		_event_marker.visible = _has_event
+		if _has_event:
+			var enorm := _world_to_norm(_event_world)
+			_event_marker.position = enorm * csz - _event_marker.size * 0.5
+
 	_update_vector_overlay()
 
 func _update_vector_overlay() -> void:
@@ -752,6 +843,10 @@ func _update_vector_overlay() -> void:
 	_vector_layer.has_waypoint = _has_waypoint
 	if _has_waypoint:
 		_vector_layer.waypoint_pos = _world_to_norm(_waypoint_world) * csz
+	_vector_layer.has_event = _has_event
+	if _has_event:
+		_vector_layer.event_pos = _world_to_norm(_event_world) * csz
+		_vector_layer.event_color = _event_color
 	_vector_layer.broken_bridge_pts.clear()
 	if bool(_filters.get("bridges", true)):
 		for bid in _broken_bridges:

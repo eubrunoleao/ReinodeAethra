@@ -36,6 +36,10 @@ const SLOT_LABELS := {
 @export var permanent_bonus: Dictionary = {}
 ## Ids dos livros aplicados, em ordem de uso (registro anti-duplicação).
 @export var applied_books: Array = []
+## Economia e embarcação do jogador (salvos em PlayerSave/Account).
+@export var gold: int = 150
+@export var materials: Dictionary = {"madeira": 0, "tecido": 0, "ferro": 0}
+@export var owns_sailboat: bool = false
 
 func _init() -> void:
 	for slot in SLOT_IDS:
@@ -82,6 +86,37 @@ func add_xp(amount: int) -> int:
 func set_level(value: int) -> void:
 	level = maxi(value, 1)
 	xp = 0
+
+# --- Ouro, materiais e barco à vela -----------------------------------------
+
+func add_gold(amount: int) -> void:
+	gold = maxi(gold + amount, 0)
+
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or gold < amount:
+		return false
+	gold -= amount
+	return true
+
+func material_count(mat_id: String) -> int:
+	return int(materials.get(mat_id, 0))
+
+func add_material(mat_id: String, amount: int) -> void:
+	materials[mat_id] = maxi(material_count(mat_id) + amount, 0)
+
+func has_materials(cost: Dictionary) -> bool:
+	for k in cost:
+		if material_count(String(k)) < int(cost[k]):
+			return false
+	return true
+
+func consume_materials(cost: Dictionary) -> bool:
+	if not has_materials(cost):
+		return false
+	for k in cost:
+		var ks := String(k)
+		materials[ks] = maxi(material_count(ks) - int(cost[k]), 0)
+	return true
 
 # --- Classe e subclasse ------------------------------------------------------
 

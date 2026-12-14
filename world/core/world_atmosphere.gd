@@ -16,6 +16,8 @@ signal thunder_struck(intensity: float)
 @export var time_of_day := 0.37
 
 const WEATHER_ORDER: Array[StringName] = [&"limpo", &"nublado", &"nevoa", &"chuva", &"tempestade"]
+## Fator noturno global [0..1] acessível em O(1) por NPCs e fauna.
+static var global_night_factor: float = 0.0
 
 ## Parâmetros climáticos por estado: nuvens extras, multiplicador de neblina, escurecimento,
 ## chuva/precipitação, vento (força e velocidade) e intensidade de tempestade.
@@ -452,6 +454,7 @@ func _apply_atmosphere(t: float) -> void:
 	var day_height := clampf(sun_dir.y, -1.0, 1.0)
 	var night := 1.0 - smoothstep(-0.12, 0.16, day_height)
 	_cur_night = night
+	global_night_factor = night
 	var sunset := clampf(1.0 - absf(day_height - 0.06) / 0.22, 0.0, 1.0) * (1.0 - night * 0.6) * (1.0 - _cur_w_darken * 0.8)
 
 	var night_top := Color(0.03, 0.05, 0.14)
@@ -480,6 +483,9 @@ func _apply_atmosphere(t: float) -> void:
 	sky_mat.set_shader_parameter("sun_color", final_sun)
 	sky_mat.set_shader_parameter("cloud_amount", clouds)
 	sky_mat.set_shader_parameter("night_factor", night)
+	var aurora := 0.88 if (_biome_id == &"anao" or _biome_id == &"elfo") else (
+		0.58 if _biome_id == &"sombrio" else (0.14 if _biome_id == &"draconiano" else 0.32))
+	sky_mat.set_shader_parameter("aurora_intensity", aurora * (1.0 - _cur_w_darken * 0.7))
 
 	for wm in _water_mats:
 		if is_instance_valid(wm):

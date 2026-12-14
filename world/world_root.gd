@@ -8,10 +8,15 @@ const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
 const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
 const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
 const WorldAudioScript := preload("res://world/core/world_audio.gd")
+const WorldEffectsScript := preload("res://world/core/world_effects.gd")
 const WorldHorizonScript := preload("res://world/core/world_horizon.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
 const WorldCaravansScript := preload("res://world/core/world_caravans.gd")
 const LakeFerryScript := preload("res://world/core/lake_ferry.gd")
+const SailingSystemScript := preload("res://world/core/sailing_system.gd")
+const TradeRoutesScript := preload("res://world/core/trade_routes.gd")
+const TravelerCampScript := preload("res://world/core/traveler_camp.gd")
+const WorldEventsScript := preload("res://world/core/world_events.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -32,9 +37,14 @@ var waterways_builder: WaterwaysBuilder
 var world_horizon
 var world_atmosphere
 var world_audio
+var world_effects
 var world_landmarks
 var world_caravans
 var lake_ferry
+var sailing_system
+var trade_routes
+var traveler_camp
+var world_events
 var world_pois
 var world_enemies
 var world_fauna
@@ -124,11 +134,13 @@ func _ready() -> void:
 	_build_fauna()
 	_build_atmosphere()
 	_build_audio()
+	_build_effects()
 	_build_hud()
 	_build_map_overlay()
 	_build_hud_extras()
 	_build_player_panel()
 	_build_player_combat()
+	_build_world_systems()
 	_build_pause_menu()
 	_build_performance_overlay()
 	Graphics.register_world(_environment, _sun, chunk_manager, settlement_streamer)
@@ -540,6 +552,12 @@ func _build_audio() -> void:
 	add_child(world_audio)
 	world_audio.setup(world_map, camera_rig, world_atmosphere)
 
+func _build_effects() -> void:
+	world_effects = WorldEffectsScript.new()
+	world_effects.name = "EfeitosSolo"
+	add_child(world_effects)
+	world_effects.setup(world_map, camera_rig, world_atmosphere)
+
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -549,7 +567,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 680
+	hud_panel.offset_right = 820
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -628,10 +646,11 @@ func _process(delta: float) -> void:
 			biome_nome = b.display_name
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
-	hud.text = "%s  ·  x %.0f  z %.0f  ·  %s mapa  ·  %s cavalo  ·  %s carroça  ·  %s perfil" % [
-		region_txt, p.x, p.z,
+	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira" % [
+		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
-		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"profile")]
+		Settings.key_label(&"toggle_wagon")]
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
@@ -668,6 +687,8 @@ func _on_bridge_state_changed(bridge_id: String, broken: bool) -> void:
 func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 	if camera_rig == null or world_map == null:
 		return
+	if sailing_system != null and sailing_system.is_sailing:
+		sailing_system.force_disembark()
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
 	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
@@ -766,6 +787,63 @@ func _build_player_combat() -> void:
 	add_child(combat_hud)
 	combat_hud.setup(player_profile, fighter, combat_controller, target_lock, weapon_manager, skill_manager)
 	Account.progress_restored.connect(_on_progress_restored)
+
+## Sistemas de mundo vivo ligados ao perfil/combate do jogador (Pacotes C e A):
+## Barco à Vela + Estaleiro, Rotas Comerciais, Fogueira de Viajante e Eventos Dinâmicos.
+func _build_world_systems() -> void:
+	sailing_system = SailingSystemScript.new()
+	sailing_system.name = "NavegacaoBarco"
+	add_child(sailing_system)
+	sailing_system.setup(world_map, camera_rig, player_profile, world_atmosphere)
+	sailing_system.status_message.connect(_show_toast)
+	sailing_system.profile_changed.connect(_save_profile)
+	if lake_ferry != null:
+		lake_ferry.sailing_system = sailing_system
+	if map_overlay != null and map_overlay.has_method("set_sailing_system"):
+		map_overlay.set_sailing_system(sailing_system)
+	if hud_extras != null and hud_extras.has_method("set_sailing_system"):
+		hud_extras.set_sailing_system(sailing_system)
+
+	trade_routes = TradeRoutesScript.new()
+	trade_routes.name = "RotasComerciais"
+	add_child(trade_routes)
+	trade_routes.setup(world_map, camera_rig, player_profile)
+	trade_routes.status_message.connect(_show_toast)
+	trade_routes.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		trade_routes.route_waypoint_requested.connect(map_overlay.set_waypoint)
+
+	traveler_camp = TravelerCampScript.new()
+	traveler_camp.name = "AcampamentoViajante"
+	add_child(traveler_camp)
+	traveler_camp.setup(world_map, camera_rig, fighter, world_atmosphere)
+	traveler_camp.status_message.connect(_show_toast)
+
+	world_events = WorldEventsScript.new()
+	world_events.name = "EventosMundiais"
+	add_child(world_events)
+	world_events.setup(world_map, camera_rig, player_profile, world_landmarks, world_atmosphere)
+	world_events.status_message.connect(_show_toast)
+	world_events.profile_changed.connect(_save_profile)
+	world_events.event_started.connect(_on_world_event_started)
+	world_events.event_ended.connect(_on_world_event_ended)
+
+func _on_world_event_started(info: Dictionary) -> void:
+	var pos2: Vector2 = info.get("pos", Vector2.ZERO)
+	var title := String(info.get("title", "Evento Mundial"))
+	var col: Color = info.get("color", Color(1.0, 0.56, 0.16))
+	var kind: StringName = info.get("kind", &"meteoro")
+	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else "⚔")
+	if map_overlay != null and map_overlay.has_method("set_world_event"):
+		map_overlay.set_world_event(true, pos2, title, col, glyph)
+	if hud_extras != null and hud_extras.has_method("set_world_event"):
+		hud_extras.set_world_event(true, pos2, title, col)
+
+func _on_world_event_ended(_msg: String) -> void:
+	if map_overlay != null and map_overlay.has_method("set_world_event"):
+		map_overlay.set_world_event(false, Vector2.ZERO, "")
+	if hud_extras != null and hud_extras.has_method("set_world_event"):
+		hud_extras.set_world_event(false, Vector2.ZERO, "")
 
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:

@@ -32,10 +32,15 @@ var _fish_mmi: MultiMeshInstance3D
 var _fish_mat: StandardMaterial3D
 var _fish: Array[Dictionary] = []
 
+var _eagles_mmi: MultiMeshInstance3D
+var _eagles: Array[Dictionary] = []
+var _firefly_mode: bool = false
+
 const BUTTERFLY_COUNT := 48
 const CRITTER_COUNT := 22
 const DEER_COUNT := 14
 const FISH_COUNT := 16
+const EAGLE_COUNT := 8
 
 func setup(p_map: WorldMap, p_target: Node3D) -> void:
 	world_map = p_map
@@ -45,6 +50,7 @@ func setup(p_map: WorldMap, p_target: Node3D) -> void:
 	_build_critters()
 	_build_deer()
 	_build_fish()
+	_build_mountain_eagles()
 	if target != null:
 		_cur_biome = world_map.get_biome_id(target.global_position.x, target.global_position.z)
 		_apply_biome_palette(_cur_biome)
@@ -317,6 +323,7 @@ func _process(delta: float) -> void:
 	_update_critters(tp, delta)
 	_update_deer(tp, delta)
 	_update_fish(tp)
+	_update_eagles(tp)
 
 func _apply_biome_palette(bid: StringName) -> void:
 	# Reseta emissões opcionais antes de aplicar o tema do bioma atual.
@@ -454,6 +461,25 @@ func _respawn_butterfly(b: Dictionary, origin: Vector3, initial: bool) -> void:
 	b["anchor"] = Vector2(origin.x + cos(a) * r, origin.z + sin(a) * r)
 
 func _update_butterflies(tp: Vector3) -> void:
+	# À noite, borboletas viram vagalumes luminescentes pulsantes dançando pela flora.
+	var night := WorldAtmosphere.global_night_factor
+	var want_firefly := night > 0.28
+	if want_firefly != _firefly_mode:
+		_firefly_mode = want_firefly
+		_butterflies_mat.emission_enabled = _firefly_mode
+	if _firefly_mode:
+		var glow_col := Color(0.96, 1.0, 0.42)
+		if _cur_biome == &"elfo":
+			glow_col = Color(0.42, 1.0, 0.78)
+		elif _cur_biome == &"sombrio":
+			glow_col = Color(0.78, 0.42, 1.0)
+		elif _cur_biome == &"draconiano":
+			glow_col = Color(1.0, 0.48, 0.14)
+		elif _cur_biome == &"anao":
+			glow_col = Color(0.68, 0.90, 1.0)
+		_butterflies_mat.emission = glow_col
+		_butterflies_mat.emission_energy_multiplier = (1.6 + 0.65 * sin(_time * 3.8)) * clampf((night - 0.25) / 0.4, 0.2, 1.0)
+
 	var mm := _butterflies_mmi.multimesh
 	var tp2 := Vector2(tp.x, tp.z)
 	for i in _butterflies.size():
@@ -742,3 +768,81 @@ func _update_fish(tp: Vector3) -> void:
 		var yaw := atan2(-sin(ang), cos(ang))
 		var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 		mm.set_instance_transform(i, Transform3D(basis, Vector3(fx, fy, fz)))
+
+## Águias gigantes planando sobre o Monte Eldros e os picos da cordilheira (1 draw call).
+func _build_mountain_eagles() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color("#4c331e"))
+	# Corpo + cauda em leque + duas grandes asas arqueadas.
+	_add_box(st, Vector3(0.0, 0.0, 0.0), Vector3(0.36, 0.28, 1.15))
+	st.set_color(Color("#ece8de"))
+	_add_box(st, Vector3(0.0, 0.06, 0.68), Vector3(0.24, 0.24, 0.36))
+	st.set_color(Color("#3e2816"))
+	var wings := [
+		[Vector3(-0.15, 0.04, 0.30), Vector3(-1.85, 0.20, 0.05), Vector3(-0.15, 0.02, -0.40)],
+		[Vector3(-1.85, 0.20, 0.05), Vector3(-1.40, 0.14, -0.42), Vector3(-0.15, 0.02, -0.40)],
+		[Vector3(0.15, 0.04, 0.30), Vector3(0.15, 0.02, -0.40), Vector3(1.85, 0.20, 0.05)],
+		[Vector3(1.85, 0.20, 0.05), Vector3(0.15, 0.02, -0.40), Vector3(1.40, 0.14, -0.42)],
+	]
+	for w in wings:
+		st.add_vertex(w[0]); st.add_vertex(w[1]); st.add_vertex(w[2])
+		st.add_vertex(w[0]); st.add_vertex(w[2]); st.add_vertex(w[1])
+	st.generate_normals()
+
+	var emat := StandardMaterial3D.new()
+	emat.vertex_color_use_as_albedo = true
+	emat.roughness = 0.88
+	emat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var emesh := st.commit()
+	emesh.surface_set_material(0, emat)
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = emesh
+	mm.instance_count = EAGLE_COUNT
+	_eagles_mmi = MultiMeshInstance3D.new()
+	_eagles_mmi.name = "AguiasMontanha"
+	_eagles_mmi.multimesh = mm
+	_eagles_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_eagles_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_eagles_mmi.visibility_range_end = 900.0
+	add_child(_eagles_mmi)
+
+	var anchors := [
+		Vector2(1900.0, -2300.0), Vector2(1900.0, -2520.0), Vector2(1500.0, -1900.0), Vector2(2400.0, -1850.0),
+	]
+	for i in EAGLE_COUNT:
+		var anc: Vector2 = anchors[i % anchors.size()]
+		var base_h := world_map.get_height_fast(anc.x, anc.y) + 55.0 + float(i % 4) * 22.0
+		_eagles.append({
+			"center": Vector3(anc.x, base_h, anc.y),
+			"radius": 95.0 + float(i % 4) * 45.0,
+			"speed": 0.16 + float(i % 3) * 0.04,
+			"phase": TAU * float(i) / float(EAGLE_COUNT),
+			"dir": 1.0 if i % 2 == 0 else -1.0,
+			"scale": 1.0 + float(i % 3) * 0.18,
+		})
+
+func _update_eagles(tp: Vector3) -> void:
+	if _eagles_mmi == null or _eagles.is_empty():
+		return
+	if Vector2(tp.x, tp.z).distance_to(Vector2(1900.0, -2200.0)) > 1800.0:
+		return
+	var mm := _eagles_mmi.multimesh
+	for i in _eagles.size():
+		var e: Dictionary = _eagles[i]
+		var ang: float = float(e["phase"]) + _time * float(e["speed"]) * float(e["dir"])
+		var rad: float = float(e["radius"])
+		var ctr: Vector3 = e["center"]
+		var px := ctr.x + cos(ang) * rad
+		var pz := ctr.z + sin(ang) * rad
+		var py := ctr.y + sin(_time * 0.9 + float(e["phase"])) * 6.5
+		var tx := -sin(ang) * float(e["dir"])
+		var tz := cos(ang) * float(e["dir"])
+		var yaw := atan2(tx, tz)
+		var bank := 0.28 * float(e["dir"])
+		var flap := 1.0 + sin(_time * 4.2 + float(e["phase"]) * 2.0) * 0.12
+		var s: float = float(e["scale"])
+		var b := (Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, bank)).scaled_local(Vector3(s * flap, s, s))
+		mm.set_instance_transform(i, Transform3D(b, Vector3(px, py, pz)))

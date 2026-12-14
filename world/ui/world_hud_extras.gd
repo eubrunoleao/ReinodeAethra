@@ -19,6 +19,7 @@ const WAYPOINT_ARRIVE_DIST := 28.0
 var world_map: WorldMap
 var player: Node3D
 var atmosphere
+var sailing_system
 
 var _map_tex: ImageTexture
 var _mini_img: TextureRect
@@ -27,6 +28,7 @@ var _compass: CompassBar
 var _zone_label: Label
 var _clock_label: Label
 var _wp_label: Label
+var _event_label: Label
 
 var _banner_box: VBoxContainer
 var _banner_title: Label
@@ -37,6 +39,10 @@ var _zoom_idx: int = 1
 var _has_waypoint: bool = false
 var _waypoint_world: Vector2 = Vector2.ZERO
 var _waypoint_name: String = ""
+var _has_event: bool = false
+var _event_world: Vector2 = Vector2.ZERO
+var _event_title: String = ""
+var _event_color: Color = Color(1.0, 0.56, 0.16)
 var _map_icons: Array[Dictionary] = []
 var _broken_bridges: Dictionary = {}
 var _anim_time: float = 0.0
@@ -52,6 +58,11 @@ class MinimapOverlay:
 	var broken_bridges: Dictionary = {}
 	var has_mount: bool = false
 	var mount_pos: Vector2 = Vector2.ZERO
+	var has_boat: bool = false
+	var boat_pos: Vector2 = Vector2.ZERO
+	var has_event: bool = false
+	var event_pos: Vector2 = Vector2.ZERO
+	var event_color: Color = Color(1.0, 0.56, 0.16)
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 	var pulse_time: float = 0.0
@@ -123,6 +134,25 @@ class MinimapOverlay:
 				clampf(mrel.y, -half.y + pad, half.y - pad))
 			var mpt := ctr + clamped_m
 			_draw_diamond(mpt, 3.8, Color(1.0, 0.84, 0.28), Color(0.08, 0.06, 0.02, 0.95))
+
+		# Barco à vela ancorado.
+		if has_boat:
+			var brel := (boat_pos - player_pos) * px_per_m
+			var clamped_b := Vector2(
+				clampf(brel.x, -half.x + pad, half.x - pad),
+				clampf(brel.y, -half.y + pad, half.y - pad))
+			var bpt := ctr + clamped_b
+			_draw_triangle(bpt, 4.2, Color(0.42, 0.94, 1.0))
+
+		# Evento Mundial ativo (anel pulsante ou indicador preso à borda).
+		if has_event:
+			var erel := (event_pos - player_pos) * px_per_m
+			var clamped_e := Vector2(
+				clampf(erel.x, -half.x + pad, half.x - pad),
+				clampf(erel.y, -half.y + pad, half.y - pad))
+			var ept := ctr + clamped_e
+			draw_arc(ept, 5.2 + pulse * 3.8, 0.0, TAU, 20, Color(event_color.r, event_color.g, event_color.b, 0.92 - pulse * 0.42), 1.6, true)
+			_draw_star(ept, 4.4, event_color.lightened(0.20), Color(0.06, 0.04, 0.02, 0.95))
 
 		# Marcador de destino (Waypoint): linha + ponto pulsante ou seta presa na borda.
 		if has_waypoint:
@@ -218,6 +248,9 @@ class CompassBar:
 	var icons: Array[Dictionary] = []
 	var has_mount: bool = false
 	var mount_pos: Vector2 = Vector2.ZERO
+	var has_event: bool = false
+	var event_pos: Vector2 = Vector2.ZERO
+	var event_color: Color = Color(1.0, 0.56, 0.16)
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 
@@ -308,6 +341,19 @@ class CompassBar:
 				if absf(diff_m) <= half_fov:
 					var mx := cx + (diff_m / half_fov) * (w * 0.46)
 					draw_circle(Vector2(mx, 23.0), 3.2, Color(1.0, 0.85, 0.30, 0.95))
+
+		# Evento Mundial ativo na bússola (sempre visível para orientar o jogador).
+		if has_event:
+			var to_e := event_pos - player_pos
+			var diff_e := wrapf(atan2(to_e.x, -to_e.y) - heading, -PI, PI)
+			var clamped_e := clampf(diff_e / half_fov, -0.96, 0.96)
+			var ex := cx + clamped_e * (w * 0.46)
+			var ey := 22.0
+			var epts := PackedVector2Array([
+				Vector2(ex, ey - 5.2), Vector2(ex + 4.5, ey + 3.8), Vector2(ex - 4.5, ey + 3.8),
+			])
+			draw_colored_polygon(epts, event_color.lightened(0.18))
+			draw_polyline(PackedVector2Array([epts[0], epts[1], epts[2], epts[0]]), Color(0.06, 0.04, 0.02, 0.95), 1.3, true)
 
 		# Marcador de destino (Waypoint): sempre visível (preso às bordas se fora do campo).
 		if has_waypoint:
@@ -482,6 +528,15 @@ func _build_minimap() -> void:
 	_wp_label.visible = false
 	vb.add_child(_wp_label)
 
+	_event_label = Label.new()
+	_event_label.custom_minimum_size = Vector2(MINIMAP_SIZE, 0)
+	_event_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_event_label.add_theme_font_size_override("font_size", 10)
+	_event_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.34))
+	_event_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_event_label.visible = false
+	vb.add_child(_event_label)
+
 	_apply_minimap_zoom()
 
 func _make_mini_zoom_btn(txt: String, tip: String) -> Button:
@@ -566,6 +621,19 @@ func set_waypoint(active: bool, world_pos: Vector2, label_name: String = "") -> 
 func set_bridge_broken(bridge_id: String, broken: bool) -> void:
 	_broken_bridges[bridge_id] = broken
 
+func set_sailing_system(s) -> void:
+	sailing_system = s
+
+func set_world_event(active: bool, world_pos: Vector2, title: String = "",
+		col: Color = Color(1.0, 0.56, 0.16)) -> void:
+	_has_event = active
+	_event_world = world_pos
+	_event_title = title
+	_event_color = col
+	if _event_label != null:
+		_event_label.visible = active
+		_event_label.add_theme_color_override("font_color", col.lightened(0.22))
+
 func _on_region_changed(title: String, subtitle: String, is_safe: bool) -> void:
 	if _zone_label != null:
 		_zone_label.text = "Zona Segura" if is_safe else "Zona PvP"
@@ -637,6 +705,19 @@ func _process(delta: float) -> void:
 			has_mount = true
 			mount_pos = Vector2(mpos.x, mpos.z)
 
+	var has_boat := false
+	var boat_pos := Vector2.ZERO
+	if sailing_system != null and sailing_system.has_method("get_boat_world_pos"):
+		var bpos: Vector3 = sailing_system.call("get_boat_world_pos")
+		if bpos != Vector3.INF:
+			has_boat = true
+			boat_pos = Vector2(bpos.x, bpos.z)
+
+	if _has_event and _event_label != null:
+		var ev_dist := p2.distance_to(_event_world)
+		var edtxt := ("%.1f km" % (ev_dist / 1000.0)) if ev_dist >= 1000.0 else ("%.0f m" % ev_dist)
+		_event_label.text = "⚡ %s · %s" % [_event_title, edtxt]
+
 	if _mini_overlay != null:
 		_mini_overlay.player_pos = p2
 		_mini_overlay.player_heading = player_heading
@@ -644,6 +725,11 @@ func _process(delta: float) -> void:
 		_mini_overlay.px_per_m = px_per_m
 		_mini_overlay.has_mount = has_mount
 		_mini_overlay.mount_pos = mount_pos
+		_mini_overlay.has_boat = has_boat
+		_mini_overlay.boat_pos = boat_pos
+		_mini_overlay.has_event = _has_event
+		_mini_overlay.event_pos = _event_world
+		_mini_overlay.event_color = _event_color
 		_mini_overlay.has_waypoint = _has_waypoint
 		_mini_overlay.waypoint_pos = _waypoint_world
 		_mini_overlay.pulse_time = _anim_time
@@ -654,6 +740,9 @@ func _process(delta: float) -> void:
 		_compass.heading = cam_heading
 		_compass.has_mount = has_mount
 		_compass.mount_pos = mount_pos
+		_compass.has_event = _has_event
+		_compass.event_pos = _event_world
+		_compass.event_color = _event_color
 		_compass.has_waypoint = _has_waypoint
 		_compass.waypoint_pos = _waypoint_world
 		_compass.queue_redraw()

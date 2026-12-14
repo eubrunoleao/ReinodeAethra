@@ -35,6 +35,7 @@ var _model_rest_scale := Vector3.ONE
 var _mount_rig
 var mounted := false
 var wagon_attached := false
+var sailing := false
 var _gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 var _coyote := 0.0
 var _jump_buffer := 0.0
@@ -232,7 +233,10 @@ func _process(delta: float) -> void:
 	if _spring != null:
 		var want_len := camera_distance
 		var pivot_h := 1.6
-		if mounted:
+		if sailing:
+			want_len = 11.8
+			pivot_h = 2.8
+		elif mounted:
 			want_len = 10.6 if wagon_attached else 8.4
 			pivot_h = 2.35 if wagon_attached else 2.15
 		_spring.spring_length = lerpf(_spring.spring_length, want_len, clampf(delta * 6.0, 0.0, 1.0))
@@ -288,13 +292,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_spring.rotation = Vector3(_pitch, _yaw, 0.0)
 	elif event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
 		if (event as InputEventKey).keycode == KEY_E:
-			if interact_nearby_mount():
+			if not sailing and interact_nearby_mount():
 				get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_mount"):
-			toggle_mount()
+			if not sailing:
+				toggle_mount()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_wagon"):
-			toggle_wagon()
+			if not sailing:
+				toggle_wagon()
 			get_viewport().set_input_as_handled()
 
 func _physics_process(delta: float) -> void:

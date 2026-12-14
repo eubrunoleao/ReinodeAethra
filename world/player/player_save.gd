@@ -35,6 +35,9 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"inventory": slots,
 		"permanent_bonus": profile.permanent_bonus.duplicate(true),
 		"applied_books": profile.applied_books.duplicate(),
+		"gold": profile.gold,
+		"materials": profile.materials.duplicate(true),
+		"owns_sailboat": profile.owns_sailboat,
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -70,6 +73,14 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 	profile.applied_books = []
 	for book_id in books:
 		profile.applied_books.append(str(book_id))
+	profile.gold = maxi(int(data.get("gold", 150)), 0)
+	var saved_mats: Dictionary = data.get("materials", {})
+	profile.materials = {
+		"madeira": maxi(int(saved_mats.get("madeira", 0)), 0),
+		"tecido": maxi(int(saved_mats.get("tecido", 0)), 0),
+		"ferro": maxi(int(saved_mats.get("ferro", 0)), 0),
+	}
+	profile.owns_sailboat = bool(data.get("owns_sailboat", false))
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:
