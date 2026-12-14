@@ -70,6 +70,7 @@ static var _soft_tex: Texture2D
 
 func _ready() -> void:
 	add_to_group("player")
+	collision_layer |= CombatLayers.PLAYER_BODY
 	floor_snap_length = 1.0
 	floor_max_angle = deg_to_rad(50.0)
 	floor_stop_on_slope = false
@@ -531,6 +532,12 @@ func play_oneshot_animation(animation_name: String, duration := 0.30) -> bool:
 	_action_lock = maxf(duration, 0.05)
 	_anim.play(full, 0.08)
 	return true
+
+## Reação curta ao receber golpe de inimigo (sem interromper ataques, montaria ou nado).
+func play_hit_reaction() -> void:
+	if mounted or _swimming or sailing or _action_lock > 0.0:
+		return
+	play_oneshot_animation("Hit_Chest", 0.22)
 
 ## Esquiva direcional com i-frames (o Fighter controla a invulnerabilidade).
 func combat_dash(direction: Vector3, distance := 4.0) -> void:

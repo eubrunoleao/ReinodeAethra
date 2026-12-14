@@ -256,7 +256,7 @@ func _enter_interior(def: Dictionary) -> void:
 		_build_interior_scene(_current_def)
 		_inside = true
 		player.set("in_interior", true)
-		player.global_position = _exit_pos + Vector3(0.0, 0.6, 2.2)
+		player.global_position = _exit_pos + Vector3(0.0, 0.6, -2.2)
 		if player is CharacterBody3D:
 			(player as CharacterBody3D).velocity = Vector3.ZERO
 	)
