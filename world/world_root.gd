@@ -23,6 +23,7 @@ const WorldCombatPolishScript := preload("res://world/core/world_combat_polish.g
 const WorldInteriorsScript := preload("res://world/core/world_interiors.gd")
 const WorldDialoguesScript := preload("res://world/core/world_dialogues.gd")
 const WorldDeathRespawnScript := preload("res://world/core/world_death_respawn.gd")
+const WorldExplorationScript := preload("res://world/core/world_exploration.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -57,6 +58,7 @@ var world_combat_polish
 var world_interiors
 var world_dialogues
 var world_death_respawn
+var world_exploration
 var world_pois
 var world_enemies
 var world_fauna
@@ -124,6 +126,12 @@ func _ready() -> void:
 			"center": sb["pos"],
 			"radius": 28.0,
 			"clear_radius": 24.0,
+		})
+	for wm in WorldPOIScript.windmills():
+		world_map.flat_zones.append({
+			"center": wm["pos"],
+			"radius": 18.0,
+			"clear_radius": 16.0,
 		})
 	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
 	world_map.flat_zones.append({
@@ -901,6 +909,16 @@ func _build_world_systems() -> void:
 		traveler_camp, sailing_system, world_interiors)
 	world_death_respawn.status_message.connect(_show_toast)
 
+	# Exploração Viva: Santuários interativos, Torres reveladoras, Baús, Puzzles Rúnicos e Ervas
+	world_exploration = WorldExplorationScript.new()
+	world_exploration.name = "ExploracaoViva"
+	add_child(world_exploration)
+	world_exploration.setup(world_map, camera_rig, player_profile, fighter, combat_controller, chunk_manager)
+	world_exploration.status_message.connect(_show_toast)
+	world_exploration.profile_changed.connect(_save_profile)
+	world_exploration.secrets_updated.connect(_refresh_revealed_secrets)
+	_refresh_revealed_secrets()
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -910,7 +928,7 @@ func _on_world_event_started(info: Dictionary) -> void:
 	var title := String(info.get("title", "Evento Mundial"))
 	var col: Color = info.get("color", Color(1.0, 0.56, 0.16))
 	var kind: StringName = info.get("kind", &"meteoro")
-	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else "⚔")
+	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else ("✦" if kind == &"mercador_errante" else "⚔"))
 	if map_overlay != null and map_overlay.has_method("set_world_event"):
 		map_overlay.set_world_event(true, pos2, title, col, glyph)
 	if hud_extras != null and hud_extras.has_method("set_world_event"):
@@ -926,6 +944,7 @@ func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
 	Account.apply_snapshot(player_profile, data)
+	_refresh_revealed_secrets()
 	if player_panel != null:
 		player_panel._refresh_all()
 	if combat_controller != null:
@@ -948,6 +967,12 @@ func _on_equipment_changed() -> void:
 	if sailing_system != null and sailing_system.has_method("apply_sail_theme"):
 		sailing_system.apply_sail_theme(player_profile.sail_theme)
 	_save_profile()
+
+func _refresh_revealed_secrets() -> void:
+	if world_exploration == null or map_overlay == null:
+		return
+	if world_exploration.has_method("get_revealed_map_secrets") and map_overlay.has_method("set_revealed_secrets"):
+		map_overlay.set_revealed_secrets(world_exploration.get_revealed_map_secrets())
 
 func _on_inventory_changed() -> void:
 	_save_profile()

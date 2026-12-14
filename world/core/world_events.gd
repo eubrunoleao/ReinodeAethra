@@ -15,7 +15,15 @@ signal profile_changed
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
-const EVENT_CYCLE: Array[StringName] = [&"meteoro", &"incursao", &"erupcao", &"emboscada"]
+const EVENT_CYCLE: Array[StringName] = [&"meteoro", &"caravana_emboscada", &"mercador_errante", &"incursao", &"erupcao", &"emboscada"]
+
+const ROAD_EVENT_SPOTS := [
+	{"nome": "Estrada Real (Campos de Asmeridios)", "pos": Vector2(-2820, 780),  "lv": 5},
+	{"nome": "Estrada do Sul (Planícies)",          "pos": Vector2(-1520, 1545), "lv": 7},
+	{"nome": "Trilha do Pântano",                   "pos": Vector2(-2460, -260), "lv": 10},
+	{"nome": "Via Élfica",                          "pos": Vector2(-380, -1380), "lv": 12},
+	{"nome": "Rota da Cordilheira",                 "pos": Vector2(1280, -1240), "lv": 16},
+]
 
 const METEOR_SPOTS := [
 	{"nome": "Campos de Asmeridios",  "pos": Vector2(-2480, 1020)},
@@ -55,6 +63,8 @@ var _check_timer: float = 0.0
 var _hud_layer: CanvasLayer
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _trader_modal: Control
+var _was_captured: bool = false
 
 func setup(p_map: WorldMap, p_player: Node3D, p_profile: PlayerProfile, p_landmarks = null, p_atmo = null) -> void:
 	world_map = p_map
@@ -87,17 +97,90 @@ func _build_hud() -> void:
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_panel.add_child(_prompt_label)
 
+	# Modal do Mercador Errante Raro (evento de estrada).
+	add_to_group("modal_ui")
+	_trader_modal = Control.new()
+	_trader_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_trader_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_trader_modal.visible = false
+	_hud_layer.add_child(_trader_modal)
+	var bg := ColorRect.new()
+	bg.color = Color(0.012, 0.018, 0.028, 0.74)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_trader_modal.add_child(bg)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_trader_modal.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(430, 0)
+	panel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(0.42, 0.94, 0.88), 12, 2))
+	center.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	panel.add_child(vb)
+	var t_lbl := AETHRA_THEME.label("✦ Mercador Errante · Relíquias da Estrada", 17, Color(0.55, 0.98, 0.92))
+	t_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t_lbl)
+	vb.add_child(AETHRA_THEME.divider())
+	_add_trader_btn(vb, "[1] 🧪 Pacote de Alquimia (3 Vida + 3 Mana + 4 Ervas) — 90 Ouro", Color(0.58, 0.96, 0.72), _buy_trader_offer.bind(1))
+	_add_trader_btn(vb, "[2] 💎 Cofre Misterioso (Equipamento Épico/Lendário!) — 180 Ouro", Color(1.0, 0.86, 0.36), _buy_trader_offer.bind(2))
+	_add_trader_btn(vb, "[3] 🐟 Peixe Raro + 2 Cristais Arcanos — 110 Ouro", Color(0.62, 0.86, 1.0), _buy_trader_offer.bind(3))
+	var close_btn := Button.new()
+	close_btn.text = "Fechar (ESC)"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.add_theme_font_size_override("font_size", 12)
+	close_btn.add_theme_color_override("font_color", AETHRA_THEME.TEXT_DIM)
+	close_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, AETHRA_THEME.GOLD_DIM, 6))
+	close_btn.pressed.connect(_close_trader_modal)
+	vb.add_child(close_btn)
+
+func is_open() -> bool:
+	return _trader_modal != null and _trader_modal.visible
+
+func _add_trader_btn(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = txt
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, Color(col, 0.50), 8))
+	b.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 8))
+	b.pressed.connect(cb)
+	parent.add_child(b)
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
 	var ke := event as InputEventKey
 	if not ke.pressed or ke.echo:
 		return
+	if is_open():
+		match ke.keycode:
+			KEY_ESCAPE:
+				_close_trader_modal()
+			KEY_1, KEY_KP_1:
+				_buy_trader_offer(1)
+			KEY_2, KEY_KP_2:
+				_buy_trader_offer(2)
+			KEY_3, KEY_KP_3:
+				_buy_trader_offer(3)
+			_:
+				return
+		get_viewport().set_input_as_handled()
+		return
 	if ke.keycode == KEY_F7:
 		trigger_next_event()
 		get_viewport().set_input_as_handled()
 	elif ke.keycode == KEY_E and _near_collectible and not _active.is_empty():
-		_collect_event_objective()
+		if _active.get("kind", &"") == &"mercador_errante":
+			_open_trader_modal()
+		else:
+			_collect_event_objective()
 		get_viewport().set_input_as_handled()
 
 func trigger_next_event() -> void:
@@ -114,6 +197,10 @@ func start_event(kind: StringName) -> void:
 			_start_warband_raid()
 		&"emboscada":
 			_start_bridge_ambush()
+		&"caravana_emboscada":
+			_start_caravan_ambush()
+		&"mercador_errante":
+			_start_wandering_trader()
 		_:
 			_start_shooting_star()
 
@@ -265,6 +352,108 @@ func _start_bridge_ambush() -> void:
 	add_child(_event_node)
 	_announce_event("Saqueadores estão atacando a %s! Defenda a ponte antes que desabe!" % String(chosen["nome"]))
 
+func _start_caravan_ambush() -> void:
+	var spot: Dictionary = ROAD_EVENT_SPOTS[_rng.randi() % ROAD_EVENT_SPOTS.size()]
+	var pos2: Vector2 = spot["pos"]
+	var gh := world_map.get_height(pos2.x, pos2.y)
+	_active = {
+		"kind": &"caravana_emboscada",
+		"title": "Caravana Sob Ataque · %s" % String(spot["nome"]),
+		"pos": pos2,
+		"pos3": Vector3(pos2.x, gh, pos2.y),
+		"collectible": false,
+		"spawned_mobs": false,
+		"lv": int(spot["lv"]),
+		"color": Color(1.0, 0.62, 0.22),
+	}
+	_remaining_time = 240.0
+	_event_node = Node3D.new()
+	_event_node.name = "EventoCaravana"
+	_event_node.position = Vector3(pos2.x, gh, pos2.y)
+	# Carroça cercada com lanterna + sinalizador de socorro.
+	var wag := MeshInstance3D.new()
+	var wm := BoxMesh.new(); wm.size = Vector3(1.8, 1.2, 2.8)
+	wag.mesh = wm; wag.position = Vector3(0.0, 1.0, 0.0)
+	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color("#6e4928"); wmat.roughness = 0.88
+	wag.material_override = wmat
+	_event_node.add_child(wag)
+	_add_sky_beacon(_event_node, Color(1.0, 0.60, 0.18, 0.28), 160.0, 2.0)
+	_add_event_light(_event_node, Color(1.0, 0.68, 0.24), 2.8, 28.0)
+	_add_event_label(_event_node, "⚔ Salve a Caravana Mercante!", Color(1.0, 0.82, 0.42), 3.6)
+	add_child(_event_node)
+	_announce_event("Uma Caravana Mercante está sendo emboscada na %s! Salve os mercadores!" % String(spot["nome"]))
+
+func _start_wandering_trader() -> void:
+	var spot: Dictionary = ROAD_EVENT_SPOTS[_rng.randi() % ROAD_EVENT_SPOTS.size()]
+	var pos2: Vector2 = spot["pos"]
+	var gh := world_map.get_height(pos2.x, pos2.y)
+	_active = {
+		"kind": &"mercador_errante",
+		"title": "Mercador Errante · %s" % String(spot["nome"]),
+		"pos": pos2,
+		"pos3": Vector3(pos2.x, gh, pos2.y),
+		"collectible": true,
+		"prompt": "[E] Negociar com o Mercador Errante (Relíquias Raras!)",
+		"color": Color(0.36, 0.96, 0.88),
+	}
+	_remaining_time = 240.0
+	_event_node = Node3D.new()
+	_event_node.name = "EventoMercadorErrante"
+	_event_node.position = Vector3(pos2.x, gh, pos2.y)
+	var tent := MeshInstance3D.new()
+	var tm := CylinderMesh.new(); tm.top_radius = 0.12; tm.bottom_radius = 2.4; tm.height = 3.2; tm.radial_segments = 6
+	tent.mesh = tm; tent.position = Vector3(0.0, 1.6, 0.0)
+	var tmat := StandardMaterial3D.new(); tmat.albedo_color = Color("#1e6d74"); tmat.roughness = 0.85
+	tent.material_override = tmat
+	_event_node.add_child(tent)
+	_add_sky_beacon(_event_node, Color(0.35, 0.96, 0.88, 0.26), 165.0, 1.8)
+	_add_event_light(_event_node, Color(0.38, 0.96, 0.90), 3.2, 32.0)
+	_add_event_label(_event_node, "✦ Mercador Errante [E]", Color(0.58, 0.98, 0.94), 3.8)
+	add_child(_event_node)
+	_announce_event("Um Mercador Errante raro montou tenda na %s! Aproveite antes que parta!" % String(spot["nome"]))
+
+func _open_trader_modal() -> void:
+	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _prompt_panel != null:
+		_prompt_panel.visible = false
+	if _trader_modal != null:
+		_trader_modal.visible = true
+
+func _close_trader_modal() -> void:
+	if _trader_modal != null:
+		_trader_modal.visible = false
+	if _was_captured:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _buy_trader_offer(slot: int) -> void:
+	if profile == null:
+		return
+	if slot == 1:
+		if not profile.spend_gold(90):
+			status_message.emit("Ouro insuficiente (precisa de 90 Ouro).")
+			return
+		profile.add_potion("vida", 3)
+		profile.add_potion("mana", 3)
+		profile.add_material("erva", 4)
+		status_message.emit("✦ Comprou Pacote de Alquimia (+3 Vida · +3 Mana · +4 Ervas)!")
+	elif slot == 2:
+		if not profile.spend_gold(180):
+			status_message.emit("Ouro insuficiente (precisa de 180 Ouro).")
+			return
+		var drop := RewardService.grant("sub_chefe", profile, _rng)
+		var granted: Array = drop.get("concedidos", [])
+		var iname := String((granted[0] as Dictionary).get("item", "Relíquia")) if not granted.is_empty() else "Suprimentos"
+		status_message.emit("💎 Cofre Misterioso aberto! Recebeu: %s" % iname)
+	elif slot == 3:
+		if not profile.spend_gold(110):
+			status_message.emit("Ouro insuficiente (precisa de 110 Ouro).")
+			return
+		profile.add_material("peixe_raro", 1)
+		profile.add_material("cristal", 2)
+		status_message.emit("✦ Comprou 1 Peixe Raro + 2 Cristais Arcanos!")
+	profile_changed.emit()
+
 func _process(delta: float) -> void:
 	if world_map == null or player == null:
 		return
@@ -291,7 +480,7 @@ func _process(delta: float) -> void:
 		_update_volcano_bombs(delta, p)
 
 	# 2. Spawna os monstros de incursão/emboscada quando o jogador chega dentro de 220 m (colisão ativa!).
-	if (kind == &"incursao" or kind == &"emboscada") and not bool(_active.get("spawned_mobs", false)):
+	if (kind == &"incursao" or kind == &"emboscada" or kind == &"caravana_emboscada") and not bool(_active.get("spawned_mobs", false)):
 		if dist < 210.0:
 			_spawn_event_monsters()
 
@@ -434,8 +623,12 @@ func _grant_combat_event_victory() -> void:
 	if profile != null:
 		profile.add_gold(gold_r)
 		profile.add_xp(xp_r)
-		profile.add_material("madeira", 3)
-		profile.add_material("ferro", 2)
+		if kind == &"caravana_emboscada":
+			profile.add_material("tecido", 3)
+			profile.add_potion("vida", 2)
+		else:
+			profile.add_material("madeira", 3)
+			profile.add_material("ferro", 2)
 		var reward := RewardService.grant("evento", profile)
 		var granted: Array = reward.get("concedidos", [])
 		if not granted.is_empty():
@@ -443,14 +636,15 @@ func _grant_combat_event_victory() -> void:
 			var def := ItemCatalog.definition(item_id)
 			drop_txt = " · Item: " + (def.nome if def != null else item_id)
 	profile_changed.emit()
-	var prefix := "Ponte salva!" if kind == &"emboscada" else "Bando de Guerra derrotado!"
-	_clear_active_event("%s +%d Ouro · +%d XP · +3 Madeira%s" % [prefix, gold_r, xp_r, drop_txt])
+	var prefix := "Ponte salva!" if kind == &"emboscada" else ("Caravana salva!" if kind == &"caravana_emboscada" else "Bando de Guerra derrotado!")
+	_clear_active_event("%s +%d Ouro · +%d XP%s" % [prefix, gold_r, xp_r, drop_txt])
 
 func _announce_event(msg: String) -> void:
 	event_started.emit(_active.duplicate())
 	status_message.emit("⚡ EVENTO MUNDIAL: " + msg)
 
 func _clear_active_event(msg: String) -> void:
+	_close_trader_modal()
 	_active.clear()
 	_near_collectible = false
 	_monsters.clear()
