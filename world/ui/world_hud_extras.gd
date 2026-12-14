@@ -657,8 +657,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if ke.pressed and not ke.echo:
 			if ke.keycode == KEY_BRACKETLEFT:
 				_step_zoom(1)
+				Sfx.play("ui_click", Vector3.INF, -6.0)
 			elif ke.keycode == KEY_BRACKETRIGHT:
 				_step_zoom(-1)
+				Sfx.play("ui_click", Vector3.INF, -6.0)
 
 func _process(delta: float) -> void:
 	if player == null or world_map == null or _mini_img == null:

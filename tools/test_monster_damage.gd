@@ -59,11 +59,12 @@ func _test_world_monster(player: Node3D) -> void:
 	var fighter := player.get_node("Fighter") as Fighter
 	fighter.health = fighter.max_health
 	var before := fighter.health
-	monster._perform_attack(player)
-	await get_tree().process_frame
-	check(fighter.health < before, "WorldMonster tira vida (%.0f -> %.0f)" % [before, fighter.health])
-	check(monster.animator() != null and monster.animator().current_state() == "attack",
+	monster._start_attack(player)
+	check(monster._anim != null and String(monster._anim.current_animation).begins_with("M/"),
 		"WorldMonster toca animação de ataque")
+	for i in 40:
+		await get_tree().physics_frame
+	check(fighter.health < before, "WorldMonster tira vida (%.0f -> %.0f)" % [before, fighter.health])
 	monster.queue_free()
 	await get_tree().process_frame
 

@@ -65,6 +65,7 @@ var _home: Vector3 = Vector3.ZERO
 var _patrol_target: Vector3 = Vector3.ZERO
 var _visual_pivot: Node3D
 var _anim: AnimationPlayer
+var _weapon_rig: MonsterWeapon
 var _label: Label3D
 var _attack_cd := 0.0
 var _attack_state := ATK_IDLE
@@ -195,6 +196,32 @@ func _build_visual() -> void:
 			if tex != null:
 				_apply_variant_texture(model, tex)
 	_setup_skeleton_animations(model)
+	_build_weapon_rig(model)
+
+## Arma visível na mão, escolhida pela espécie/variante.
+func _build_weapon_rig(model: Node3D) -> void:
+	var loadout := equipped_loadout()
+	if str(loadout.get("arma", "")) == "":
+		return
+	_weapon_rig = MonsterWeapon.new()
+	_weapon_rig.name = "Arma"
+	add_child(_weapon_rig)
+	if not _weapon_rig.setup(model, str(loadout["arma"])):
+		_weapon_rig.queue_free()
+		_weapon_rig = null
+
+## Arma e estilo da criatura (público para a HUD e os testes).
+func equipped_loadout() -> Dictionary:
+	if weapon_id != "":
+		return {"arma": weapon_id, "estilo": monster_style if monster_style != "" else "feral"}
+	var table: Array = SPECIES_LOADOUTS.get(species, [])
+	if table.is_empty():
+		return {"arma": "", "estilo": "feral"}
+	return table[clampi(variant_index - 1, 0, table.size() - 1)]
+
+## Arma presa à mão (público para os testes).
+func weapon_rig() -> MonsterWeapon:
+	return _weapon_rig
 
 ## Reaproveita animações universais (UAL1/UAL2) no rig humanoide de Imp/Puglin,
 ## removendo trilhas de translação de osso para respeitar a altura nativa de cada espécie.
@@ -709,8 +736,10 @@ func _physics_process(delta: float) -> void:
 
 func _effective_attack_range(target_player: Node3D) -> float:
 	var r := attack_range
-	if target_player != null and target_player.get("mounted") == true:
-		r += 0.85
+	if target_player != null and is_instance_valid(target_player):
+		var mounted_value = target_player.get("mounted")
+		if mounted_value is bool and mounted_value:
+			r += 0.85
 	return r
 
 func _find_nearby_player() -> Node3D:

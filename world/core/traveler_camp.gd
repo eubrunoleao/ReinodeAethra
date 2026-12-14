@@ -350,7 +350,7 @@ func _rest_heal_only() -> void:
 
 func _rest_until(target_tod: float, label_txt: String) -> void:
 	_resting = true
-	Sfx.play("cloth3", _camp_pos, -4.0)
+	Sfx.play("camp_pack", _camp_pos, -4.0)
 	_modal_root.visible = false
 	_prompt_panel.visible = false
 	_fade_rect.visible = true

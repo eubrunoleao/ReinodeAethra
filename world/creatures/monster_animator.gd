@@ -20,15 +20,6 @@ const STYLE_SPEED := {
 	"feral": 1.0, "agil": 1.25, "bruto": 0.85, "pesado": 0.75, "arcano": 1.0,
 }
 
-## Família de combate -> perfil de empunhadura do WeaponAttachment. Reaproveita
-## os mesmos modelos KayKit e os mesmos eixos já calibrados para o jogador.
-const FAMILY_TO_GRIP := {
-	"lamina": "espada", "lamina_pesada": "foice", "punho": "manoplas",
-	"distancia": "arco", "magia_pesada": "cajado", "magia_leve": "varinha",
-	"haste": "tridente", "lamina_dupla": "adagas", "impacto": "clava",
-	"impacto_pesado": "martelo",
-}
-
 var visual: Node3D
 var skeleton: Skeleton3D
 var animation_player: AnimationPlayer
@@ -40,9 +31,7 @@ var _one_shot_time := 0.0
 var _dead := false
 var _last_speed := 0.0
 var _current_key := ""
-var _weapon_pivot: Node3D
-var _weapon_def: Dictionary = {}
-var _model_scale := 1.0
+var _weapon: MonsterWeapon
 
 ## Cria o AnimationPlayer e injeta as animações. Retorna true se funcionou.
 func setup(p_visual: Node3D, p_weapon_id := "", p_style := "feral") -> bool:
@@ -54,8 +43,6 @@ func setup(p_visual: Node3D, p_weapon_id := "", p_style := "feral") -> bool:
 	skeleton = _find_skeleton(visual)
 	if skeleton == null:
 		return false
-	var body_scale := skeleton.global_transform.basis.get_scale()
-	_model_scale = clampf(pow(absf(body_scale.x * body_scale.y * body_scale.z), 1.0 / 3.0), 0.55, 1.4)
 	animation_player = AnimationPlayer.new()
 	animation_player.name = "Animacoes"
 	visual.add_child(animation_player)
@@ -65,14 +52,18 @@ func setup(p_visual: Node3D, p_weapon_id := "", p_style := "feral") -> bool:
 		return false
 	animation_player.add_animation_library("MON", library)
 	play_state("idle", 0.0)
-	_attach_weapon()
+	_weapon = MonsterWeapon.new()
+	_weapon.name = "Arma"
+	add_child(_weapon)
+	if not _weapon.setup(visual, weapon_id):
+		_weapon.queue_free()
+		_weapon = null
 	return true
 
 func _process(delta: float) -> void:
 	if animation_player == null:
 		return
 	_advance_animation(delta)
-	_update_weapon_pivot()
 
 func _advance_animation(delta: float) -> void:
 	if _one_shot_time > 0.0:
@@ -125,7 +116,7 @@ func play_idle() -> void:
 
 ## Diagnóstico/teste: o modelo da arma foi preso à mão?
 func has_weapon_model() -> bool:
-	return _weapon_pivot != null and _weapon_pivot.get_child_count() > 0
+	return _weapon != null and _weapon.has_model()
 
 func current_state() -> String:
 	return _state
@@ -221,93 +212,6 @@ func _weapon_family() -> String:
 
 func _style_speed() -> float:
 	return float(STYLE_SPEED.get(style, 1.0))
-
-## --- Arma na mão -----------------------------------------------------------
-
-## Prende o modelo KayKit da arma na mão direita do esqueleto do monstro,
-## reutilizando o perfil de empunhadura do WeaponAttachment.
-func _attach_weapon() -> void:
-	if weapon_id == "" or skeleton == null:
-		return
-	var grip_key := str(FAMILY_TO_GRIP.get(_weapon_family(), ""))
-	if grip_key == "":
-		return
-	var def: Dictionary = WeaponAttachment.GRIPS.get(grip_key, {})
-	if def.is_empty():
-		return
-	var packed := load(str(def.get("path", ""))) as PackedScene
-	if packed == null:
-		return
-	var model := packed.instantiate() as Node3D
-	if model == null:
-		return
-	_weapon_def = def
-	_weapon_pivot = Node3D.new()
-	_weapon_pivot.name = "Arma"
-	_weapon_pivot.top_level = true
-	visual.add_child(_weapon_pivot)
-	_weapon_pivot.add_child(model)
-	_update_weapon_pivot()
-
-## Posiciona a arma pela palma da mão a cada quadro, acompanhando a animação.
-func _update_weapon_pivot() -> void:
-	if _weapon_pivot == null or _weapon_def.is_empty() or skeleton == null:
-		return
-	var frame := _hand_frame()
-	var target := Basis(frame["x"], frame["y"], frame["z"])
-	var source := _source_basis(_weapon_def)
-	var rotation := target * source.transposed()
-	rotation = rotation * Basis(Vector3.UP, deg_to_rad(float(_weapon_def.get("roll", 0.0))))
-	var scale_factor := float(_weapon_def.get("scale", 1.0)) * _model_scale
-	var offset: Vector3 = _weapon_def.get("offset", Vector3.ZERO) * scale_factor
-	var origin: Vector3 = frame["origin"] + target * offset
-	_weapon_pivot.global_transform = Transform3D(rotation * scale_factor, origin)
-
-## Referencial da palma usando os ossos disponíveis (o rig do bestiário não
-## tem ossos de dedo mindinho, então usamos índice, médio e anelar).
-func _hand_frame() -> Dictionary:
-	var p_hand := _bone_world("hand_r")
-	var p_index := _bone_world("index_01_r")
-	var p_middle := _bone_world("middle_01_r")
-	var p_ring := _bone_world("ring_01_r")
-	var knuckles := (p_index + p_middle + p_ring) / 3.0
-	var knuckle := p_index - p_ring
-	if knuckle.length_squared() < 0.000001:
-		knuckle = Vector3.UP
-	knuckle = knuckle.normalized()
-	var fingers := p_middle - p_hand
-	if fingers.length_squared() < 0.000001:
-		fingers = Vector3.FORWARD
-	fingers = fingers.normalized()
-	var palm_normal := knuckle.cross(fingers)
-	if palm_normal.length_squared() < 0.000001:
-		palm_normal = Vector3.RIGHT
-	palm_normal = palm_normal.normalized()
-	var x_axis := knuckle.cross(palm_normal).normalized()
-	palm_normal = x_axis.cross(knuckle).normalized()
-	var palm := knuckles - fingers * (0.035 * _model_scale) \
-		+ palm_normal * (0.012 * _model_scale)
-	return {"origin": palm, "x": x_axis, "y": knuckle, "z": palm_normal}
-
-func _source_basis(def: Dictionary) -> Basis:
-	var shaft: Vector3 = def.get("shaft", Vector3.UP)
-	if shaft.length_squared() < 0.000001:
-		shaft = Vector3.UP
-	shaft = shaft.normalized()
-	var up: Vector3 = def.get("up", Vector3.BACK)
-	up = up - shaft * up.dot(shaft)
-	if up.length_squared() < 0.000001:
-		up = shaft.cross(Vector3.RIGHT)
-		if up.length_squared() < 0.000001:
-			up = shaft.cross(Vector3.FORWARD)
-	up = up.normalized()
-	return Basis(shaft.cross(up).normalized(), shaft, up)
-
-func _bone_world(bone_name: String) -> Vector3:
-	var index := skeleton.find_bone(bone_name)
-	if index < 0:
-		return skeleton.global_position
-	return (skeleton.global_transform * skeleton.get_bone_global_pose(index)).origin
 
 ## As trilhas da UAL apontam para "Armature/Skeleton3D:osso". Se o caminho do
 ## monstro for outro, troca apenas o prefixo, mantendo o nome do osso.

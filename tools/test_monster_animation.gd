@@ -72,11 +72,9 @@ func _test_world_monster() -> void:
 	add_child(m)
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var animator: Variant = m.animator()
-	check(animator != null, "WorldMonster recebe animador")
-	check(animator != null and animator.has_weapon_model(), "WorldMonster empunha arma")
-	check(animator != null and animator.animation_player != null
-		and animator.animation_player.has_animation("MON/idle"), "WorldMonster tem idle")
+	var rig: Variant = m.weapon_rig()
+	check(rig != null and rig.has_model(), "WorldMonster empunha arma")
+	check(m._anim != null and m._anim.has_animation("M/Idle"), "WorldMonster tem idle")
 	check(str(m.equipped_loadout().get("arma", "")) == "varinha", "WorldMonster variante 2 usa varinha")
 	m.queue_free()
 	await get_tree().process_frame

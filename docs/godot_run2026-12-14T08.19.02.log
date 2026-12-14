@@ -7,8 +7,7 @@ D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
 Embedded window can't be resized.
   OK      Monster tira vida (177 -> 170)
   OK      Monster toca animação de ataque
-SCRIPT ERROR: Invalid call. Nonexistent 'bool' constructor.
-   at: WorldMonster._effective_attack_range (res://world/npc/world_monster.gd:712)
+SCRIPT ERROR: Invalid call. Nonexistent function '_perform_attack' in base 'CharacterBody3D (WorldMonster)'.
+   at: _test_world_monster (res://tools/test_monster_damage.gd:62)
    GDScript backtrace (most recent call first):
-       [0] _effective_attack_range (res://world/npc/world_monster.gd:712)
-       [1] _physics_process (res://world/npc/world_monster.gd:668)
+       [0] _test_world_monster (res://tools/test_monster_damage.gd:62)

@@ -1,90 +1,83 @@
-# Animações dos Monstros
+# Animações e Combate dos Monstros
 
 ## Diagnóstico
 
 Os GLBs do bestiário (`Imp.glb`, `Puglin.glb`) vêm **sem `AnimationPlayer`**.
-Cada um possui um `Skeleton3D` com 55 ossos usando a nomenclatura padrão:
+Cada um possui um `Skeleton3D` com 55 ossos na nomenclatura do rig universal
+(`pelvis`, `spine_02`, `hand_r`, `thigh_l`...), sem ossos de mindinho.
 
-```
-root, pelvis, spine_01..03, neck_01, Head,
-clavicle_l/r, upperarm_l/r, lowerarm_l/r, hand_l/r,
-index_/middle_/ring_/thumb_ (sem ossos de mindinho),
-thigh_l/r, calf_l/r, foot_l/r, ball_l/r
-```
+O kit de bestiário disponível em `C:\IA Local\Efeitos\Packs` contém **apenas
+Imp e Puglin** (confirmado no `.zip` e na pasta `GLB (Godot-Unreal)`), e ambos já
+estão importados em `assets/packs/bestiary/GLB/`. Não há outros monstros de
+bestiário para adicionar. O terceiro tipo do mundo, o Crocodilo, é construído
+proceduralmente (sem esqueleto).
 
-As animações UAL usam o mesmo caminho de trilha (`Armature/Skeleton3D:osso`)
-e os mesmos nomes de ossos, então a biblioteca universal é reaproveitada sem
-criar um rig paralelo.
+## Dois caminhos de animação
 
-## Solução
+### 1. `MonsterAnimator` (spawner de criaturas)
 
-`world/creatures/monster_animator.gd`:
+`world/creatures/monster_animator.gd` injeta UAL1/UAL2 no esqueleto do GLB:
 
-1. localiza o `Skeleton3D`;
-2. cria um `AnimationPlayer` sob o modelo;
-3. carrega `UAL1.res`/`UAL2.res`;
-4. **duplica** apenas as animações necessárias (a biblioteca original não é
-   alterada);
-5. remapeia cada trilha para o caminho real do esqueleto do monstro;
-6. define loop para locomoção e disparo único para ataque/conjuração/dano/morte;
-7. prende o modelo KayKit da arma à palma da mão direita.
+- duplica apenas os clipes usados e remapeia as trilhas para o esqueleto real;
+- escolhe o conjunto pela arma:
+  - espada → `Sword_Regular_A` · adagas → `Sword_Regular_B`
+  - clava/martelo/foice/tridente → `Sword_Heavy_Combo`
+  - arco → `OverhandThrow` · manoplas → `Punch_Jab`
+  - cajado/varinha → `Spell_Simple_Idle` / `Spell_Simple_Shoot`
+- usa `UAL2` para os clipes de espada/arco e `UAL1` para punho/magia;
+- estilo: ágil 1,25× · bruto 0,85× · pesado 0,75× · feral/arcano 1,0×.
 
 Estados: `idle`, `walk`, `run`, `sprint`, `attack`, `cast`, `hit`, `death`.
 
-## Estilo por arma
+### 2. `_anim` do `WorldMonster` (assentamentos e cânions)
 
-A arma equipada escolhe o conjunto de animações. O estilo ajusta a velocidade
-(`ágil` 1,25×, `bruto` 0,85×, `pesado` 0,75×, `feral`/`arcano` 1,0×).
+`world/npc/world_monster.gd` monta um `AnimationPlayer` próprio (`M/...`) e tem
+um ciclo de ataque completo: preparo, investida, janela de impacto, recuperação,
+VFX/SFX e dano. O Crocodilo usa animação procedural das patas, cauda e mandíbula.
 
-| Família da arma | Idle | Ataque | Exemplo |
+### 3. `MonsterWeapon` (arma na mão)
+
+`world/creatures/monster_weapon.gd` prende o modelo KayKit à palma direita,
+usando os mesmos perfis de empunhadura do `WeaponAttachment` do jogador. É
+usado pelo `MonsterAnimator` e pelo `WorldMonster`.
+
+Kits por variante:
+
+| Criatura | Variante 1 | Variante 2 | Variante 3 |
 |---|---|---|---|
-| `lamina` | Sword_Idle | Sword_Regular_A | Espada |
-| `lamina_pesada` | Sword_Idle | Sword_Heavy_Combo | Foice |
-| `punho` | Idle | Punch_Jab | Manoplas |
-| `distancia` | Sword_Idle | OverhandThrow | Arco |
-| `magia_pesada` / `magia_leve` | Spell_Simple_Idle | Spell_Simple_Shoot | Cajado, Varinha |
-| `haste` | Sword_Idle | Sword_Heavy_Combo | Tridente |
-| `lamina_dupla` | Sword_Idle | Sword_Regular_B | Adagas |
-| `impacto` / `impacto_pesado` | Sword_Idle | Sword_Heavy_Combo | Clava, Martelo |
+| Imp | adagas / ágil | varinha / arcano | cajado / arcano |
+| Puglin | clava / bruto | martelo / pesado | manoplas / bruto |
 
-As animações de ataque vêm da biblioteca certa: `Sword_Regular_*`,
-`Sword_Heavy_Combo` e `OverhandThrow` estão em `UAL2`; `Punch_Jab` e `Spell_*`
-em `UAL1`.
+## Correções de combate
 
-## Quem recebe
+- **`Monster`**: a checagem usava `player.has_method("take_damage")`, mas o
+  controlador do jogador não expõe esse método, então o golpe nunca era
+  aplicado. Agora o dano vai direto ao `Fighter` do jogador
+  (`receive_hit`), com fallback para `take_damage`.
+- O ataque agora toca a animação mesmo se o alvo não tiver Fighter.
+- **`WorldMonster`**: `bool(target_player.get("mounted"))` causava um erro de
+  execução (`Nonexistent 'bool' constructor`) que interrompia o ciclo de ataque.
+  Trocado por comparação direta com `true`.
 
-- **`WorldMonster`** (monstros vivos dos territórios): a variante define o kit.
-  - Imp 1 → adagas/ágil · Imp 2 → varinha/arcano · Imp 3 → cajado/arcano
-  - Puglin 1 → clava/bruto · Puglin 2 → martelo/pesado · Puglin 3 → manoplas/bruto
-- **`Monster`** (spawner de criaturas ao redor do jogador): Diabrete com
-  adagas/ágil e Puglin com clava/bruto.
-- Ataque, dano recebido, morte e renascimento disparam as animações; a
-  locomoção acompanha a velocidade real. O modelo da arma acompanha a mão
-  a cada quadro.
-
-## Teste
-
-`tools/test_monster_animation.tscn`:
+## Testes
 
 ```
 MONSTER ANIM OK (0 falha(s))
+MONSTER DAMAGE OK (0 falha(s))
 ```
 
-Valida nos dois GLBs e em três kits (adagas, clava, varinha): animações
-injetadas, idle, walk, ataque correto por arma, morte, renascimento, movimento
-real do osso `pelvis`, modelo de arma presente e integração no `WorldMonster`.
-
-No mundo principal: monstros ativos com `Animator`, arma na mão e
-`MON/idle` durante a patrulha.
-
-`tools/monster_showcase.tscn` é a vitrine de QA visual (câmera e luz próprias).
+- `tools/test_monster_animation.tscn`: animações injetadas nos dois GLBs em
+  três kits, ataque correto por arma, morte, renascimento, movimento real do
+  osso `pelvis`, arma na mão e integração no `WorldMonster`.
+- `tools/test_monster_damage.tscn`: `Monster` e `WorldMonster` tiram vida real
+  do `Fighter` do jogador e tocam a animação de ataque.
+- Cena principal inicia sem erros.
 
 ## Limitações
 
-- As animações são humanoides UAL aplicadas às proporções estilizadas das
+- As animações humanoides são aplicadas às proporções estilizadas das
   criaturas; a velocidade pode exigir ajuste por criatura.
-- Não há clipes exclusivos por monstro.
-- As hurtboxes dos monstros ainda usam perfis das seis raças jogáveis.
-- Os eventos de impacto das animações ainda não estão ligados às janelas de
+- As hurtboxes dos monstros usam perfis das raças jogáveis.
+- Os eventos de impacto ainda não estão ligados frame a frame às janelas de
   hitbox.
-- O encaixe fino da arma na mão por variante ainda merece polimento visual.
+- O encaixe fino da arma na mão merece polimento visual.

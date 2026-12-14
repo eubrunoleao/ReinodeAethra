@@ -153,11 +153,14 @@ world/
   contato, XP e morte.
 - `MonsterAnimator` detecta que os GLBs do bestiário vêm sem `AnimationPlayer`,
   injeta as bibliotecas UAL no esqueleto de 55 ossos, remapeia as trilhas para
-  idle, andar, correr, atacar, levar dano e morrer, e prende a arma KayKit à mão.
-  A arma e o estilo da variante escolhem as animações (adagas, clava, varinha,
-  martelo, cajado, manoplas...).
-- `WorldMonster` e `Monster` usam o animador; monstros ambientais dos
-  assentamentos também são animados por variante.
+  idle, andar, correr, atacar, levar dano e morrer. A arma e o estilo da
+  variante escolhem as animações (adagas, clava, varinha, martelo, cajado,
+  manoplas...).
+- `MonsterWeapon` prende o modelo KayKit da arma à mão, no `Monster` e no
+  `WorldMonster`.
+- `WorldMonster` usa o próprio `AnimationPlayer` (`M/...`) com ciclo de ataque,
+  VFX e dano; o Crocodilo é animado proceduralmente.
+- Ataques de `Monster` e `WorldMonster` aplicam dano no `Fighter` do jogador.
 
 ## Como executar
 
