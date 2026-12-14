@@ -9,7 +9,8 @@ extends Node3D
 
 const LOAD_RADIUS := 290.0
 const UNLOAD_RADIUS := 370.0
-const WAGON_GLTF := "res://assets/packs/medieval_village/glTF/Prop_Wagon.gltf"
+const WOOD_TEX_ALBEDO := "res://assets/packs/medieval_village/glTF/T_WoodTrim_BaseColor.png"
+const WOOD_TEX_NORMAL := "res://assets/packs/medieval_village/glTF/T_WoodTrim_Normal.png"
 
 const ROAD_THEMES := {
 	"Estrada Real":        {"nome": "Caravana Real · Asmeridios", "tarp": Color("#2a5496"), "speed": 5.6, "count": 2},
@@ -78,6 +79,8 @@ func _build_routes() -> void:
 				"phase": float(cid) * 1.7,
 				"node": null,
 				"legs": [],
+				"wheels": [],
+				"wheel_ang": 0.0,
 				"last_y": -INF,
 			})
 			cid += 1
@@ -123,6 +126,7 @@ func _process(delta: float) -> void:
 			node.queue_free()
 			c["node"] = null
 			c["legs"] = []
+			c["wheels"] = []
 			c["last_y"] = -INF
 			node = null
 
@@ -143,7 +147,7 @@ func _process(delta: float) -> void:
 			node.position = Vector3(p2.x, gh + 0.04, p2.y)
 			node.rotation = Vector3(pitch, yaw, 0.0)
 
-			# Animação leve do trote das 4 patas do cavalo.
+			# Animação leve do trote das 4 patas do cavalo e giro das 4 rodas da carroça.
 			var legs: Array = c["legs"]
 			if legs.size() == 4:
 				var amp := 0.0 if blocked else 0.42
@@ -152,6 +156,12 @@ func _process(delta: float) -> void:
 				(legs[1] as Node3D).rotation.x = sin(ph + PI) * amp
 				(legs[2] as Node3D).rotation.x = sin(ph + PI) * amp
 				(legs[3] as Node3D).rotation.x = sin(ph) * amp
+			var wheels: Array = c.get("wheels", [])
+			if not blocked and not wheels.is_empty():
+				var wang := wrapf(float(c.get("wheel_ang", 0.0)) + float(c["speed"]) * delta / 0.50, 0.0, TAU)
+				c["wheel_ang"] = wang
+				for w in wheels:
+					(w as Node3D).rotation.x = wang
 
 func _is_near_any_bridge(p2: Vector2) -> bool:
 	for bid in _bridge_positions:
@@ -201,48 +211,100 @@ func _spawn_visual(c: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "Caravana_%d" % int(c["id"])
 
+	var has_wood_tex := ResourceLoader.exists(WOOD_TEX_ALBEDO)
 	var wood_mat := StandardMaterial3D.new()
-	wood_mat.albedo_color = Color("#5f3e22")
-	wood_mat.roughness = 0.88
+	wood_mat.albedo_color = Color("#e8d4b8") if has_wood_tex else Color("#8a613b")
+	wood_mat.roughness = 0.84
+	if has_wood_tex:
+		wood_mat.albedo_texture = load(WOOD_TEX_ALBEDO) as Texture2D
+		wood_mat.uv1_triplanar = true
+		wood_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+	if ResourceLoader.exists(WOOD_TEX_NORMAL):
+		wood_mat.normal_enabled = true
+		wood_mat.normal_texture = load(WOOD_TEX_NORMAL) as Texture2D
+		wood_mat.normal_scale = 0.65
+
+	var dark_wood_mat := StandardMaterial3D.new()
+	dark_wood_mat.albedo_color = Color("#9c8068") if has_wood_tex else Color("#57381f")
+	dark_wood_mat.roughness = 0.88
+	if has_wood_tex:
+		dark_wood_mat.albedo_texture = wood_mat.albedo_texture
+		dark_wood_mat.uv1_triplanar = true
+		dark_wood_mat.uv1_scale = Vector3(0.55, 0.55, 0.55)
+
+	var iron_mat := StandardMaterial3D.new()
+	iron_mat.albedo_color = Color("#3d424b")
+	iron_mat.roughness = 0.44
+	iron_mat.metallic = 0.68
 
 	var tarp_mat := StandardMaterial3D.new()
 	tarp_mat.albedo_color = c["tarp"] as Color
-	tarp_mat.roughness = 0.86
+	tarp_mat.roughness = 0.88
+	tarp_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 
 	var horse_mat := StandardMaterial3D.new()
 	horse_mat.albedo_color = Color("#7a5030")
 	horse_mat.roughness = 0.84
 
-	# Carroça base (usa Prop_Wagon real do kit medieval quando disponível + toldo heráldico).
-	var wagon_scene := AssetLoader.load_scene(WAGON_GLTF)
-	if wagon_scene != null:
-		var wag := wagon_scene.instantiate() as Node3D
-		wag.position = Vector3(0.0, 0.0, -1.2)
-		root.add_child(wag)
-	else:
-		var bed := _make_box_mi(Vector3(1.85, 0.72, 3.1), wood_mat)
-		bed.position = Vector3(0.0, 0.88, -1.2)
-		root.add_child(bed)
+	# --- Carroça elevada de 4 rodas raiadas giratórias com vão livre real ---
+	var wheels: Array = []
+	for spec in [
+		{"z": -2.05, "r": 0.54},
+		{"z": -0.25, "r": 0.44},
+	]:
+		var wz: float = float(spec["z"])
+		var wr: float = float(spec["r"])
+		var axle := _make_box_mi(Vector3(1.90, 0.10, 0.10), dark_wood_mat)
+		axle.position = Vector3(0.0, wr, wz)
+		root.add_child(axle)
+		for sx in [-0.92, 0.92]:
+			var wnode := _build_caravan_wheel(wr, 0.10, wood_mat, dark_wood_mat, iron_mat)
+			wnode.position = Vector3(sx, wr, wz)
+			root.add_child(wnode)
+			wheels.append(wnode)
 
-	# Toldo arqueado da caravana com a cor do reino.
+	# Chassi elevado (topo do assoalho em y = 0,88 m) + paredes laterais e boleia.
+	for sx in [-0.56, 0.56]:
+		var rail := _make_box_mi(Vector3(0.10, 0.10, 2.75), dark_wood_mat)
+		rail.position = Vector3(sx, 0.76, -1.15)
+		root.add_child(rail)
+	var floor_mi := _make_box_mi(Vector3(1.56, 0.08, 2.75), wood_mat)
+	floor_mi.position = Vector3(0.0, 0.84, -1.15)
+	root.add_child(floor_mi)
+	for sx in [-0.75, 0.75]:
+		var wall := _make_box_mi(Vector3(0.07, 0.52, 2.35), wood_mat)
+		wall.position = Vector3(sx, 1.14, -1.35)
+		root.add_child(wall)
+		var top_rail := _make_box_mi(Vector3(0.09, 0.07, 2.40), dark_wood_mat)
+		top_rail.position = Vector3(sx, 1.42, -1.35)
+		root.add_child(top_rail)
+	var tail := _make_box_mi(Vector3(1.50, 0.46, 0.07), wood_mat)
+	tail.position = Vector3(0.0, 1.11, -2.52)
+	root.add_child(tail)
+	var bench := _make_box_mi(Vector3(1.46, 0.36, 0.48), dark_wood_mat)
+	bench.position = Vector3(0.0, 1.06, 0.02)
+	root.add_child(bench)
+	# Varais elevados ligando a carruagem aos flancos do cavalo.
+	for sx in [-0.46, 0.46]:
+		var shaft := _make_box_mi(Vector3(0.065, 0.065, 2.05), dark_wood_mat)
+		shaft.position = Vector3(sx, 0.98, 1.18)
+		shaft.rotation.x = -0.18
+		root.add_child(shaft)
+
+	# Toldo arqueado oco na cor heráldica do reino.
 	var tarp := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.05; cyl.bottom_radius = 1.05; cyl.height = 2.65; cyl.radial_segments = 10
-	tarp.mesh = cyl
+	tarp.mesh = _build_caravan_canopy(-2.55, -0.18, 0.80, 1.42, 0.96, 12, 8)
 	tarp.material_override = tarp_mat
-	tarp.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-	tarp.scale = Vector3(1.0, 1.0, 0.78)
-	tarp.position = Vector3(0.0, 1.92, -1.25)
 	tarp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tarp.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	root.add_child(tarp)
 
-	# Cocheiro sentado à frente.
+	# Cocheiro sentado à frente na boleia elevada.
 	var cloak_mat := StandardMaterial3D.new()
 	cloak_mat.albedo_color = (c["tarp"] as Color).darkened(0.28)
 	cloak_mat.roughness = 0.90
 	var driver_body := _make_box_mi(Vector3(0.48, 0.72, 0.36), cloak_mat)
-	driver_body.position = Vector3(0.0, 1.65, 0.25)
+	driver_body.position = Vector3(0.0, 1.60, 0.04)
 	root.add_child(driver_body)
 	var head_mat := StandardMaterial3D.new()
 	head_mat.albedo_color = Color("#e3be9a")
@@ -251,7 +313,7 @@ func _spawn_visual(c: Dictionary) -> void:
 	var hs := SphereMesh.new(); hs.radius = 0.19; hs.height = 0.38; hs.radial_segments = 8; hs.rings = 4
 	driver_head.mesh = hs
 	driver_head.material_override = head_mat
-	driver_head.position = Vector3(0.0, 2.20, 0.28)
+	driver_head.position = Vector3(0.0, 2.15, 0.07)
 	driver_head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(driver_head)
 
@@ -282,9 +344,12 @@ func _spawn_visual(c: Dictionary) -> void:
 		root.add_child(pivot)
 		legs.append(pivot)
 
-	# Lanterna frontal quente (acende automaticamente à noite e em tempestades!).
+	# Lanterna frontal quente de ferro forjado (acende à noite e em tempestades).
+	var post_mi := _make_box_mi(Vector3(0.04, 0.34, 0.04), iron_mat)
+	post_mi.position = Vector3(0.76, 1.62, 0.24)
+	root.add_child(post_mi)
 	var lamp_orb := MeshInstance3D.new()
-	var lsp := SphereMesh.new(); lsp.radius = 0.14; lsp.height = 0.28
+	var lsp := SphereMesh.new(); lsp.radius = 0.11; lsp.height = 0.22
 	lamp_orb.mesh = lsp
 	var lmat := StandardMaterial3D.new()
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -293,7 +358,7 @@ func _spawn_visual(c: Dictionary) -> void:
 	lmat.emission = Color(1.0, 0.82, 0.42)
 	lmat.emission_energy_multiplier = 2.6
 	lamp_orb.material_override = lmat
-	lamp_orb.position = Vector3(0.0, 2.35, 0.55)
+	lamp_orb.position = Vector3(0.84, 1.74, 0.28)
 	root.add_child(lamp_orb)
 
 	var lt := OmniLight3D.new()
@@ -304,7 +369,7 @@ func _spawn_visual(c: Dictionary) -> void:
 	lt.distance_fade_enabled = true
 	lt.distance_fade_begin = 75.0
 	lt.distance_fade_length = 25.0
-	lt.position = Vector3(0.0, 2.45, 0.70)
+	lt.position = Vector3(0.84, 1.82, 0.35)
 	lt.set_meta("base_energy", 1.7)
 	lt.set_meta("day_ratio", 0.0)
 	lt.set_meta("flicker", 0.08)
@@ -325,6 +390,103 @@ func _spawn_visual(c: Dictionary) -> void:
 	add_child(root)
 	c["node"] = root
 	c["legs"] = legs
+	c["wheels"] = wheels
+
+static func _build_caravan_wheel(radius: float, width: float, wood_mat: Material,
+		dark_wood_mat: Material, iron_mat: Material) -> Node3D:
+	var wheel := Node3D.new()
+	var rim := MeshInstance3D.new()
+	rim.mesh = _build_ring_mesh(radius - 0.08, radius, width, 14)
+	rim.material_override = iron_mat
+	rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rim.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	wheel.add_child(rim)
+	var hub := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.08; hm.bottom_radius = 0.08; hm.height = width * 1.4; hm.radial_segments = 8
+	hub.mesh = hm
+	hub.material_override = dark_wood_mat
+	hub.rotation.z = PI * 0.5
+	hub.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hub.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	wheel.add_child(hub)
+	for i in 4:
+		var sp := MeshInstance3D.new()
+		var sm := CylinderMesh.new()
+		sm.top_radius = 0.022; sm.bottom_radius = 0.022; sm.height = (radius - 0.06) * 2.0; sm.radial_segments = 6
+		sp.mesh = sm
+		sp.material_override = wood_mat
+		sp.rotation.x = float(i) * (PI * 0.25)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		wheel.add_child(sp)
+	return wheel
+
+static func _build_ring_mesh(r_in: float, r_out: float, width: float, segs: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw := width * 0.5
+	for i in segs:
+		var a0 := float(i) * TAU / float(segs)
+		var a1 := float(i + 1) * TAU / float(segs)
+		var c0 := cos(a0); var s0 := sin(a0)
+		var c1 := cos(a1); var s1 := sin(a1)
+		var cm := cos((a0 + a1) * 0.5); var sm := sin((a0 + a1) * 0.5)
+		var o0l := Vector3(-hw, c0 * r_out, s0 * r_out)
+		var o1l := Vector3(-hw, c1 * r_out, s1 * r_out)
+		var o0r := Vector3(hw, c0 * r_out, s0 * r_out)
+		var o1r := Vector3(hw, c1 * r_out, s1 * r_out)
+		var i0l := Vector3(-hw, c0 * r_in, s0 * r_in)
+		var i1l := Vector3(-hw, c1 * r_in, s1 * r_in)
+		var i0r := Vector3(hw, c0 * r_in, s0 * r_in)
+		var i1r := Vector3(hw, c1 * r_in, s1 * r_in)
+		var n_out := Vector3(0.0, cm, sm)
+		_emit_quad_cw(st, o0l, o1l, o1r, o0r, n_out)
+		_emit_quad_cw(st, i0r, i1r, i1l, i0l, -n_out)
+		_emit_quad_cw(st, i0l, o0l, o1l, i1l, Vector3.LEFT)
+		_emit_quad_cw(st, o0r, i0r, i1r, o1r, Vector3.RIGHT)
+	return st.commit()
+
+static func _build_caravan_canopy(z_back: float, z_front: float, half_w: float,
+		base_y: float, arch_h: float, rad_segs: int, len_segs: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for iz in len_segs:
+		var v0 := float(iz) / float(len_segs)
+		var v1 := float(iz + 1) / float(len_segs)
+		var z0 := lerpf(z_back, z_front, v0)
+		var z1 := lerpf(z_back, z_front, v1)
+		var sag0 := -0.025 * absf(sin(v0 * PI * 3.0))
+		var sag1 := -0.025 * absf(sin(v1 * PI * 3.0))
+		for ir in rad_segs:
+			var u0 := float(ir) / float(rad_segs)
+			var u1 := float(ir + 1) / float(rad_segs)
+			var a0 := lerpf(PI, 0.0, u0)
+			var a1 := lerpf(PI, 0.0, u1)
+			var n0 := Vector3(cos(a0), sin(a0), 0.0).normalized()
+			var n1 := Vector3(cos(a1), sin(a1), 0.0).normalized()
+			var p00 := Vector3(cos(a0) * half_w, base_y + sin(a0) * (arch_h + sag0), z0)
+			var p10 := Vector3(cos(a1) * half_w, base_y + sin(a1) * (arch_h + sag0), z0)
+			var p11 := Vector3(cos(a1) * half_w, base_y + sin(a1) * (arch_h + sag1), z1)
+			var p01 := Vector3(cos(a0) * half_w, base_y + sin(a0) * (arch_h + sag1), z1)
+			_emit_quad_cw(st, p00, p10, p11, p01, (n0 + n1).normalized())
+	return st.commit()
+
+static func _emit_quad_cw(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
+	if (c - a).cross(b - a).dot(n) >= 0.0:
+		st.set_normal(n); st.add_vertex(a)
+		st.set_normal(n); st.add_vertex(b)
+		st.set_normal(n); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(a)
+		st.set_normal(n); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(d)
+	else:
+		st.set_normal(n); st.add_vertex(a)
+		st.set_normal(n); st.add_vertex(d)
+		st.set_normal(n); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(a)
+		st.set_normal(n); st.add_vertex(c)
+		st.set_normal(n); st.add_vertex(b)
 
 static func _make_box_mi(sz: Vector3, mat: Material) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
