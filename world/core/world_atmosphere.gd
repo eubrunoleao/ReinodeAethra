@@ -17,6 +17,7 @@ var target: Node3D
 var env: Environment
 var sun: DirectionalLight3D
 var sky_mat: ShaderMaterial
+var _water_mats: Array[ShaderMaterial] = []
 
 var _biome_id: StringName = &""
 var _settlement_id: String = ""
@@ -79,6 +80,10 @@ func setup(p_map: WorldMap, p_target: Node3D, p_env: Environment,
 	if target != null:
 		_update_region(true)
 		_apply_atmosphere(1.0)
+
+func set_water_materials(mats: Array[ShaderMaterial]) -> void:
+	_water_mats = mats
+	_apply_atmosphere(0.0)
 
 func _build_ambient_particles() -> void:
 	_particles = GPUParticles3D.new()
@@ -219,6 +224,12 @@ func _apply_atmosphere(t: float) -> void:
 	sky_mat.set_shader_parameter("sun_color", final_sun)
 	sky_mat.set_shader_parameter("cloud_amount", clouds)
 	sky_mat.set_shader_parameter("night_factor", night)
+
+	for wm in _water_mats:
+		if is_instance_valid(wm):
+			wm.set_shader_parameter("night_factor", night)
+			wm.set_shader_parameter("sun_dir", sun_dir)
+			wm.set_shader_parameter("sun_color", final_sun)
 
 	# Sincroniza DirectionalLight3D com o sol (dia) ou lua (noite).
 	var light_dir := sun_dir if day_height >= 0.02 else -sun_dir

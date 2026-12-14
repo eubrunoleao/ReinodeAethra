@@ -384,6 +384,7 @@ func _build_icon_catalog() -> void:
 	if world_map != null:
 		var lake_c: Vector2 = world_map.lake.get("centro", Vector2(0.0, -150.0))
 		var lake_r: float = float(world_map.lake.get("raio", 420.0))
+		_map_icons.append({"pos": lake_c, "kind": &"landmark", "name": "Ilha de Aethra", "color": Color(0.55, 0.96, 1.0)})
 		_map_icons.append({"pos": Vector2(lake_c.x - lake_r - 10.0, lake_c.y), "kind": &"landmark", "name": "Cais de Aethra", "color": Color(0.68, 0.90, 1.0)})
 
 func _build_minimap() -> void:

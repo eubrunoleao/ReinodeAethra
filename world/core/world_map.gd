@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 13
+const CACHE_VERSION := 14
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -731,15 +731,35 @@ func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 	var cliff_sharpness := lerpf(0.70, 0.84, smoothstep(-0.2, 0.4, coast_n))
 	var land := 1.0 - smoothstep(cliff_sharpness, 1.02, r)
 	h = lerpf(SEA_FLOOR, h, land)
-	# 4. Lago central.
-	var dl := Vector2(x, z).distance_to(lake["centro"])
-	if dl < float(lake["raio"]):
-		var lt := 1.0 - smoothstep(float(lake["raio"]) * 0.55, float(lake["raio"]), dl)
+	# 4. Lago central com margem orgânica (enseadas e penínsulas naturais).
+	var lake_c: Vector2 = lake["centro"]
+	var lake_r := lake_radius_at(x, z)
+	var dl := Vector2(x, z).distance_to(lake_c)
+	if dl < lake_r:
+		var lt := 1.0 - smoothstep(lake_r * 0.56, lake_r, dl)
 		h = minf(h, lerpf(h, float(lake["nivel"]) - float(lake["profundidade"]), lt))
 	# 5. Rios (vales em V e leito).
 	for river in rivers:
 		h = _carve_river(h, x, z, river)
+	# 6. Ilha Central do Lago Aethra (Santuário Neutro das 6 Raças, platô plano no centro).
+	var island_r := 64.0
+	if dl < island_r:
+		var it := 1.0 - smoothstep(32.0, island_r, dl)
+		var island_top := float(lake["nivel"]) + 5.2
+		h = maxf(h, lerpf(h, island_top, it))
 	return h
+
+## Raio orgânico da margem do Lago Central na direção de (x, z).
+func lake_radius_at(x: float, z: float) -> float:
+	var base_r: float = float(lake.get("raio", 420.0))
+	var n := _coast_noise.get_noise_2d(x * 0.55 + 17.0, z * 0.55 - 23.0)
+	return base_r * (1.0 + n * 0.13)
+
+## Altura exata da superfície de um rio em (x, z), compartilhada entre física (natação) e malha 3D.
+func river_surface_y(x: float, z: float, raw_level: float, depth: float, is_magma: bool = false) -> float:
+	var target_y := raw_level - (1.8 if is_magma else 1.2)
+	var bed_h := _sample_heights(x, z)
+	return clampf(target_y, bed_h + 0.6, bed_h + depth * 0.92)
 
 func _carve_river(h: float, x: float, z: float, river: Dictionary) -> float:
 	var pts: PackedVector2Array = river["pontos"]
@@ -769,18 +789,26 @@ func _carve_river(h: float, x: float, z: float, river: Dictionary) -> float:
 	return target
 
 ## Nível da água em (x, z) ou -INF onde não há água.
-## Considera oceano (0 m), lago central e rios (exceto magma).
+## Sincronizado com as malhas do Lago Central, rios e oceano.
 func get_water_level(x: float, z: float) -> float:
-	var dl := Vector2(x, z).distance_to(lake["centro"])
-	if dl < float(lake["raio"]) * 0.95:
-		return float(lake["nivel"])
+	var terrain_h := _sample_heights(x, z)
+	var lake_c: Vector2 = lake["centro"]
+	var lake_lvl: float = float(lake["nivel"])
+	var dl := Vector2(x, z).distance_to(lake_c)
+	var lr := lake_radius_at(x, z)
+	if dl < lr * 0.98:
+		if terrain_h < lake_lvl - 0.15:
+			return lake_lvl
+		return -INF
 	for river in rivers:
 		if StringName(river["tipo"]) == &"magma":
 			continue
 		var near := _nearest_river(x, z, river)
-		if near["dist"] < float(river["largura"]) * 0.5:
-			return near["level"] - 1.2
-	if _sample_heights(x, z) < 0.0:
+		if float(near["dist"]) < float(river["largura"]) * 0.56:
+			var sy := river_surface_y(x, z, float(near["level"]), float(river["profundidade"]), false)
+			if terrain_h < sy - 0.1:
+				return sy
+	if terrain_h < 0.0:
 		return 0.0
 	return -INF
 
@@ -871,8 +899,7 @@ func build_map_image() -> Image:
 	var z_exag := 2.6
 	var lake_center: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
 	var lake_rad: float = float(lake.get("raio", 420.0))
-	var lake_rad_vis := lake_rad * 0.94
-	var lake_rad_shore := lake_rad * 1.02
+	var lake_rad_shore := lake_rad * 1.16
 
 	var draco_idx := -1
 	for k in config.biomes.size():
@@ -893,12 +920,14 @@ func build_map_image() -> Image:
 			var h := _heights[idx]
 			var c: Color
 
-			# Lago Central (Aethra): gradiente turquesa -> azul profundo com margem suave.
+			# Lago Central (Aethra): margem orgânica + preserva a Ilha Central emersa.
 			var dl := Vector2(wx, wz).distance_to(lake_center)
-			if dl < lake_rad_vis and h < float(lake.get("nivel", 2.0)) + 0.5:
-				var lt := clampf(1.0 - dl / maxf(lake_rad_vis, 1.0), 0.0, 1.0)
+			var lr_local := lake_radius_at(wx, wz)
+			var lake_lvl: float = float(lake.get("nivel", 2.0))
+			if dl < lr_local and h < lake_lvl - 0.15:
+				var lt := clampf(1.0 - dl / maxf(lr_local, 1.0), 0.0, 1.0)
 				c = Color("#4da1bd").lerp(Color("#1b5c82"), pow(lt, 0.75))
-				if dl > lake_rad_vis - step * 1.35:
+				if dl > lr_local - step * 1.4 or (dl > 54.0 and dl < 76.0):
 					c = c.lerp(Color("#89c9d4"), 0.35)
 				img.set_pixel(i, j, c)
 				continue
@@ -982,26 +1011,30 @@ func build_map_image() -> Image:
 	for road in roads:
 		_draw_map_polyline(img, road["pontos"], Color("#3c2e1c"), 1.65, 0.58)
 		_draw_map_polyline(img, road["pontos"], Color("#dec28c"), 0.95, 0.95)
-	# Rios (margem escura + curso d'água/magma vibrante).
+	# Rios (margem escura + curso d'água/magma vibrante, sem riscar por cima da Ilha Central).
 	for river in rivers:
 		var is_mag := StringName(river["tipo"]) == &"magma"
 		var border_col := Color("#5c1c08") if is_mag else Color("#144666")
 		var rcol := Color("#ff6a22") if is_mag else Color("#3aa2d6")
-		_draw_map_polyline(img, river["pontos"], border_col, 2.45, 0.72)
-		_draw_map_polyline(img, river["pontos"], rcol, 1.75, 0.96)
+		_draw_map_polyline(img, river["pontos"], border_col, 2.45, 0.72, not is_mag)
+		_draw_map_polyline(img, river["pontos"], rcol, 1.75, 0.96, not is_mag)
 	img.generate_mipmaps()
 	return img
 
 func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color,
-		radius: float, alpha: float = 1.0) -> void:
+		radius: float, alpha: float = 1.0, skip_lake_interior: bool = false) -> void:
 	var r_ceil := ceili(radius)
 	var r2 := radius * radius
+	var lake_c: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lake_skip_r := float(lake.get("raio", 420.0)) * 0.88
 	for i in range(pts.size() - 1):
 		var a := pts[i]
 		var b := pts[i + 1]
 		var steps := maxi(int(a.distance_to(b) / (step * 0.45)), 2)
 		for s in steps + 1:
 			var p := a.lerp(b, float(s) / float(steps))
+			if skip_lake_interior and p.distance_to(lake_c) < lake_skip_r:
+				continue
 			var px := int(round((p.x - origin.x) / step))
 			var py := int(round((p.y - origin.y) / step))
 			for dy in range(-r_ceil, r_ceil + 1):

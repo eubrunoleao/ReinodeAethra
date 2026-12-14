@@ -13,6 +13,7 @@ var _captured := false
 
 func _ready() -> void:
 	top_level = false
+	far = 9500.0
 	rotation = Vector3(_pitch, _yaw, 0.0)
 
 func _unhandled_input(event: InputEvent) -> void:

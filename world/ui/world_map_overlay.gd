@@ -491,9 +491,13 @@ func _add_landmark_markers() -> void:
 	var lake_c: Vector2 = world_map.lake.get("centro", Vector2(0.0, -150.0))
 	var lake_r: float = float(world_map.lake.get("raio", 420.0))
 	_add_poi_marker(
+		lake_c, "Ilha de Aethra",
+		"Santuário da Convergência · Ponto Neutro das 6 Raças\nClique para marcar destino",
+		"❖", Color(0.55, 0.96, 1.0), "landmarks", 13, 1.45)
+	_add_poi_marker(
 		Vector2(lake_c.x - lake_r - 10.0, lake_c.y), "Cais de Aethra",
 		"Porto Neutro do Lago Central\nClique para marcar destino",
-		"⚓", Color(0.68, 0.90, 1.0), "landmarks", 12, 1.65)
+		"⚓", Color(0.68, 0.90, 1.0), "landmarks", 12, 1.85)
 	for sh in WORLD_POIS.shrines():
 		_add_poi_marker(
 			sh["pos"], String(sh["nome"]),

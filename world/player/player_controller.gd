@@ -83,6 +83,7 @@ func _ready() -> void:
 	add_child(_spring)
 	_cam = Camera3D.new()
 	_cam.near = 0.12
+	_cam.far = 9500.0
 	_cam.current = true
 	_spring.add_child(_cam)
 	_spring.rotation = Vector3(_pitch, _yaw, 0.0)

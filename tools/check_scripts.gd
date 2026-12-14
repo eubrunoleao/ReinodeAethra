@@ -9,6 +9,7 @@ const FILES := [
 	"res://world/core/world_map.gd",
 	"res://world/core/chunk_manager.gd",
 	"res://world/core/waterways_builder.gd",
+	"res://world/core/world_horizon.gd",
 	"res://world/core/world_atmosphere.gd",
 	"res://world/core/world_landmarks.gd",
 	"res://world/core/destructible_bridge.gd",

@@ -7,6 +7,7 @@ extends Node3D
 const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
 const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
 const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
+const WorldHorizonScript := preload("res://world/core/world_horizon.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
@@ -24,6 +25,8 @@ var config: WorldConfig
 var world_map: WorldMap
 var chunk_manager: ChunkManager
 var settlement_streamer: SettlementStreamer
+var waterways_builder: WaterwaysBuilder
+var world_horizon
 var world_atmosphere
 var world_landmarks
 var world_pois
@@ -49,8 +52,10 @@ var pause_menu
 
 var _terrain_mat: ShaderMaterial
 var _water_mat: ShaderMaterial
+var _ocean_far_mat: ShaderMaterial
 var _swamp_mat: ShaderMaterial
 var _magma_mat: ShaderMaterial
+var _ocean_near: MeshInstance3D
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _sky_mat: ShaderMaterial
@@ -86,6 +91,12 @@ func _ready() -> void:
 			"radius": 16.0,
 			"clear_radius": 13.0,
 		})
+	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
+	world_map.flat_zones.append({
+		"center": Vector2(0.0, -150.0),
+		"radius": 28.0,
+		"clear_radius": 28.0,
+	})
 	var t0 := Time.get_ticks_msec()
 	if world_map.load_cache():
 		print("AETHRA: mapa carregado do cache em %d ms" % (Time.get_ticks_msec() - t0))
@@ -95,6 +106,7 @@ func _ready() -> void:
 		print("AETHRA: mapa gerado em %d ms" % (Time.get_ticks_msec() - t0))
 	_build_camera()
 	_build_streaming()
+	_build_horizon()
 	_build_waterways()
 	_build_ocean()
 	_build_settlements()
@@ -411,25 +423,48 @@ func _add_scatter(biome: StringName, entries: Array) -> void:
 			valid.append(e)
 	chunk_manager.register_scatter(biome, valid)
 
+func _build_horizon() -> void:
+	world_horizon = WorldHorizonScript.new()
+	world_horizon.name = "Horizonte"
+	add_child(world_horizon)
+	world_horizon.setup(world_map, chunk_manager, camera_rig)
+
 func _build_waterways() -> void:
-	var builder := WaterwaysBuilder.new()
-	builder.name = "Rios"
-	add_child(builder)
-	builder.setup(world_map, _water_mat, _magma_mat, _swamp_mat)
+	waterways_builder = WaterwaysBuilder.new()
+	waterways_builder.name = "Rios"
+	add_child(waterways_builder)
+	waterways_builder.setup(world_map, _water_mat, _magma_mat, _swamp_mat, camera_rig)
 
 func _build_ocean() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(18000, 18000)
-	plane.subdivide_width = 48
-	plane.subdivide_depth = 48
-	var mi := MeshInstance3D.new()
-	mi.name = "Oceano"
-	mi.mesh = plane
-	mi.material_override = _water_mat
-	mi.position.y = 0.0
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(mi)
+	# Camada próxima detalhada (2400×2400 m, células de 25 m) acompanha a câmera para ondas nítidas na costa.
+	var near_plane := PlaneMesh.new()
+	near_plane.size = Vector2(2400.0, 2400.0)
+	near_plane.subdivide_width = 96
+	near_plane.subdivide_depth = 96
+	_ocean_near = MeshInstance3D.new()
+	_ocean_near.name = "OceanoProximo"
+	_ocean_near.mesh = near_plane
+	_ocean_near.material_override = _water_mat
+	_ocean_near.position.y = 0.0
+	_ocean_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ocean_near.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(_ocean_near)
+
+	# Camada distante até o horizonte (sem deslocamento vertical para evitar z-fighting com a camada próxima).
+	_ocean_far_mat = _water_mat.duplicate() as ShaderMaterial
+	_ocean_far_mat.set_shader_parameter("wave_strength", 0.0)
+	var far_plane := PlaneMesh.new()
+	far_plane.size = Vector2(26000.0, 26000.0)
+	far_plane.subdivide_width = 16
+	far_plane.subdivide_depth = 16
+	var far_mi := MeshInstance3D.new()
+	far_mi.name = "OceanoDistante"
+	far_mi.mesh = far_plane
+	far_mi.material_override = _ocean_far_mat
+	far_mi.position.y = -0.45
+	far_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(far_mi)
 
 func _build_settlements() -> void:
 	settlement_streamer = SettlementStreamer.new()
@@ -441,7 +476,7 @@ func _build_landmarks() -> void:
 	world_landmarks = WorldLandmarksScript.new()
 	world_landmarks.name = "Marcos"
 	add_child(world_landmarks)
-	world_landmarks.setup(world_map, _magma_mat)
+	world_landmarks.setup(world_map, _magma_mat, camera_rig)
 
 func _build_pois() -> void:
 	world_pois = WorldPOIScript.new()
@@ -466,6 +501,12 @@ func _build_atmosphere() -> void:
 	world_atmosphere.name = "Atmosfera"
 	add_child(world_atmosphere)
 	world_atmosphere.setup(world_map, camera_rig, _environment, _sun, _sky_mat)
+	var all_water_mats: Array[ShaderMaterial] = []
+	if waterways_builder != null:
+		all_water_mats.append_array(waterways_builder.water_materials)
+	if _ocean_far_mat != null and not all_water_mats.has(_ocean_far_mat):
+		all_water_mats.append(_ocean_far_mat)
+	world_atmosphere.set_water_materials(all_water_mats)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -543,6 +584,9 @@ func _process(delta: float) -> void:
 		return
 	var p := camera_rig.global_position
 	AssetLoader.update_wind_actor(p)
+	if _ocean_near != null:
+		_ocean_near.position.x = floorf(p.x / 25.0) * 25.0
+		_ocean_near.position.z = floorf(p.z / 25.0) * 25.0
 	var biome := world_map.get_biome_id(p.x, p.z)
 	var biome_nome := "?"
 	for b in config.biomes:
