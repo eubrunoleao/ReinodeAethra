@@ -534,6 +534,17 @@ func _update_night_lights(night: float) -> void:
 			lt.light_energy = energy
 			lt.visible = energy > 0.04
 
+	# Janelas acesas das casas nas cidades ao anoitecer / tempestades escuras.
+	var win_energy := lerpf(0.0, 2.25, smoothstep(0.18, 0.60, darkness))
+	for node in get_tree().get_nodes_in_group("night_window"):
+		if not is_instance_valid(node):
+			continue
+		var mats = node.get_meta("night_mats", [])
+		if mats is Array:
+			for m in mats:
+				if m is StandardMaterial3D:
+					(m as StandardMaterial3D).emission_energy_multiplier = win_energy
+
 # --- Consultas públicas de estado --------------------------------------------
 
 func is_snow_biome() -> bool:

@@ -13,6 +13,8 @@ const FILES := [
 	"res://world/core/world_atmosphere.gd",
 	"res://world/core/world_audio.gd",
 	"res://world/core/world_landmarks.gd",
+	"res://world/core/world_caravans.gd",
+	"res://world/core/lake_ferry.gd",
 	"res://world/core/destructible_bridge.gd",
 	"res://world/core/world_pois.gd",
 	"res://world/core/world_enemies.gd",

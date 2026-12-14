@@ -10,6 +10,8 @@ const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
 const WorldAudioScript := preload("res://world/core/world_audio.gd")
 const WorldHorizonScript := preload("res://world/core/world_horizon.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
+const WorldCaravansScript := preload("res://world/core/world_caravans.gd")
+const LakeFerryScript := preload("res://world/core/lake_ferry.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -31,6 +33,8 @@ var world_horizon
 var world_atmosphere
 var world_audio
 var world_landmarks
+var world_caravans
+var lake_ferry
 var world_pois
 var world_enemies
 var world_fauna
@@ -113,6 +117,8 @@ func _ready() -> void:
 	_build_ocean()
 	_build_settlements()
 	_build_landmarks()
+	_build_caravans()
+	_build_lake_ferry()
 	_build_pois()
 	_build_enemies()
 	_build_fauna()
@@ -272,6 +278,8 @@ func _build_streaming() -> void:
 	add_child(chunk_manager)
 	chunk_manager.setup(world_map, config, camera_rig, _terrain_mat)
 	_register_scatter()
+	# Garante colisão sólida imediata sob o ponto inicial antes do WorkerThreadPool preencher o resto.
+	chunk_manager.ensure_chunk_loaded(start_position.x, start_position.z)
 
 func _register_scatter() -> void:
 	var nature := "res://assets/packs/nature_stylized/glTF/"
@@ -481,6 +489,21 @@ func _build_landmarks() -> void:
 	add_child(world_landmarks)
 	world_landmarks.setup(world_map, _magma_mat, camera_rig)
 
+func _build_caravans() -> void:
+	world_caravans = WorldCaravansScript.new()
+	world_caravans.name = "Caravanas"
+	add_child(world_caravans)
+	world_caravans.setup(world_map, camera_rig)
+
+func _build_lake_ferry() -> void:
+	if world_landmarks == null:
+		return
+	lake_ferry = LakeFerryScript.new()
+	lake_ferry.name = "BalsaLago"
+	add_child(lake_ferry)
+	lake_ferry.setup(camera_rig, chunk_manager, world_landmarks.ferry_stops)
+	lake_ferry.ferry_traveled.connect(func(dest_name: String): _show_toast("Travessia de balsa: " + dest_name))
+
 func _build_pois() -> void:
 	world_pois = WorldPOIScript.new()
 	world_pois.name = "PontosDeInteresse"
@@ -638,6 +661,8 @@ func _on_bridge_state_changed(bridge_id: String, broken: bool) -> void:
 		map_overlay.set_bridge_broken(bridge_id, broken)
 	if hud_extras != null and hud_extras.has_method("set_bridge_broken"):
 		hud_extras.set_bridge_broken(bridge_id, broken)
+	if world_caravans != null and world_caravans.has_method("set_bridge_broken"):
+		world_caravans.set_bridge_broken(bridge_id, broken)
 
 ## Viagem rápida para a Waystone de uma capital a partir do mapamundi.
 func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:

@@ -19,6 +19,7 @@ var world_map: WorldMap
 var magma_material: Material
 var viewer: Node3D
 var bridges: Array = []
+var ferry_stops: Array[Dictionary] = []
 var _parts_cache: Dictionary = {}
 var _wyvern_mmi: MultiMeshInstance3D
 var _wyverns: Array[Dictionary] = []
@@ -138,10 +139,10 @@ func _build_central_lake_dock() -> void:
 	add_child(root)
 
 	var dock_specs := [
-		{"nome": "Cais Oeste", "dir": Vector2(-1.0, 0.0), "color": Color(1.0, 0.85, 0.55)},
-		{"nome": "Cais Norte", "dir": Vector2(0.0, -1.0), "color": Color(0.45, 0.96, 0.82)},
-		{"nome": "Cais Leste", "dir": Vector2(1.0, 0.0),  "color": Color(1.0, 0.72, 0.35)},
-		{"nome": "Cais Sul",   "dir": Vector2(0.70, 0.71).normalized(), "color": Color(1.0, 0.52, 0.24)},
+		{"id": "cais_oeste", "nome": "Cais Oeste", "regiao": "Estrada Real · Asmeridios", "dir": Vector2(-1.0, 0.0), "color": Color(1.0, 0.85, 0.55)},
+		{"id": "cais_norte", "nome": "Cais Norte", "regiao": "Via Élfica · Elysiania",   "dir": Vector2(0.0, -1.0), "color": Color(0.45, 0.96, 0.82)},
+		{"id": "cais_leste", "nome": "Cais Leste", "regiao": "Cordilheira · Eldros",     "dir": Vector2(1.0, 0.0),  "color": Color(1.0, 0.72, 0.35)},
+		{"id": "cais_sul",   "nome": "Cais Sul",   "regiao": "Cinzas · Forte de Ragnar", "dir": Vector2(0.70, 0.71).normalized(), "color": Color(1.0, 0.52, 0.24)},
 	]
 
 	for spec in dock_specs:
@@ -205,6 +206,25 @@ func _build_central_lake_dock() -> void:
 		lantern.set_meta("flicker", 0.05)
 		lantern.add_to_group("night_light")
 		root.add_child(lantern)
+
+		var dock_board := dock_origin + fwd3 * (pier_len - 5.0)
+		ferry_stops.append({
+			"id": String(spec["id"]),
+			"nome": String(spec["nome"]),
+			"regiao": String(spec["regiao"]),
+			"pos": Vector3(dock_board.x, dock_y + 0.15, dock_board.z),
+			"color": spec["color"] as Color,
+		})
+		var dlbl := Label3D.new()
+		dlbl.text = "⚓ %s · Balsa [E]" % String(spec["nome"])
+		dlbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		dlbl.font_size = 22
+		dlbl.pixel_size = 0.008
+		dlbl.outline_size = 5
+		dlbl.modulate = (spec["color"] as Color).lightened(0.25)
+		dlbl.position = tip + Vector3(0.0, 0.85, 0.0)
+		dlbl.visibility_range_end = 55.0
+		root.add_child(dlbl)
 
 	_batch_static(root, placements)
 	_build_colliders(root, colliders)
@@ -338,6 +358,24 @@ func _build_central_lake_island() -> void:
 	add_child(pier_root)
 	_batch_static(pier_root, placements)
 	_build_colliders(pier_root, col_list)
+
+	ferry_stops.append({
+		"id": "ilha_central",
+		"nome": "Ilha de Aethra",
+		"regiao": "Santuário da Convergência",
+		"pos": Vector3(pier_start_x - 10.0, pier_y + 0.15, center.y - 0.5),
+		"color": Color(0.55, 0.96, 1.0),
+	})
+	var plbl := Label3D.new()
+	plbl.text = "⚓ Ilha de Aethra · Balsa [E]"
+	plbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	plbl.font_size = 22
+	plbl.pixel_size = 0.008
+	plbl.outline_size = 5
+	plbl.modulate = Color(0.74, 0.96, 1.0)
+	plbl.position = Vector3(pier_start_x - 14.0, pier_y + 3.2, center.y - 0.5)
+	plbl.visibility_range_end = 55.0
+	pier_root.add_child(plbl)
 
 	var lbl := Label3D.new()
 	lbl.text = "Santuário da Convergência · Ilha de Aethra"

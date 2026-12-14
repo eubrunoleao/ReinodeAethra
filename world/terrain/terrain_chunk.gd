@@ -1,6 +1,9 @@
 class_name TerrainChunk
 extends Node3D
-## Um chunk de terreno (128 m) com malha por LOD e colisão HeightMapShape3D.
+## Um chunk de terreno (128 m) com malha indexada por LOD, colisão HeightMapShape3D
+## e vegetação MultiMesh. Toda a geração pesada de vértices, colisão e scatter roda
+## em `compute_chunk_data()` (100% thread-safe para WorkerThreadPool) e só o commit
+## leve roda na thread principal via `apply_baked_data()`.
 
 var coord: Vector2i = Vector2i.ZERO
 var lod: int = 0
@@ -37,56 +40,98 @@ func setup(p_coord: Vector2i, p_map: WorldMap, p_config: WorldConfig, p_material
 func set_lod(p_lod: int) -> void:
 	lod = clampi(p_lod, 0, LOD_SEGMENTS.size() - 1)
 	if lod != _built_lod:
-		rebuild()
+		var data := compute_chunk_data(coord, lod, world_map, config, false, "", [], false, false)
+		apply_baked_data(data, false)
 
-func rebuild() -> void:
-	var segs: int = LOD_SEGMENTS[lod]
-	var mesh := _build_mesh(segs)
-	_mesh_instance.mesh = mesh
-	_mesh_instance.material_override = material
-	# Sem dither fade por pixel: mantém o terreno no passe opaco mais rápido da GPU.
-	_mesh_instance.visibility_range_end = 0.0
-	_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
-	_mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_build_collision()
-	_built_lod = lod
+## Aplica na thread principal os arrays pré-calculados pelo WorkerThreadPool (ou síncronos).
+func apply_baked_data(data: Dictionary, update_scatter: bool = true) -> void:
+	var target_lod := clampi(int(data["lod"]), 0, LOD_SEGMENTS.size() - 1)
+	lod = target_lod
+	if target_lod != _built_lod:
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data["arrays"] as Array)
+		_mesh_instance.mesh = mesh
+		_mesh_instance.material_override = material
+		# Sem dither fade por pixel: mantém o terreno no passe opaco mais rápido da GPU.
+		_mesh_instance.visibility_range_end = 0.0
+		_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		_mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-func _build_mesh(segs: int) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var size := config.chunk_size
-	var origin_x := coord.x * size
-	var origin_z := coord.y * size
-	var cell := size / float(segs)
+		var col_segs: int = int(data.get("col_segs", 0))
+		if col_segs > 0:
+			var col_data: PackedFloat32Array = data["col_data"]
+			var cell := config.chunk_size / float(col_segs)
+			var shape := HeightMapShape3D.new()
+			shape.map_width = col_segs + 1
+			shape.map_depth = col_segs + 1
+			shape.map_data = col_data
+			_collision.shape = shape
+			_collision.position = Vector3(config.chunk_size * 0.5, 0.0, config.chunk_size * 0.5)
+			_collision.scale = Vector3(cell, 1.0, cell)
+		else:
+			_collision.shape = null
+		_built_lod = target_lod
 
-	# Grade estendida (segs + 3) com anel de 1 amostra ao redor:
-	# calcula normais suaves e contínuas entre chunks sem reamostrar 5x por vértice (~4,5x mais rápido).
+	if not update_scatter:
+		return
+	var sig: String = String(data.get("scatter_sig", ""))
+	if sig == "":
+		_scatter_signature = ""
+		clear_scatter()
+		return
+	if sig == _scatter_signature:
+		return
+	_scatter_signature = sig
+	var groups: Array = data.get("scatter_groups", [])
+	var solids: Array = data.get("scatter_solids", [])
+	_apply_precomputed_scatter(groups, solids)
+
+## Cálculo 100% thread-safe (sem tocar em SceneTree/Nodes/Servers):
+## gera arrays diretos para ArrayMesh (com saias anti-rachadura), mapa de altura
+## da colisão e instâncias de vegetação agrupadas por espécie.
+static func compute_chunk_data(p_coord: Vector2i, p_lod: int, p_map: WorldMap, p_config: WorldConfig,
+		do_scatter: bool, scatter_sig: String, scatter_specs: Array[Dictionary],
+		multi_biome: bool, near_settlement: bool) -> Dictionary:
+	var clamped_lod := clampi(p_lod, 0, LOD_SEGMENTS.size() - 1)
+	var segs: int = LOD_SEGMENTS[clamped_lod]
+	var chunk_sz := p_config.chunk_size
+	var origin_x := float(p_coord.x) * chunk_sz
+	var origin_z := float(p_coord.y) * chunk_sz
+	var cell := chunk_sz / float(segs)
+
+	# 1. Grade estendida (segs + 3) com anel de 1 amostra ao redor para normais contínuas entre chunks.
 	var p_stride := segs + 3
 	var padded := PackedFloat32Array()
 	padded.resize(p_stride * p_stride)
-	var fast_lod := lod >= 2
+	var fast_lod := clamped_lod >= 2
 	for pj in p_stride:
 		var wz := origin_z + float(pj - 1) * cell
 		var row_off := pj * p_stride
 		for pi in p_stride:
 			var wx := origin_x + float(pi - 1) * cell
-			padded[row_off + pi] = world_map.get_height_fast(wx, wz) if fast_lod else world_map.get_height(wx, wz)
+			padded[row_off + pi] = p_map.get_height_fast(wx, wz) if fast_lod else p_map.get_height(wx, wz)
 
 	var stride := segs + 1
-	var heights := PackedFloat32Array()
+	var grid_verts := stride * stride
+	var skirt_verts := stride * 4
+	var total_verts := grid_verts + skirt_verts
+
+	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
 	var uvs := PackedVector2Array()
 	var uv2s := PackedVector2Array()
-	heights.resize(stride * stride)
-	normals.resize(stride * stride)
-	colors.resize(stride * stride)
-	uvs.resize(stride * stride)
-	uv2s.resize(stride * stride)
+	verts.resize(total_verts)
+	normals.resize(total_verts)
+	colors.resize(total_verts)
+	uvs.resize(total_verts)
+	uv2s.resize(total_verts)
+
 	var two_cell := 2.0 * cell
 	for j in stride:
 		var wz := origin_z + float(j) * cell
+		var z_local := float(j) * cell
 		var pj := j + 1
 		var p_row := pj * p_stride
 		var row := j * stride
@@ -95,147 +140,233 @@ func _build_mesh(segs: int) -> ArrayMesh:
 			var pi := i + 1
 			var idx := row + i
 			var h := padded[p_row + pi]
-			heights[idx] = h
+			verts[idx] = Vector3(float(i) * cell, h, z_local)
 			var hx := padded[p_row + pi + 1] - padded[p_row + pi - 1]
 			var hz := padded[(pj + 1) * p_stride + pi] - padded[(pj - 1) * p_stride + pi]
 			var n := Vector3(-hx, two_cell, -hz).normalized()
 			normals[idx] = n
 			var slope := clampf((1.0 - n.y) * 2.2, 0.0, 1.0)
-			world_map.sample_terrain_vertex(wx, wz, h, slope, colors, uvs, uv2s, idx)
+			p_map.sample_terrain_vertex(wx, wz, h, slope, colors, uvs, uv2s, idx)
 
-	for j in segs:
-		for i in segs:
-			var idx := j * stride + i
-			var x0 := float(i) * cell
-			var z0 := float(j) * cell
-			var x1 := x0 + cell
-			var z1 := z0 + cell
-			var i00 := idx
-			var i10 := idx + 1
-			var i01 := idx + stride
-			var i11 := idx + stride + 1
-			var a := Vector3(x0, heights[i00], z0)
-			var b := Vector3(x1, heights[i10], z0)
-			var c := Vector3(x1, heights[i11], z1)
-			var d := Vector3(x0, heights[i01], z1)
-			_emit_vertex(st, a, normals[i00], colors[i00], uvs[i00], uv2s[i00])
-			_emit_vertex(st, b, normals[i10], colors[i10], uvs[i10], uv2s[i10])
-			_emit_vertex(st, c, normals[i11], colors[i11], uvs[i11], uv2s[i11])
-			_emit_vertex(st, a, normals[i00], colors[i00], uvs[i00], uv2s[i00])
-			_emit_vertex(st, c, normals[i11], colors[i11], uvs[i11], uv2s[i11])
-			_emit_vertex(st, d, normals[i01], colors[i01], uvs[i01], uv2s[i01])
-
-	# Saias (skirts) nas 4 bordas: eliminam rachaduras T-junction entre chunks de LODs diferentes.
+	# Vértices inferiores das 4 saias (skirts) para eliminar frestas T-junction entre LODs.
 	var skirt_drop := 12.0
-	for i in segs:
-		var x0 := float(i) * cell
-		var x1 := x0 + cell
-		var n0 := i
-		var n1 := i + 1
-		_add_skirt_quad(st, Vector3(x1, heights[n1], 0.0), Vector3(x0, heights[n0], 0.0),
-			normals[n1], normals[n0], colors[n1], colors[n0], uvs[n1], uvs[n0], uv2s[n1], uv2s[n0], skirt_drop)
-		var s0 := segs * stride + i
-		var s1 := s0 + 1
-		_add_skirt_quad(st, Vector3(x0, heights[s0], size), Vector3(x1, heights[s1], size),
-			normals[s0], normals[s1], colors[s0], colors[s1], uvs[s0], uvs[s1], uv2s[s0], uv2s[s1], skirt_drop)
+	var base_n := grid_verts
+	var base_s := base_n + stride
+	var base_w := base_s + stride
+	var base_e := base_w + stride
+	for i in stride:
+		var ni := i
+		verts[base_n + i] = verts[ni] - Vector3(0.0, skirt_drop, 0.0)
+		normals[base_n + i] = normals[ni]; colors[base_n + i] = colors[ni]
+		uvs[base_n + i] = uvs[ni]; uv2s[base_n + i] = uv2s[ni]
+
+		var si := segs * stride + i
+		verts[base_s + i] = verts[si] - Vector3(0.0, skirt_drop, 0.0)
+		normals[base_s + i] = normals[si]; colors[base_s + i] = colors[si]
+		uvs[base_s + i] = uvs[si]; uv2s[base_s + i] = uv2s[si]
+	for j in stride:
+		var wi := j * stride
+		verts[base_w + j] = verts[wi] - Vector3(0.0, skirt_drop, 0.0)
+		normals[base_w + j] = normals[wi]; colors[base_w + j] = colors[wi]
+		uvs[base_w + j] = uvs[wi]; uv2s[base_w + j] = uv2s[wi]
+
+		var ei := j * stride + segs
+		verts[base_e + j] = verts[ei] - Vector3(0.0, skirt_drop, 0.0)
+		normals[base_e + j] = normals[ei]; colors[base_e + j] = colors[ei]
+		uvs[base_e + j] = uvs[ei]; uv2s[base_e + j] = uv2s[ei]
+
+	# Índices da malha principal + 4 saias.
+	var indices := PackedInt32Array()
+	indices.resize((segs * segs + segs * 4) * 6)
+	var cursor := 0
 	for j in segs:
-		var z0 := float(j) * cell
-		var z1 := z0 + cell
-		var w0 := j * stride
-		var w1 := (j + 1) * stride
-		_add_skirt_quad(st, Vector3(0.0, heights[w0], z0), Vector3(0.0, heights[w1], z1),
-			normals[w0], normals[w1], colors[w0], colors[w1], uvs[w0], uvs[w1], uv2s[w0], uv2s[w1], skirt_drop)
-		var e0 := j * stride + segs
-		var e1 := (j + 1) * stride + segs
-		_add_skirt_quad(st, Vector3(size, heights[e1], z1), Vector3(size, heights[e0], z0),
-			normals[e1], normals[e0], colors[e1], colors[e0], uvs[e1], uvs[e0], uv2s[e1], uv2s[e0], skirt_drop)
+		var row := j * stride
+		for i in segs:
+			var i00 := row + i
+			var i10 := i00 + 1
+			var i01 := i00 + stride
+			var i11 := i01 + 1
+			indices[cursor] = i00; indices[cursor + 1] = i10; indices[cursor + 2] = i11
+			indices[cursor + 3] = i00; indices[cursor + 4] = i11; indices[cursor + 5] = i01
+			cursor += 6
+	for i in segs:
+		var n0 := i; var n1 := i + 1
+		var bn0 := base_n + i; var bn1 := base_n + i + 1
+		indices[cursor] = n1; indices[cursor + 1] = n0; indices[cursor + 2] = bn0
+		indices[cursor + 3] = n1; indices[cursor + 4] = bn0; indices[cursor + 5] = bn1
+		cursor += 6
 
-	st.index()
-	return st.commit()
+		var s0 := segs * stride + i; var s1 := s0 + 1
+		var bs0 := base_s + i; var bs1 := base_s + i + 1
+		indices[cursor] = s0; indices[cursor + 1] = s1; indices[cursor + 2] = bs1
+		indices[cursor + 3] = s0; indices[cursor + 4] = bs1; indices[cursor + 5] = bs0
+		cursor += 6
+	for j in segs:
+		var w0 := j * stride; var w1 := w0 + stride
+		var bw0 := base_w + j; var bw1 := base_w + j + 1
+		indices[cursor] = w0; indices[cursor + 1] = w1; indices[cursor + 2] = bw1
+		indices[cursor + 3] = w0; indices[cursor + 4] = bw1; indices[cursor + 5] = bw0
+		cursor += 6
 
-func _emit_vertex(st: SurfaceTool, v: Vector3, n: Vector3, c: Color, uv: Vector2, uv2: Vector2) -> void:
-	st.set_normal(n)
-	st.set_color(c)
-	st.set_uv(uv)
-	st.set_uv2(uv2)
-	st.add_vertex(v)
+		var e0 := j * stride + segs; var e1 := e0 + stride
+		var be0 := base_e + j; var be1 := base_e + j + 1
+		indices[cursor] = e1; indices[cursor + 1] = e0; indices[cursor + 2] = be0
+		indices[cursor + 3] = e1; indices[cursor + 4] = be0; indices[cursor + 5] = be1
+		cursor += 6
 
-func _add_skirt_quad(st: SurfaceTool, p0: Vector3, p1: Vector3,
-		n0: Vector3, n1: Vector3, c0: Color, c1: Color,
-		uv0: Vector2, uv1: Vector2, uv2_0: Vector2, uv2_1: Vector2, drop: float) -> void:
-	var b0 := Vector3(p0.x, p0.y - drop, p0.z)
-	var b1 := Vector3(p1.x, p1.y - drop, p1.z)
-	_emit_vertex(st, p0, n0, c0, uv0, uv2_0)
-	_emit_vertex(st, p1, n1, c1, uv1, uv2_1)
-	_emit_vertex(st, b1, n1, c1, uv1, uv2_1)
-	_emit_vertex(st, p0, n0, c0, uv0, uv2_0)
-	_emit_vertex(st, b1, n1, c1, uv1, uv2_1)
-	_emit_vertex(st, b0, n0, c0, uv0, uv2_0)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
+	arrays[Mesh.ARRAY_INDEX] = indices
 
-func _build_collision() -> void:
-	# Colisão só onde o jogador pode chegar (chunks próximos), em resolução
-	# menor que a visual: economiza memória e custo de física.
-	if lod > 1:
-		_collision.shape = null
-		return
-	var segs := 32 if lod == 0 else 16
-	var size := config.chunk_size
-	var data := PackedFloat32Array()
-	data.resize((segs + 1) * (segs + 1))
-	var cell := size / float(segs)
-	var origin_x := coord.x * size
-	var origin_z := coord.y * size
-	for j in segs + 1:
-		for i in segs + 1:
-			data[j * (segs + 1) + i] = world_map.get_height(origin_x + i * cell, origin_z + j * cell)
-	var shape := HeightMapShape3D.new()
-	shape.map_width = segs + 1
-	shape.map_depth = segs + 1
-	shape.map_data = data
-	_collision.shape = shape
-	_collision.position = Vector3(size * 0.5, 0.0, size * 0.5)
-	_collision.scale = Vector3(cell, 1.0, cell)
+	# 2. Grade de colisão HeightMapShape3D (somente LOD 0 e 1).
+	var col_segs := 0
+	var col_data := PackedFloat32Array()
+	if clamped_lod <= 1:
+		col_segs = 32 if clamped_lod == 0 else 16
+		var cstride := col_segs + 1
+		col_data.resize(cstride * cstride)
+		if col_segs == segs:
+			for k in grid_verts:
+				col_data[k] = verts[k].y
+		else:
+			var ccell := chunk_sz / float(col_segs)
+			for cj in cstride:
+				var wz := origin_z + float(cj) * ccell
+				var crow := cj * cstride
+				for ci in cstride:
+					col_data[crow + ci] = p_map.get_height(origin_x + float(ci) * ccell, wz)
 
-## Agrupa as instâncias por malha e cria MultiMesh (1 draw call por vegetação).
-func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
-	if signature == _scatter_signature:
-		return
-	_scatter_signature = signature
+	# 3. Scatter de vegetação e rochas (pré-calculado em paralelo fora da main thread).
+	var scatter_groups: Array[Dictionary] = []
+	var scatter_solids: Array[Dictionary] = []
+	if do_scatter and not scatter_specs.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(Vector3i(p_coord.x, p_coord.y, p_config.world_seed))
+		for spec in scatter_specs:
+			var biome_id: StringName = spec["biome_id"]
+			var mesh: Mesh = spec["mesh"]
+			var local_xf: Transform3D = spec["local_xf"]
+			var count: int = int(spec["count"])
+			var align_k: float = float(spec["align_k"])
+			var sink_k: float = float(spec["sink_k"])
+			var cluster_min: float = float(spec["cluster_min"])
+			var cluster_max: float = float(spec["cluster_max"])
+			var min_h: float = float(spec["min_h"])
+			var max_h: float = float(spec["max_h"])
+			var max_slope: float = float(spec["max_slope"])
+			var min_s: float = float(spec["min_s"])
+			var max_s: float = float(spec["max_s"])
+			var cast_sh: bool = bool(spec["shadow"])
+			var vis_end: float = float(spec["vis_end"])
+			var do_col: bool = bool(spec["collide"])
+			var col_type: String = String(spec["collider_type"])
+			var col_r: float = float(spec["collider_radius"])
+			var col_h: float = float(spec["collider_height"])
+			var col_size: Vector3 = spec["collider_size"]
+			var col_offset: Vector3 = spec["collider_offset"]
+			var xfs: Array[Transform3D] = []
+
+			for i in count:
+				var lx := rng.randf() * chunk_sz
+				var lz := rng.randf() * chunk_sz
+				var wx := origin_x + lx
+				var wz := origin_z + lz
+				if multi_biome:
+					var bw := p_map.get_biome_weight(wx, wz, biome_id)
+					if bw < 0.08 or rng.randf() > bw:
+						continue
+				if near_settlement and p_map.is_in_settlement(wx, wz):
+					continue
+				if p_map.is_on_road(wx, wz, 2.5):
+					continue
+				if cluster_min > 0.0 or cluster_max < 1.0:
+					var gd := p_map.get_grove_density(wx, wz)
+					if gd < cluster_min or gd > cluster_max:
+						continue
+				var h := p_map.get_height(wx, wz)
+				if h < min_h or h > max_h:
+					continue
+				var nrm := _sample_normal(p_map, wx, wz)
+				var slope := clampf(sqrt(maxf(1.0 - nrm.y * nrm.y, 0.0)) / maxf(nrm.y, 0.05), 0.0, 1.0)
+				if slope > max_slope:
+					continue
+				var s := rng.randf_range(min_s, max_s)
+				var yaw := rng.randf() * TAU
+				var up_vec := Vector3.UP.lerp(nrm, align_k).normalized()
+				var xf_basis := _aligned_basis(up_vec, yaw, Vector3(s, s, s))
+				var y_pos := h - slope * sink_k * s
+				var xf := Transform3D(xf_basis, Vector3(lx, y_pos, lz)) * local_xf
+
+				xfs.append(xf)
+				if do_col:
+					scatter_solids.append({
+						"transform": xf,
+						"collider_type": col_type,
+						"collider_radius": col_r * s,
+						"collider_height": col_h * s,
+						"collider_size": col_size * s,
+						"collider_offset": col_offset * s,
+						"yaw": yaw,
+					})
+			if not xfs.is_empty():
+				scatter_groups.append({"mesh": mesh, "xfs": xfs, "shadow": cast_sh, "vis_end": vis_end})
+
+	return {
+		"lod": clamped_lod,
+		"arrays": arrays,
+		"col_segs": col_segs,
+		"col_data": col_data,
+		"scatter_sig": scatter_sig if do_scatter else "",
+		"scatter_groups": scatter_groups,
+		"scatter_solids": scatter_solids,
+	}
+
+static func _sample_normal(p_map: WorldMap, x: float, z: float) -> Vector3:
+	var d := 3.5
+	var hx := p_map.get_height_fast(x + d, z) - p_map.get_height_fast(x - d, z)
+	var hz := p_map.get_height_fast(x, z + d) - p_map.get_height_fast(x, z - d)
+	return Vector3(-hx, 2.0 * d, -hz).normalized()
+
+static func _aligned_basis(up_vec: Vector3, yaw: float, scale_v: Vector3) -> Basis:
+	var y_axis := up_vec.normalized()
+	var ref_fwd := Vector3(sin(yaw), 0.0, cos(yaw))
+	var x_axis := y_axis.cross(ref_fwd)
+	if x_axis.length_squared() < 0.0001:
+		x_axis = Vector3.RIGHT
+	else:
+		x_axis = x_axis.normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis).scaled_local(scale_v)
+
+func _apply_precomputed_scatter(groups: Array, solids: Array) -> void:
 	clear_scatter()
-	if placed.is_empty():
+	if groups.is_empty():
 		return
 	if _scatter_root == null:
 		_scatter_root = Node3D.new()
 		_scatter_root.name = "Vegetacao"
 		add_child(_scatter_root)
-	var groups: Dictionary = {}
-	var solids: Array[Dictionary] = []
-	for p in placed:
-		var mesh: Mesh = p["mesh"]
-		if bool(p.get("collide", false)):
-			solids.append(p)
-		if not groups.has(mesh):
-			groups[mesh] = {
-				"xfs": [],
-				"shadow": bool(p.get("shadow", true)),
-				"vis_end": float(p.get("vis_end", 680.0)),
-			}
-		groups[mesh]["xfs"].append(p["transform"])
-	for mesh in groups:
-		var group: Dictionary = groups[mesh]
+	for g_any in groups:
+		var group: Dictionary = g_any
 		var transforms: Array = group["xfs"]
+		if transforms.is_empty():
+			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
+		mm.mesh = group["mesh"] as Mesh
 		mm.instance_count = transforms.size()
 		for i in transforms.size():
-			mm.set_instance_transform(i, transforms[i])
+			mm.set_instance_transform(i, transforms[i] as Transform3D)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if group["shadow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(group["shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		var vend: float = float(group["vis_end"])
-		mmi.visibility_range_end = vend
+		mmi.visibility_range_end = float(group["vis_end"])
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_scatter_root.add_child(mmi)
 		_scatter_nodes.append(mmi)
@@ -243,12 +374,13 @@ func apply_scatter(placed: Array[Dictionary], signature: String) -> void:
 
 ## Troncos (cilindro no raio real do tronco) e rochas (caixa rotacionada no AABB real);
 ## arbustos, grama e flores continuam atravessáveis.
-func _apply_scatter_collision(solids: Array[Dictionary]) -> void:
+func _apply_scatter_collision(solids: Array) -> void:
 	if solids.is_empty():
 		return
 	var body := StaticBody3D.new()
 	body.name = "ColisaoVegetacao"
-	for p in solids:
+	for p_any in solids:
+		var p: Dictionary = p_any
 		var shape := CollisionShape3D.new()
 		var t: Transform3D = p["transform"]
 		var yaw: float = float(p.get("yaw", 0.0))
