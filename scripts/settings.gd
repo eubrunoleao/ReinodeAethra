@@ -23,6 +23,7 @@ const ACTIONS := {
 	&"sprint": "Correr",
 	&"jog": "Trotar",
 	&"blink": "Teletransporte",
+	&"fish": "Pescar",
 	&"toggle_mount": "Montaria (Cavalo)",
 	&"toggle_wagon": "Engatar / Tirar Carroça",
 	&"attack": "Ataque",
@@ -51,6 +52,7 @@ const DEFAULT_BINDINGS := {
 	&"sprint": KEY_SHIFT,
 	&"jog": KEY_ALT,
 	&"blink": KEY_CTRL,
+	&"fish": KEY_X,
 	&"toggle_mount": KEY_H,
 	&"toggle_wagon": KEY_G,
 	&"attack": KEY_F,
@@ -64,7 +66,7 @@ const DEFAULT_BINDINGS := {
 	&"weapon_slot_2": KEY_2,
 	&"target_lock": KEY_T,
 	&"swap_weapon": KEY_R,
-	&"map": KEY_M,
+	&"map": KEY_P,
 	&"profile": KEY_Q,
 	&"inventory": KEY_I,
 	&"performance": KEY_F3,
@@ -191,6 +193,9 @@ func load_settings() -> void:
 		return
 	for action in DEFAULT_BINDINGS:
 		bindings[action] = int(cfg.get_value("bindings", String(action), DEFAULT_BINDINGS[action]))
+	# Migração: o mapa passou de M para P; a pesca saiu de P para X.
+	if int(bindings.get(&"map", KEY_P)) == KEY_M:
+		bindings[&"map"] = KEY_P
 	for action in DEFAULT_MODIFIERS:
 		binding_modifiers[action] = int(cfg.get_value("bindings", "%s_mod" % String(action), DEFAULT_MODIFIERS[action]))
 

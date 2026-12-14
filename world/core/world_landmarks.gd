@@ -695,8 +695,95 @@ func _build_fire_wyverns(center: Vector3) -> void:
 			"scale": 1.35 + float(i % 2) * 0.45,
 		})
 
-## Yggdrasil: Árvore-Mundo colossal (~102 m de altura) no coração do Reino dos Elfos.
+## Tinge a Yggdrasil: folhas em esmeralda luminosa, tronco dourado.
+func _tint_yggdrasil(node: Node) -> void:
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mi: MeshInstance3D = node
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(i)
+			if mat is StandardMaterial3D:
+				var m: StandardMaterial3D = (mat as StandardMaterial3D).duplicate()
+				var tex_path := ""
+				if m.albedo_texture != null:
+					tex_path = m.albedo_texture.resource_path
+				if tex_path.contains("Leaves"):
+					m.albedo_color = Color(0.55, 1.0, 0.62)
+					m.emission_enabled = true
+					m.emission = Color(0.2, 0.75, 0.35)
+					m.emission_energy_multiplier = 0.5
+				else:
+					m.albedo_color = Color(0.72, 0.68, 0.55)
+				mi.set_surface_override_material(i, m)
+	for c in node.get_children():
+		_tint_yggdrasil(c)
+
+## Yggdrasil: quatro árvores normais fundidas no mesmo ponto, em direções
+## opostas (400 m cada), com um caule espiral abraçando o conjunto.
 func _build_yggdrasil() -> void:
+	var pos2 := Vector2(-700.0, -2100.0)
+	var gy := world_map.get_height(pos2.x, pos2.y)
+	var root := Node3D.new()
+	root.name = "Yggdrasil"
+	root.position = Vector3(pos2.x, gy, pos2.y)
+	add_child(root)
+	var bark_mat := StandardMaterial3D.new()
+	bark_mat.albedo_color = Color("#5a412d")
+	bark_mat.roughness = 0.95
+	var species := ["CommonTree_3", "CommonTree_5", "CommonTree_2", "CommonTree_4"]
+	for i in 4:
+		var path: String = "res://assets/packs/nature_stylized/glTF/" + species[i] + ".gltf"
+		var scene: PackedScene = AssetLoader.load_scene(path)
+		if scene == null:
+			continue
+		var inst: Node3D = scene.instantiate()
+		var box := HouseFactory.collect_aabb(inst, Transform3D.IDENTITY, AABB())
+		var s: float = 500.0 / maxf(box.size.y, 1.0)
+		inst.scale = Vector3(s * 1.6, s * (1.0 + i * 0.03), s * 1.6)
+		inst.rotation.y = PI * 0.5 * float(i) + PI * 0.25
+		root.add_child(inst)
+		_tint_yggdrasil(inst)
+	_build_yggdrasil_stem(root, bark_mat)
+	# Colisão do tronco.
+	var body := StaticBody3D.new()
+	body.name = "ColisaoYggdrasil"
+	var cs := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = 10.0
+	cyl.height = 60.0
+	cs.shape = cyl
+	cs.position.y = 30.0
+	body.add_child(cs)
+	root.add_child(body)
+
+## Caule espiral que circunda a Yggdrasil, no mesmo estilo/textura do tronco.
+func _build_yggdrasil_stem(root: Node3D, bark_mat: Material) -> void:
+	var turns := 2.5
+	var steps := 52
+	var prev := Vector3.ZERO
+	for i in steps + 1:
+		var t := float(i) / steps
+		var y := 3.0 + t * 220.0
+		var radius := lerpf(26.0, 11.0, t)
+		var a := t * TAU * turns
+		var p := Vector3(cos(a) * radius, y, sin(a) * radius)
+		if i > 0:
+			var seg := CylinderMesh.new()
+			seg.radial_segments = 8
+			seg.bottom_radius = lerpf(4.2, 1.8, float(i - 1) / steps)
+			seg.top_radius = lerpf(4.2, 1.8, float(i) / steps)
+			seg.height = prev.distance_to(p) * 1.1
+			var mi := MeshInstance3D.new()
+			mi.mesh = seg
+			mi.material_override = bark_mat
+			mi.position = (prev + p) * 0.5
+			var dir := (p - prev).normalized()
+			mi.basis = Basis(Quaternion(Vector3.UP, dir))
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			root.add_child(mi)
+		prev = p
+
+## (legado, não utilizado) Yggdrasil procedural anterior.
+func _build_yggdrasil_legacy() -> void:
 	var pos2 := Vector2(-700.0, -2100.0)
 	var gy := world_map.get_height(pos2.x, pos2.y)
 	var root := Node3D.new()
@@ -729,6 +816,22 @@ func _build_yggdrasil() -> void:
 	trunk_mi.position.y = 28.0
 	trunk_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	root.add_child(trunk_mi)
+
+	# Quatro árvores normais fundidas no mesmo ponto, em direções opostas,
+	# cada uma com 200 m: a maior árvore do continente.
+	var species := ["CommonTree_3", "CommonTree_5", "CommonTree_2", "CommonTree_4"]
+	for i in 4:
+		var path: String = "res://assets/packs/nature_stylized/glTF/" + species[i] + ".gltf"
+		var scene: PackedScene = AssetLoader.load_scene(path)
+		if scene == null:
+			continue
+		var inst: Node3D = scene.instantiate()
+		var box := HouseFactory.collect_aabb(inst, Transform3D.IDENTITY, AABB())
+		var s: float = 200.0 / maxf(box.size.y, 1.0)
+		inst.scale = Vector3(s, s * (1.0 + i * 0.03), s)
+		inst.rotation.y = PI * 0.5 * float(i) + PI * 0.25
+		root.add_child(inst)
+		_tint_yggdrasil(inst)
 
 	# 8 Raízes colossais em ângulos 22,5° + k*45° (deixando Waystone em 45° e rampas em 0°/180° livres!).
 	var root_mesh := CylinderMesh.new()

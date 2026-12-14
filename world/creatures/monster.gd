@@ -93,12 +93,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.x = 0.0
 			velocity.z = 0.0
-			if _attack_cd <= 0.0 and player.has_method("take_damage"):
-				player.take_damage(attack_damage)
+			if _attack_cd <= 0.0:
 				_attack_cd = 1.1
 				Sfx.play("swing_light", global_position)
 				if _animator != null:
 					_animator.play_attack()
+				_damage_player(player)
 		rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z) + model_yaw_offset, delta * 8.0)
 	else:
 		var to_home := _home - global_position
@@ -116,6 +116,20 @@ func _physics_process(delta: float) -> void:
 		_animator.update_movement(Vector2(velocity.x, velocity.z).length())
 	elif _visual != null:
 		_visual.position.y = sin(_bob) * 0.12
+
+## Aplica dano no Fighter do jogador. O controlador do personagem não expõe
+## take_damage; o Fighter é o componente autoritativo de vida.
+func _damage_player(player: Node3D) -> void:
+	var fighter := player.get_node_or_null("Fighter") as Fighter
+	if fighter != null and not fighter.dead:
+		var dir := (player.global_position - global_position).normalized()
+		fighter.receive_hit({
+			"dano": float(attack_damage), "postura": float(attack_damage) * 0.7,
+			"elemento": "fisico", "origem": "monstro:" + monster_name,
+		}, self, player.global_position + Vector3(0.0, 1.0, 0.0), dir)
+		return
+	if player.has_method("take_damage"):
+		player.take_damage(attack_damage)
 
 ## Atalho de dano direto (usado por testes e pelo ataque corpo a corpo).
 func take_damage(amount: int) -> void:

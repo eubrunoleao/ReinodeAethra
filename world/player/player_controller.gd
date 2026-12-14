@@ -51,6 +51,8 @@ var _was_on_floor := true
 var _swimming := false
 var _water_level := -INF
 var _magma_tick := 0.0
+## Intervalo até o próximo passo (o som acompanha a velocidade real).
+var _step_timer := 0.0
 var _bog_tick := 0.0
 var _in_bog := false
 ## Trava breve de animação para golpes/troca de arma não serem sobrescritos
@@ -203,8 +205,16 @@ func _dismount_and_park(toast_msg: String, keep_parked: bool) -> void:
 			_mount_rig.hide_parked()
 
 func _set_mount_state(p_mounted: bool, p_wagon: bool, toast_msg: String) -> void:
+	var was_mounted := mounted
+	var was_wagon := wagon_attached
 	mounted = p_mounted
 	wagon_attached = p_mounted and p_wagon
+	if p_mounted and not was_mounted:
+		Sfx.play("mount", global_position)
+	elif not p_mounted and was_mounted:
+		Sfx.play("dismount", global_position)
+	elif p_mounted and p_wagon != was_wagon:
+		Sfx.play("harness", global_position)
 	if _mount_rig != null:
 		_mount_rig.set_mounted(mounted, wagon_attached)
 	if _model_node != null:
@@ -303,6 +313,21 @@ func _max_ground_near(x: float, z: float) -> float:
 	h = maxf(h, world_map.get_height(x, z - 0.45))
 	return h
 
+## Move o corpo para uma posição absoluta e recoloca a câmera no mesmo
+## instante. Sem isso a suavização da câmera "voa" atrás do jogador depois
+## de um teletransporte (mapa ou blink).
+func teleport_to(new_position: Vector3) -> void:
+	global_position = new_position
+	reset_physics_interpolation()
+	if _spring != null:
+		var pivot_height := 1.6
+		if sailing:
+			pivot_height = 2.8
+		elif mounted:
+			pivot_height = 2.35 if wagon_attached else 2.15
+		_spring.global_position = new_position + Vector3(0, pivot_height, 0)
+		_spring.reset_physics_interpolation()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_captured = event.pressed
@@ -359,6 +384,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y -= _gravity * 1.2 * delta
 	elif not _was_on_floor and velocity.y < -5.0 and not _swimming:
 		_landing = 0.16
+		Sfx.play("land", global_position)
 	_was_on_floor = is_on_floor()
 
 	# Teletransporte (dash): desativado enquanto conduz a carroça.
@@ -375,6 +401,7 @@ func _physics_process(delta: float) -> void:
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_jump_start = 0.22
+		Sfx.play("jump", global_position)
 
 	var dir := _input_dir()
 	var speed_target := walk_speed
@@ -412,6 +439,7 @@ func _physics_process(delta: float) -> void:
 		var turn_rate := (5.5 if wagon_attached else 9.5) if mounted else 36.0
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * turn_rate, 0.0, 1.0))
 	move_and_slide()
+	_update_footsteps(delta)
 	# Dentro da água: nunca atravessa o leito/chão.
 	if _swimming and world_map != null:
 		var bed := world_map.get_height(global_position.x, global_position.z)
@@ -544,6 +572,7 @@ func _input_dir() -> Vector3:
 ## distance < 0 usa o alcance padrão do blink.
 func _blink(dir: Vector3, distance := -1.0) -> void:
 	var from := global_position
+	Sfx.play("dash", from)
 	var travel := blink_distance if distance < 0.0 else distance
 	var target := from + dir * travel
 	var space := get_world_3d().direct_space_state
@@ -565,7 +594,7 @@ func _blink(dir: Vector3, distance := -1.0) -> void:
 	SpellVFX.sparkle_burst(world, from + Vector3(0, 1.0, 0), Color(0.6, 0.8, 1.0), 16, "star")
 	# Preserva o embalo (corrida) atravessando o teletransporte: sem pausa.
 	var planar_speed := Vector2(velocity.x, velocity.z).length()
-	global_position = target
+	teleport_to(target)
 	if planar_speed > 0.1:
 		velocity.x = dir.x * planar_speed
 		velocity.z = dir.z * planar_speed
@@ -733,6 +762,38 @@ static func _soft_particle_texture() -> Texture2D:
 			img.set_pixel(x, y, Color(1, 1, 1, a * a))
 	_soft_tex = ImageTexture.create_from_image(img)
 	return _soft_tex
+
+## --- Passos e sons de locomoção ---------------------------------------------
+
+## Toca o passo no intervalo certo para a velocidade atual, com variação
+## aleatória de tom (cada passo soa levemente diferente).
+func _update_footsteps(delta: float) -> void:
+	var planar_speed := Vector2(velocity.x, velocity.z).length()
+	if is_on_floor() and not _swimming and planar_speed > 1.0:
+		_step_timer -= delta
+		if _step_timer <= 0.0:
+			_step_timer = clampf(2.2 / planar_speed, 0.26, 0.46)
+			Sfx.play(_footstep_id(), global_position, 2.0 if planar_speed > 11.0 else 0.0)
+	else:
+		_step_timer = 0.0
+
+## Material do passo: madeira em interiores e cidades rústicas/élficas, pedra
+## nas demais cidades, neve no território dos anões e grama no campo aberto.
+func _footstep_id() -> String:
+	if in_interior:
+		return "footstep_wood"
+	if world_map != null:
+		var here := Vector2(global_position.x, global_position.z)
+		for def in SettlementData.settlements():
+			var center: Vector2 = def["pos"]
+			if here.distance_to(center) <= float(def["raio"]) + 10.0:
+				var kit := String(def.get("kit", "medieval"))
+				if kit == "rustico" or kit == "elfico":
+					return "footstep_wood"
+				return "footstep_stone"
+		if world_map.get_biome_id(global_position.x, global_position.z) == &"anao":
+			return "footstep_snow"
+	return "footstep_grass"
 
 func _animate(moving: bool) -> void:
 	if _anim == null:

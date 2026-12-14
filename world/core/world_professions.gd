@@ -304,7 +304,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if _fishing:
-		if ke.keycode == KEY_E or ke.keycode == KEY_P or ke.keycode == KEY_SPACE:
+		if ke.keycode == KEY_E or ke.keycode == KEY_SPACE \
+				or ke.physical_keycode == Settings.key_for(&"fish"):
 			_reel_in_fish()
 			get_viewport().set_input_as_handled()
 			return
@@ -313,7 +314,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 
-	if ke.keycode == KEY_P:
+	if ke.physical_keycode == Settings.key_for(&"fish"):
 		_start_fishing()
 		get_viewport().set_input_as_handled()
 		return

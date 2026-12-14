@@ -1,14 +1,16 @@
 extends CanvasLayer
-## Mapamundi interativo do continente (tecla M):
+## Mapamundi interativo do continente (tecla P):
 ## - Relevo sombreado, rios, magma, estradas e fronteiras
 ## - Zoom suave no cursor (1x–4.5x) e arrastar (pan)
 ## - Filtros de camada (cidades, bosses, marcos, pontes, guardas, monstros, perigos)
 ## - Marcador de destino (waypoint) com clique direito ou clique em POIs + linha de rota
 ## - Viagem rápida (Waystone) ao clicar nas capitais (★)
+## - Teletransporte ao clicar em qualquer ponto do mapa (clique esquerdo sem arraste)
 ## - Estado ao vivo das 11 pontes destrutíveis e posição da montaria estacionada
 
 signal fast_travel_requested(world_pos: Vector2, settlement_name: String)
 signal waypoint_changed(active: bool, world_pos: Vector2, label_name: String)
+signal teleport_requested(world_pos: Vector2)
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
@@ -355,7 +357,7 @@ func _build_ui() -> void:
 
 	# --- Rodapé: coordenadas ao passar o mouse + dicas de controle ---
 	_status_label = AETHRA_THEME.label(
-		"Scroll: zoom · Arrastar: mover · Botão direito: marcador de destino · Clique na ★ Capital: viagem rápida",
+		"Scroll: zoom · Arrastar: mover · Clique esquerdo: teletransportar · Botão direito: marcador · ★ Capital: viagem rápida",
 		12, AETHRA_THEME.TEXT)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_status_label)
@@ -877,7 +879,8 @@ func _open_map() -> void:
 	_apply_transform()
 
 func _close_map() -> void:
-	_root.visible = false
+	if _root != null:
+		_root.visible = false
 	_drag_candidate = false
 	_drag_active = false
 	if _was_captured:
@@ -886,6 +889,31 @@ func _close_map() -> void:
 func _on_fast_travel(pos: Vector2, settlement_name: String) -> void:
 	_close_map()
 	fast_travel_requested.emit(pos, settlement_name)
+
+## Teletransporta para o ponto do mapa sob a posição local informada.
+## Público para permitir teste sem depender do layout da UI.
+func request_teleport_at(local_vp_pos: Vector2) -> Vector2:
+	var world_pos := _local_vp_to_world(local_vp_pos)
+	_close_map()
+	teleport_requested.emit(world_pos)
+	return world_pos
+
+## Há um botão de marcador visível sob o ponto global? Evita que o clique em
+## uma cidade/boss dispare também o teletransporte do fundo do mapa.
+func _over_marker(global_pos: Vector2) -> bool:
+	if _canvas == null:
+		return false
+	for child in _canvas.get_children():
+		if child is Button:
+			var button := child as Button
+			if button.visible and button.get_global_rect().has_point(global_pos):
+				return true
+	for item in _marker_items:
+		var label = item.get("lbl")
+		if label is Label and (label as Label).visible \
+				and (label as Label).get_global_rect().has_point(global_pos):
+			return true
+	return false
 
 func _add_territory_legend(vb: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
@@ -967,6 +995,11 @@ func _input(event: InputEvent) -> void:
 				_drag_candidate = false
 				if _drag_active:
 					_drag_active = false
+					get_viewport().set_input_as_handled()
+					return
+				# Clique simples no fundo do mapa: teletransporta.
+				if inside and not _over_marker(mb.global_position):
+					request_teleport_at(mb.global_position - vp_rect.position)
 					get_viewport().set_input_as_handled()
 					return
 

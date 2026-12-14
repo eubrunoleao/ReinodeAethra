@@ -18,7 +18,7 @@ func setup(p_map: WorldMap, p_chunks: ChunkManager, p_target: Node3D) -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://world/shaders/horizon_terrain.gdshader")
 	_build_macro_mesh()
-	_build_distant_yggdrasil()
+	# _build_distant_yggdrasil()  # removida: a Yggdrasil real (500 m) já aparece
 
 func _process(_delta: float) -> void:
 	if _mat == null or target == null:

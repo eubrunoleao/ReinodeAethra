@@ -1,0 +1,20 @@
+Testes de teletransporte
+Resumo: 17 verificacoes, 0 falhas
+
+PASS | Destino em terra | (100.0, 12.5, 200.0)
+PASS | Destino sobre água | (3.0, 2.5, 4.0)
+PASS | Destino usa o maior entre terreno e água | (0.0, 4.5, 0.0)
+PASS | Folga configurável | (0.0, 2.0, 0.0)
+PASS | Conversão mapa ida/volta | ponto=(238.3, 291.16) norm=(0.2, 0.2) esperado=(0.2, 0.2)
+PASS | Conversão mapa ida/volta | ponto=(776.5, 667.9) norm=(0.5, 0.5) esperado=(0.5, 0.5)
+PASS | Conversão mapa ida/volta | ponto=(1368.52, 1082.314) norm=(0.83, 0.83) esperado=(0.83, 0.83)
+PASS | Limite inferior do mapa | (0.0, 0.0)
+PASS | Limite superior do mapa | (1.0, 1.0)
+PASS | Overlay emite o destino | recebido=[(500.0, 500.0)] retorno=(500.0, 500.0)
+PASS | Destino do centro do mapa | (500.0, 500.0) ~ (500.0, 500.0)
+PASS | Mapa na tecla P | tecla=80
+PASS | Pesca não usa P | pesca=88
+PASS | Câmera acompanha o teleporte | spring=(20.0, 4.1, 20.0) player=(20.0, 2.5, 20.0)
+PASS | Aterrissa após o teletransporte | chao=true y=0.001
+PASS | Altura final no terreno | y=0.0010
+PASS | Posição horizontal preservada | (20.0, 20.0)

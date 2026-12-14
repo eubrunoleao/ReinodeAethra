@@ -69,6 +69,7 @@ const FILES := [
 	"res://world/creatures/creature_spawner.gd",
 	"res://world/creatures/monster_animator.gd",
 	"res://tools/test_monster_animation.gd",
+	"res://tools/test_monster_damage.gd",
 ]
 
 func _ready() -> void:

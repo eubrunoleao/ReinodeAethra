@@ -665,17 +665,19 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [P] pescar" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [%s] pescar" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
-		Settings.key_label(&"toggle_wagon")]
+		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"fish")]
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
 	map_overlay = MapOverlay.new()
+	map_overlay.name = "Mapa"
 	add_child(map_overlay)
 	map_overlay.setup(world_map, camera_rig, _map_texture)
 	map_overlay.fast_travel_requested.connect(_fast_travel_to)
+	map_overlay.teleport_requested.connect(_teleport_to)
 
 func _build_hud_extras() -> void:
 	hud_extras = WorldHudExtrasUI.new()
@@ -719,6 +721,34 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 	if player != null:
 		player.velocity = Vector3.ZERO
 	_show_toast("Viagem rápida: " + settlement_name)
+
+## Teletransporte livre: clique no mapa (a posição já vem do overlay).
+## Carrega o terreno sob o destino antes de mover e mantém a câmera sincronizada.
+func _teleport_to(pos2: Vector2) -> void:
+	if camera_rig == null or world_map == null:
+		return
+	if sailing_system != null and sailing_system.is_sailing:
+		sailing_system.force_disembark()
+	if world_interiors != null and world_interiors.is_inside_interior():
+		world_interiors.force_exit_interior()
+	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
+		chunk_manager.ensure_chunk_loaded(pos2.x, pos2.y)
+	var destination := TeleportTarget.compute(world_map, pos2)
+	var actor: Node3D = player if player != null else camera_rig
+	if actor.has_method("teleport_to"):
+		actor.teleport_to(destination)
+	else:
+		actor.global_position = destination
+	if player != null:
+		player.velocity = Vector3.ZERO
+	Sfx.play("cast_magic", destination)
+	var biome := world_map.get_biome_id(pos2.x, pos2.y)
+	var biome_name := String(biome)
+	for b in config.biomes:
+		if b.id == biome:
+			biome_name = b.display_name
+			break
+	_show_toast("Teletransporte: %s (%.0f, %.0f)" % [biome_name, pos2.x, pos2.y])
 
 func _exit_tree() -> void:
 	_save_profile()
