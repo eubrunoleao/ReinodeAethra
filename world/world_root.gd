@@ -7,7 +7,22 @@ extends Node3D
 const MapOverlay := preload("res://world/ui/world_map_overlay.gd")
 const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
 const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
+const WorldAudioScript := preload("res://world/core/world_audio.gd")
+const WorldEffectsScript := preload("res://world/core/world_effects.gd")
+const WorldHorizonScript := preload("res://world/core/world_horizon.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
+const WorldCaravansScript := preload("res://world/core/world_caravans.gd")
+const LakeFerryScript := preload("res://world/core/lake_ferry.gd")
+const SailingSystemScript := preload("res://world/core/sailing_system.gd")
+const TradeRoutesScript := preload("res://world/core/trade_routes.gd")
+const TravelerCampScript := preload("res://world/core/traveler_camp.gd")
+const WorldEventsScript := preload("res://world/core/world_events.gd")
+const WorldProfessionsScript := preload("res://world/core/world_professions.gd")
+const WorldMerchantsScript := preload("res://world/core/world_merchants.gd")
+const WorldCombatPolishScript := preload("res://world/core/world_combat_polish.gd")
+const WorldInteriorsScript := preload("res://world/core/world_interiors.gd")
+const WorldDialoguesScript := preload("res://world/core/world_dialogues.gd")
+const WorldDeathRespawnScript := preload("res://world/core/world_death_respawn.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -24,11 +39,28 @@ var config: WorldConfig
 var world_map: WorldMap
 var chunk_manager: ChunkManager
 var settlement_streamer: SettlementStreamer
+var waterways_builder: WaterwaysBuilder
+var world_horizon
 var world_atmosphere
+var world_audio
+var world_effects
 var world_landmarks
+var world_caravans
+var lake_ferry
+var sailing_system
+var trade_routes
+var traveler_camp
+var world_events
+var world_professions
+var world_merchants
+var world_combat_polish
+var world_interiors
+var world_dialogues
+var world_death_respawn
 var world_pois
 var world_enemies
 var world_fauna
+var map_overlay
 var hud_extras
 var camera_rig: Node3D
 var player: CharacterBody3D
@@ -48,8 +80,10 @@ var pause_menu
 
 var _terrain_mat: ShaderMaterial
 var _water_mat: ShaderMaterial
+var _ocean_far_mat: ShaderMaterial
 var _swamp_mat: ShaderMaterial
 var _magma_mat: ShaderMaterial
+var _ocean_near: MeshInstance3D
 var _sun: DirectionalLight3D
 var _environment: Environment
 var _sky_mat: ShaderMaterial
@@ -86,6 +120,12 @@ func _ready() -> void:
 			"radius": 16.0,
 			"clear_radius": 13.0,
 		})
+	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
+	world_map.flat_zones.append({
+		"center": Vector2(0.0, -150.0),
+		"radius": 28.0,
+		"clear_radius": 28.0,
+	})
 	var t0 := Time.get_ticks_msec()
 	if world_map.load_cache():
 		print("AETHRA: mapa carregado do cache em %d ms" % (Time.get_ticks_msec() - t0))
@@ -95,19 +135,25 @@ func _ready() -> void:
 		print("AETHRA: mapa gerado em %d ms" % (Time.get_ticks_msec() - t0))
 	_build_camera()
 	_build_streaming()
+	_build_horizon()
 	_build_waterways()
 	_build_ocean()
 	_build_settlements()
 	_build_landmarks()
+	_build_caravans()
+	_build_lake_ferry()
 	_build_pois()
 	_build_enemies()
 	_build_fauna()
 	_build_atmosphere()
+	_build_audio()
+	_build_effects()
 	_build_hud()
 	_build_map_overlay()
 	_build_hud_extras()
 	_build_player_panel()
 	_build_player_combat()
+	_build_world_systems()
 	_build_pause_menu()
 	_build_performance_overlay()
 	Graphics.register_world(_environment, _sun, chunk_manager, settlement_streamer)
@@ -175,17 +221,15 @@ func _build_materials() -> void:
 	_magma_mat = ShaderMaterial.new()
 	_magma_mat.shader = load("res://world/shaders/magma.gdshader")
 
-## Textura de detalhe procedural (pinceladas) gerada em memória.
+## Textura de detalhe procedural sem emendas (seamless 256×256 com mipmaps).
 func _make_detail_texture() -> Texture2D:
 	var noise := FastNoiseLite.new()
 	noise.seed = config.world_seed
-	noise.frequency = 0.035
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.028
 	noise.fractal_octaves = 4
-	var img := Image.create(128, 128, false, Image.FORMAT_L8)
-	for y in 128:
-		for x in 128:
-			var v := noise.get_noise_2d(x, y) * 0.5 + 0.5
-			img.set_pixel(x, y, Color(v, v, v))
+	var img := noise.get_seamless_image(256, 256)
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 func _build_environment() -> void:
@@ -242,6 +286,11 @@ func _build_camera() -> void:
 		add_child(player)
 		player.world_map = world_map
 		player.setup_mount()
+		# Estaciona o Cavalo e a Carroça logo à frente do spawn, na praça de Asmeridios!
+		var park_x := start_position.x - 5.5
+		var park_z := start_position.z - 8.0
+		var park_y := world_map.get_height(park_x, park_z) + 0.04
+		player.park_mount_at(Vector3(park_x, park_y, park_z), 0.55, true)
 		camera_rig = player
 	else:
 		camera_rig = Node3D.new()
@@ -259,6 +308,8 @@ func _build_streaming() -> void:
 	add_child(chunk_manager)
 	chunk_manager.setup(world_map, config, camera_rig, _terrain_mat)
 	_register_scatter()
+	# Garante colisão sólida imediata sob o ponto inicial antes do WorkerThreadPool preencher o resto.
+	chunk_manager.ensure_chunk_loaded(start_position.x, start_position.z)
 
 func _register_scatter() -> void:
 	var nature := "res://assets/packs/nature_stylized/glTF/"
@@ -413,25 +464,48 @@ func _add_scatter(biome: StringName, entries: Array) -> void:
 			valid.append(e)
 	chunk_manager.register_scatter(biome, valid)
 
+func _build_horizon() -> void:
+	world_horizon = WorldHorizonScript.new()
+	world_horizon.name = "Horizonte"
+	add_child(world_horizon)
+	world_horizon.setup(world_map, chunk_manager, camera_rig)
+
 func _build_waterways() -> void:
-	var builder := WaterwaysBuilder.new()
-	builder.name = "Rios"
-	add_child(builder)
-	builder.setup(world_map, _water_mat, _magma_mat, _swamp_mat)
+	waterways_builder = WaterwaysBuilder.new()
+	waterways_builder.name = "Rios"
+	add_child(waterways_builder)
+	waterways_builder.setup(world_map, _water_mat, _magma_mat, _swamp_mat, camera_rig)
 
 func _build_ocean() -> void:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(18000, 18000)
-	plane.subdivide_width = 48
-	plane.subdivide_depth = 48
-	var mi := MeshInstance3D.new()
-	mi.name = "Oceano"
-	mi.mesh = plane
-	mi.material_override = _water_mat
-	mi.position.y = 0.0
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(mi)
+	# Camada próxima detalhada (2400×2400 m, células de 25 m) acompanha a câmera para ondas nítidas na costa.
+	var near_plane := PlaneMesh.new()
+	near_plane.size = Vector2(2400.0, 2400.0)
+	near_plane.subdivide_width = 96
+	near_plane.subdivide_depth = 96
+	_ocean_near = MeshInstance3D.new()
+	_ocean_near.name = "OceanoProximo"
+	_ocean_near.mesh = near_plane
+	_ocean_near.material_override = _water_mat
+	_ocean_near.position.y = 0.0
+	_ocean_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ocean_near.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(_ocean_near)
+
+	# Camada distante até o horizonte (sem deslocamento vertical para evitar z-fighting com a camada próxima).
+	_ocean_far_mat = _water_mat.duplicate() as ShaderMaterial
+	_ocean_far_mat.set_shader_parameter("wave_strength", 0.0)
+	var far_plane := PlaneMesh.new()
+	far_plane.size = Vector2(26000.0, 26000.0)
+	far_plane.subdivide_width = 16
+	far_plane.subdivide_depth = 16
+	var far_mi := MeshInstance3D.new()
+	far_mi.name = "OceanoDistante"
+	far_mi.mesh = far_plane
+	far_mi.material_override = _ocean_far_mat
+	far_mi.position.y = -0.45
+	far_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	far_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(far_mi)
 
 func _build_settlements() -> void:
 	settlement_streamer = SettlementStreamer.new()
@@ -443,7 +517,22 @@ func _build_landmarks() -> void:
 	world_landmarks = WorldLandmarksScript.new()
 	world_landmarks.name = "Marcos"
 	add_child(world_landmarks)
-	world_landmarks.setup(world_map, _magma_mat)
+	world_landmarks.setup(world_map, _magma_mat, camera_rig)
+
+func _build_caravans() -> void:
+	world_caravans = WorldCaravansScript.new()
+	world_caravans.name = "Caravanas"
+	add_child(world_caravans)
+	world_caravans.setup(world_map, camera_rig)
+
+func _build_lake_ferry() -> void:
+	if world_landmarks == null:
+		return
+	lake_ferry = LakeFerryScript.new()
+	lake_ferry.name = "BalsaLago"
+	add_child(lake_ferry)
+	lake_ferry.setup(camera_rig, chunk_manager, world_landmarks.ferry_stops)
+	lake_ferry.ferry_traveled.connect(func(dest_name: String): _show_toast("Travessia de balsa: " + dest_name))
 
 func _build_pois() -> void:
 	world_pois = WorldPOIScript.new()
@@ -468,6 +557,24 @@ func _build_atmosphere() -> void:
 	world_atmosphere.name = "Atmosfera"
 	add_child(world_atmosphere)
 	world_atmosphere.setup(world_map, camera_rig, _environment, _sun, _sky_mat)
+	var all_water_mats: Array[ShaderMaterial] = []
+	if waterways_builder != null:
+		all_water_mats.append_array(waterways_builder.water_materials)
+	if _ocean_far_mat != null and not all_water_mats.has(_ocean_far_mat):
+		all_water_mats.append(_ocean_far_mat)
+	world_atmosphere.set_water_materials(all_water_mats)
+
+func _build_audio() -> void:
+	world_audio = WorldAudioScript.new()
+	world_audio.name = "AudioAmbiente"
+	add_child(world_audio)
+	world_audio.setup(world_map, camera_rig, world_atmosphere)
+
+func _build_effects() -> void:
+	world_effects = WorldEffectsScript.new()
+	world_effects.name = "EfeitosSolo"
+	add_child(world_effects)
+	world_effects.setup(world_map, camera_rig, world_atmosphere)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -478,7 +585,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 680
+	hud_panel.offset_right = 880
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -522,6 +629,10 @@ func _build_hud() -> void:
 		player.mount_status_changed.connect(_show_toast)
 	if world_landmarks != null and world_landmarks.has_signal("bridge_event"):
 		world_landmarks.bridge_event.connect(_show_toast)
+	if world_atmosphere != null and world_atmosphere.has_signal("weather_changed"):
+		world_atmosphere.weather_changed.connect(func(_wid: StringName, wlabel: String): _show_toast("Clima: " + wlabel))
+	if player != null:
+		_show_toast("Seu Cavalo e Carroça estão na praça de Asmeridios à frente! ([E]/[G] Carroça · [H] Cavalo)")
 
 func _show_toast(message: String) -> void:
 	if _toast == null:
@@ -543,43 +654,65 @@ func _process(delta: float) -> void:
 		return
 	var p := camera_rig.global_position
 	AssetLoader.update_wind_actor(p)
+	if _ocean_near != null:
+		_ocean_near.position.x = floorf(p.x / 25.0) * 25.0
+		_ocean_near.position.z = floorf(p.z / 25.0) * 25.0
 	var biome := world_map.get_biome_id(p.x, p.z)
 	var biome_nome := "?"
 	for b in config.biomes:
 		if b.id == biome:
 			biome_nome = b.display_name
-	hud.text = "%s  ·  x %.0f  z %.0f  ·  %s mapa  ·  %s cavalo  ·  %s carroça  ·  %s perfil" % [
-		biome_nome, p.x, p.z,
+	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
+	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
+	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [P] pescar" % [
+		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
-		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"profile")]
+		Settings.key_label(&"toggle_wagon")]
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
-	var overlay := MapOverlay.new()
-	add_child(overlay)
-	overlay.setup(world_map, camera_rig, _map_texture)
-	overlay.fast_travel_requested.connect(_fast_travel_to)
-	overlay.map_toggled.connect(_on_map_toggled)
-	_map_overlay = overlay
-
-## Ao abrir o mapa, esconde as demais interfaces: a tela fica só para ele.
-func _on_map_toggled(open: bool) -> void:
-	for child in get_children():
-		if child is CanvasLayer and child != _map_overlay:
-			(child as CanvasLayer).visible = not open
+	map_overlay = MapOverlay.new()
+	add_child(map_overlay)
+	map_overlay.setup(world_map, camera_rig, _map_texture)
+	map_overlay.fast_travel_requested.connect(_fast_travel_to)
 
 func _build_hud_extras() -> void:
 	hud_extras = WorldHudExtrasUI.new()
 	hud_extras.name = "HudNavegacao"
 	add_child(hud_extras)
 	hud_extras.setup(world_map, camera_rig, world_atmosphere, _map_texture)
+	if map_overlay != null:
+		map_overlay.waypoint_changed.connect(hud_extras.set_waypoint)
+		hud_extras.waypoint_arrived.connect(_on_waypoint_arrived)
+	if world_landmarks != null and world_landmarks.has_signal("bridge_state_changed"):
+		world_landmarks.bridge_state_changed.connect(_on_bridge_state_changed)
+
+func _on_waypoint_arrived(label_name: String) -> void:
+	if map_overlay != null and map_overlay.has_method("clear_waypoint"):
+		map_overlay.clear_waypoint()
+	_show_toast("Destino alcançado: " + label_name)
+
+func _on_bridge_state_changed(bridge_id: String, broken: bool) -> void:
+	if map_overlay != null and map_overlay.has_method("set_bridge_broken"):
+		map_overlay.set_bridge_broken(bridge_id, broken)
+	if hud_extras != null and hud_extras.has_method("set_bridge_broken"):
+		hud_extras.set_bridge_broken(bridge_id, broken)
+	if world_caravans != null and world_caravans.has_method("set_bridge_broken"):
+		world_caravans.set_bridge_broken(bridge_id, broken)
 
 ## Viagem rápida para a Waystone de uma capital a partir do mapamundi.
 func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 	if camera_rig == null or world_map == null:
 		return
+	if sailing_system != null and sailing_system.is_sailing:
+		sailing_system.force_disembark()
+	if world_interiors != null and world_interiors.is_inside_interior():
+		world_interiors.force_exit_interior()
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
+	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
+		chunk_manager.ensure_chunk_loaded(dest_x, dest_z)
 	var gh := world_map.get_height(dest_x, dest_z)
 	camera_rig.global_position = Vector3(dest_x, gh + 1.5, dest_z)
 	Sfx.play("cast_magic", Vector3(dest_x, gh + 1.5, dest_z))
@@ -680,6 +813,120 @@ func _build_player_combat() -> void:
 func _player_aim() -> Vector3:
 	return player.aim_direction() if player != null else Vector3.FORWARD
 
+## Sistemas de mundo vivo ligados ao perfil/combate do jogador (Pacotes C e A):
+## Barco à Vela + Estaleiro, Rotas Comerciais, Fogueira de Viajante e Eventos Dinâmicos.
+func _build_world_systems() -> void:
+	sailing_system = SailingSystemScript.new()
+	sailing_system.name = "NavegacaoBarco"
+	add_child(sailing_system)
+	sailing_system.setup(world_map, camera_rig, player_profile, world_atmosphere)
+	sailing_system.status_message.connect(_show_toast)
+	sailing_system.profile_changed.connect(_save_profile)
+	if lake_ferry != null:
+		lake_ferry.sailing_system = sailing_system
+	if map_overlay != null and map_overlay.has_method("set_sailing_system"):
+		map_overlay.set_sailing_system(sailing_system)
+	if hud_extras != null and hud_extras.has_method("set_sailing_system"):
+		hud_extras.set_sailing_system(sailing_system)
+
+	trade_routes = TradeRoutesScript.new()
+	trade_routes.name = "RotasComerciais"
+	add_child(trade_routes)
+	trade_routes.setup(world_map, camera_rig, player_profile)
+	trade_routes.status_message.connect(_show_toast)
+	trade_routes.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		trade_routes.route_waypoint_requested.connect(map_overlay.set_waypoint)
+
+	traveler_camp = TravelerCampScript.new()
+	traveler_camp.name = "AcampamentoViajante"
+	add_child(traveler_camp)
+	traveler_camp.setup(world_map, camera_rig, fighter, world_atmosphere, player_profile, combat_controller)
+	traveler_camp.status_message.connect(_show_toast)
+	traveler_camp.profile_changed.connect(_save_profile)
+
+	world_events = WorldEventsScript.new()
+	world_events.name = "EventosMundiais"
+	add_child(world_events)
+	world_events.setup(world_map, camera_rig, player_profile, world_landmarks, world_atmosphere)
+	world_events.status_message.connect(_show_toast)
+	world_events.profile_changed.connect(_save_profile)
+	world_events.event_started.connect(_on_world_event_started)
+	world_events.event_ended.connect(_on_world_event_ended)
+
+	# Pacote F: Pesca, Mineração e Forja & Ferreiro
+	world_professions = WorldProfessionsScript.new()
+	world_professions.name = "ProfissoesMundo"
+	add_child(world_professions)
+	world_professions.setup(world_map, camera_rig, player_profile, sailing_system)
+	world_professions.status_message.connect(_show_toast)
+	world_professions.profile_changed.connect(_save_profile)
+	world_professions.equipment_upgraded.connect(_on_equipment_changed)
+
+	# Pacote G: Mercadores Reais, Customização (Barco/Cavalo) e Quadro de Caçadas
+	world_merchants = WorldMerchantsScript.new()
+	world_merchants.name = "MercadoresECacadas"
+	add_child(world_merchants)
+	world_merchants.setup(world_map, camera_rig, player_profile, sailing_system)
+	world_merchants.status_message.connect(_show_toast)
+	world_merchants.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_merchants.waypoint_requested.connect(map_overlay.set_waypoint)
+
+	# Pacote H: Barra de Chefe, Poções Rápidas [5]/[6] e Arena de Duelo
+	world_combat_polish = WorldCombatPolishScript.new()
+	world_combat_polish.name = "CombateEArena"
+	add_child(world_combat_polish)
+	world_combat_polish.setup(world_map, camera_rig, player_profile, fighter)
+	world_combat_polish.status_message.connect(_show_toast)
+	world_combat_polish.profile_changed.connect(_save_profile)
+
+	# Pacote I: Tavernas Entráveis nas 6 Capitais e 3 Masmorras
+	world_interiors = WorldInteriorsScript.new()
+	world_interiors.name = "InterioresEMasmorras"
+	add_child(world_interiors)
+	world_interiors.setup(world_map, camera_rig, player_profile, fighter, chunk_manager)
+	world_interiors.status_message.connect(_show_toast)
+	world_interiors.profile_changed.connect(_save_profile)
+
+	# Pacote J: NPCs Sábios com Lore/Rumores e Morte/Ressurreição
+	world_dialogues = WorldDialoguesScript.new()
+	world_dialogues.name = "DialogosSabios"
+	add_child(world_dialogues)
+	world_dialogues.setup(world_map, camera_rig, player_profile)
+	world_dialogues.status_message.connect(_show_toast)
+	world_dialogues.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_dialogues.waypoint_requested.connect(map_overlay.set_waypoint)
+
+	world_death_respawn = WorldDeathRespawnScript.new()
+	world_death_respawn.name = "MorteERessurreicao"
+	add_child(world_death_respawn)
+	world_death_respawn.setup(world_map, camera_rig, fighter, chunk_manager,
+		traveler_camp, sailing_system, world_interiors)
+	world_death_respawn.status_message.connect(_show_toast)
+
+	# Aplica temas cosméticos salvos do cavalo e do barco.
+	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
+
+func _on_world_event_started(info: Dictionary) -> void:
+	var pos2: Vector2 = info.get("pos", Vector2.ZERO)
+	var title := String(info.get("title", "Evento Mundial"))
+	var col: Color = info.get("color", Color(1.0, 0.56, 0.16))
+	var kind: StringName = info.get("kind", &"meteoro")
+	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else "⚔")
+	if map_overlay != null and map_overlay.has_method("set_world_event"):
+		map_overlay.set_world_event(true, pos2, title, col, glyph)
+	if hud_extras != null and hud_extras.has_method("set_world_event"):
+		hud_extras.set_world_event(true, pos2, title, col)
+
+func _on_world_event_ended(_msg: String) -> void:
+	if map_overlay != null and map_overlay.has_method("set_world_event"):
+		map_overlay.set_world_event(false, Vector2.ZERO, "")
+	if hud_extras != null and hud_extras.has_method("set_world_event"):
+		hud_extras.set_world_event(false, Vector2.ZERO, "")
+
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
@@ -690,8 +937,10 @@ func _on_progress_restored(data: Dictionary) -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
-	if weapon_manager != null:
-		weapon_manager.reload_from_profile()
+	if player != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
+	if sailing_system != null and sailing_system.has_method("apply_sail_theme"):
+		sailing_system.apply_sail_theme(player_profile.sail_theme)
 
 ## Arma equipada mudou: o combate acompanha e o progresso é salvo.
 func _on_equipment_changed() -> void:
@@ -699,8 +948,10 @@ func _on_equipment_changed() -> void:
 		combat_controller.sync_from_profile()
 	if weapon_attachment != null:
 		weapon_attachment.refresh()
-	if weapon_manager != null:
-		weapon_manager.reload_from_profile()
+	if player != null and player.has_method("apply_horse_theme"):
+		player.apply_horse_theme(player_profile.horse_theme)
+	if sailing_system != null and sailing_system.has_method("apply_sail_theme"):
+		sailing_system.apply_sail_theme(player_profile.sail_theme)
 	_save_profile()
 
 func _on_inventory_changed() -> void:

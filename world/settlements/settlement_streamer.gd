@@ -78,6 +78,7 @@ func _spawn(def: Dictionary) -> void:
 		"placements": [],
 		"colliders": [],
 		"occupied": [],
+		"smoke_spots": [],
 		"rng": rng,
 		"radius": float(def["raio"]),
 		"capital": def["tipo"] == "capital",
@@ -129,8 +130,11 @@ func _spawn(def: Dictionary) -> void:
 		if _is_clear(ctx, -tr, 0.0, 0.8):
 			_torch(ctx, -tr, 0.0, light_color)
 	_batch(root, ctx["placements"], StringName(ctx["raca"]))
+	_build_racial_banners(ctx)
+	_build_chimney_smoke(ctx)
 	for c in ctx["colliders"]:
 		_add_collider(root, c)
+	_build_settlement_occluder(root, ctx["colliders"])
 	var plaza_npc_r := 15.0 if bool(ctx["capital"]) else (6.0 if bool(ctx["hamlet"]) else 8.0)
 	_spawn_npcs(root, def, rng, plaza_npc_r)
 	_spawn_guards(root, def, rng)
@@ -196,7 +200,10 @@ func _try_place_house(ctx: Dictionary, base_angle: float, r_min: float, r_max: f
 func _house(ctx: Dictionary, x: float, z: float, facing: float, style: String, variant: int, lift := 0.0) -> AABB:
 	var p := Vector3(x, _ground(ctx, x, z) + lift, z)
 	var placements: Array = ctx["placements"]
-	return HouseFactory.build_house(placements, p, facing, style, variant, ctx["colliders"], _ground_fn(ctx), lift)
+	var box := HouseFactory.build_house(placements, p, facing, style, variant, ctx["colliders"], _ground_fn(ctx), lift)
+	if ctx.has("smoke_spots"):
+		(ctx["smoke_spots"] as Array).append(Vector3(x, box.end.y + 0.25, z))
+	return box
 
 ## Prop apoiado sobre o chão com colisão alinhada ao volume visível.
 func _prop(ctx: Dictionary, piece: String, x: float, z: float, rot: float) -> void:
@@ -380,6 +387,10 @@ func _add_light(ctx: Dictionary, color: Color, energy: float) -> void:
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 30.0
+	light.set_meta("base_energy", energy)
+	light.set_meta("day_ratio", 0.20)
+	light.set_meta("flicker", 0.0)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 func _race_light(raca: StringName) -> Color:
@@ -420,6 +431,10 @@ func _torch(ctx: Dictionary, x: float, z: float, color: Color) -> void:
 	light.distance_fade_begin = 75.0
 	light.distance_fade_length = 25.0
 	light.position = Vector3(x, g + 2.45, z)
+	light.set_meta("base_energy", 1.55)
+	light.set_meta("day_ratio", 0.22)
+	light.set_meta("flicker", 0.09)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 ## Mercado circular de bancas e carroças ao redor da praça (sem sobreposição).
@@ -1049,6 +1064,10 @@ func _elevated_lantern(ctx: Dictionary, pos: Vector3, color: Color) -> void:
 	light.distance_fade_begin = 80.0
 	light.distance_fade_length = 25.0
 	light.position = pos + Vector3(0.0, 2.40, 0.0)
+	light.set_meta("base_energy", 1.65)
+	light.set_meta("day_ratio", 0.15)
+	light.set_meta("flicker", 0.06)
+	light.add_to_group("night_light")
 	ctx["root"].add_child(light)
 
 ## Ponte aérea de 4 m de largura ligando duas plataformas de árvores em Elysiania.
@@ -1281,7 +1300,264 @@ func _batch(root: Node3D, placements: Array, biome_id: StringName = &"") -> void
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		mmi.visibility_range_end = 440.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		# Janelas das casas: recebem cópia emissiva controlada à noite pelo WorldAtmosphere (0 draw calls extras).
+		var base_file := String(key).get_file()
+		if base_file.begins_with("Window_") and not base_file.begins_with("WindowShutters") and (mm.mesh is ArrayMesh):
+			var wmesh := (mm.mesh as ArrayMesh).duplicate() as ArrayMesh
+			var win_col := _race_light(biome_id).lerp(Color(1.0, 0.84, 0.52), 0.45)
+			var night_mats: Array = []
+			for si in wmesh.get_surface_count():
+				var sm := wmesh.surface_get_material(si)
+				if sm is StandardMaterial3D:
+					var dup_m := (sm as StandardMaterial3D).duplicate() as StandardMaterial3D
+					dup_m.emission_enabled = true
+					dup_m.emission = win_col
+					dup_m.emission_energy_multiplier = 0.0
+					wmesh.surface_set_material(si, dup_m)
+					night_mats.append(dup_m)
+			if not night_mats.is_empty():
+				mm.mesh = wmesh
+				mmi.set_meta("night_mats", night_mats)
+				mmi.add_to_group("night_window")
 		root.add_child(mmi)
+
+static var _banner_shader: Shader
+static var _banner_mats: Dictionary = {}
+static var _smoke_tex: Texture2D
+
+## Estandartes heráldicos animados ao vento nos portões e praça (1 draw call por cidade).
+func _build_racial_banners(ctx: Dictionary) -> void:
+	if bool(ctx.get("hamlet", false)):
+		return
+	var root: Node3D = ctx["root"]
+	var raca: StringName = StringName(ctx["raca"])
+	var is_cap: bool = bool(ctx["capital"])
+	var rad: float = float(ctx["radius"])
+	var spots: Array[Dictionary] = []
+
+	if is_cap:
+		var ring_r := rad * cos(PI * 0.25) - 2.5 if raca == &"humano" else rad * 0.62
+		for i in 4:
+			var a := TAU * float(i) / 4.0 + (0.0 if raca == &"humano" else 0.4)
+			var fwd := Vector2(cos(a), sin(a))
+			var side := Vector2(-fwd.y, fwd.x)
+			for s_dir in [-1.0, 1.0]:
+				var bp := fwd * ring_r + side * (4.6 * s_dir)
+				var bg := _ground(ctx, bp.x, bp.y)
+				spots.append({"pos": Vector3(bp.x, bg, bp.y), "yaw": atan2(-fwd.x, -fwd.y)})
+	else:
+		for s_dir in [-1.0, 1.0]:
+			var bx := 7.2 * s_dir
+			var bz := -4.5
+			spots.append({"pos": Vector3(bx, _ground(ctx, bx, bz), bz), "yaw": 0.0})
+
+	if spots.is_empty():
+		return
+
+	# Mastros de madeira agrupados em 1 MultiMesh + panos heráldicos em 1 MultiMesh.
+	var pole_mesh := CylinderMesh.new()
+	pole_mesh.top_radius = 0.09; pole_mesh.bottom_radius = 0.13; pole_mesh.height = 5.6; pole_mesh.radial_segments = 6
+	var pmat := StandardMaterial3D.new()
+	pmat.albedo_color = Color("#4a3622")
+	pmat.roughness = 0.90
+	pole_mesh.material = pmat
+
+	var pole_mm := MultiMesh.new()
+	pole_mm.transform_format = MultiMesh.TRANSFORM_3D
+	pole_mm.mesh = pole_mesh
+	pole_mm.instance_count = spots.size()
+
+	var cloth_mesh := _make_banner_cloth_mesh()
+	var bmat: ShaderMaterial = _banner_mats.get(raca, null)
+	if bmat == null:
+		if _banner_shader == null:
+			_banner_shader = load("res://world/shaders/banner_wind.gdshader") as Shader
+		var pal := _race_banner_colors(raca)
+		bmat = ShaderMaterial.new()
+		bmat.shader = _banner_shader
+		bmat.set_shader_parameter("primary_color", pal[0])
+		bmat.set_shader_parameter("accent_color", pal[1])
+		bmat.set_shader_parameter("wind_strength", 0.24)
+		bmat.set_shader_parameter("wind_speed", 2.5)
+		AssetLoader.register_wind_material(bmat, 0.24, 2.5, 0.0)
+		_banner_mats[raca] = bmat
+	cloth_mesh.surface_set_material(0, bmat)
+
+	var cloth_mm := MultiMesh.new()
+	cloth_mm.transform_format = MultiMesh.TRANSFORM_3D
+	cloth_mm.mesh = cloth_mesh
+	cloth_mm.instance_count = spots.size()
+
+	for i in spots.size():
+		var sp: Dictionary = spots[i]
+		var p: Vector3 = sp["pos"]
+		var yaw: float = float(sp["yaw"])
+		pole_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0.0, 2.7, 0.0)))
+		var fwd3 := Vector3(sin(yaw), 0.0, cos(yaw))
+		cloth_mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw), p + Vector3(0.0, 5.15, 0.0) + fwd3 * 0.22))
+
+	var pole_mmi := MultiMeshInstance3D.new()
+	pole_mmi.name = "MastrosEstandartes"
+	pole_mmi.multimesh = pole_mm
+	pole_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pole_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	pole_mmi.visibility_range_end = 360.0
+	root.add_child(pole_mmi)
+
+	var cloth_mmi := MultiMeshInstance3D.new()
+	cloth_mmi.name = "Estandartes"
+	cloth_mmi.multimesh = cloth_mm
+	cloth_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloth_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	cloth_mmi.visibility_range_end = 360.0
+	root.add_child(cloth_mmi)
+
+static func _make_banner_cloth_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var w := 1.15
+	var h := 2.75
+	var seg_y := 6
+	var seg_x := 2
+	for j in seg_y:
+		var v0 := float(j) / float(seg_y)
+		var v1 := float(j + 1) / float(seg_y)
+		var y0 := -v0 * h
+		var y1 := -v1 * h
+		for i in seg_x:
+			var u0 := float(i) / float(seg_x)
+			var u1 := float(i + 1) / float(seg_x)
+			var x0 := (u0 - 0.5) * w
+			var x1 := (u1 - 0.5) * w
+			var p00 := Vector3(x0, y0, 0.0)
+			var p10 := Vector3(x1, y0, 0.0)
+			var p11 := Vector3(x1, y1, 0.0)
+			var p01 := Vector3(x0, y1, 0.0)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u1, v0)); st.add_vertex(p10)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u0, v0)); st.add_vertex(p00)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u1, v1)); st.add_vertex(p11)
+			st.set_normal(Vector3.BACK); st.set_uv(Vector2(u0, v1)); st.add_vertex(p01)
+	st.index()
+	return st.commit()
+
+static func _race_banner_colors(raca: StringName) -> Array[Color]:
+	match raca:
+		&"humano":     return [Color("#1d4588"), Color("#ecc654")]
+		&"elfo":       return [Color("#1c6e4b"), Color("#8ef2d6")]
+		&"anao":       return [Color("#434c5c"), Color("#f2a442")]
+		&"orc":        return [Color("#3b4d24"), Color("#c79b44")]
+		&"draconiano": return [Color("#6e1818"), Color("#ff7c2c")]
+		&"sombrio":    return [Color("#2a1944"), Color("#b270ff")]
+		_:             return [Color("#244c8a"), Color("#e8c860")]
+
+## Fumaça suave subindo das chaminés das casas/forjas nas cidades e vilas.
+func _build_chimney_smoke(ctx: Dictionary) -> void:
+	var spots: Array = ctx.get("smoke_spots", [])
+	if spots.is_empty():
+		return
+	var root: Node3D = ctx["root"]
+	var is_cap: bool = bool(ctx["capital"])
+	var is_hamlet: bool = bool(ctx.get("hamlet", false))
+	var max_emitters := 4 if is_cap else (1 if is_hamlet else 2)
+	var step_idx := maxi(int(floor(float(spots.size()) / float(max_emitters))), 1)
+	var raca: StringName = StringName(ctx["raca"])
+	var smoke_col := Color(0.74, 0.76, 0.80, 0.24)
+	if raca == &"draconiano":
+		smoke_col = Color(0.45, 0.34, 0.30, 0.30)
+	elif raca == &"sombrio":
+		smoke_col = Color(0.56, 0.46, 0.68, 0.26)
+	elif raca == &"elfo":
+		smoke_col = Color(0.76, 0.92, 0.88, 0.20)
+
+	if _smoke_tex == null:
+		var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+		for y in 24:
+			for x in 24:
+				var d := Vector2(float(x) - 11.5, float(y) - 11.5).length() / 12.0
+				var a := clampf(1.0 - d, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1.0, 1.0, 1.0, a * a * 0.85))
+		_smoke_tex = ImageTexture.create_from_image(img)
+
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.18, 1.0, 0.08)
+	pm.spread = 16.0
+	pm.initial_velocity_min = 1.4
+	pm.initial_velocity_max = 2.4
+	pm.gravity = Vector3(0.55, 0.22, 0.20)
+	pm.scale_min = 0.8
+	pm.scale_max = 2.6
+
+	var qm := StandardMaterial3D.new()
+	qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	qm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.albedo_texture = _smoke_tex
+	qm.albedo_color = smoke_col
+	var quad := QuadMesh.new()
+	quad.size = Vector2(1.2, 1.2)
+	quad.material = qm
+
+	var spawned := 0
+	var idx := 0
+	while idx < spots.size() and spawned < max_emitters:
+		var sp: Vector3 = spots[idx]
+		var em := GPUParticles3D.new()
+		em.name = "FumacaChamine_%d" % spawned
+		em.position = sp
+		em.amount = maxi(5, int(10.0 * Graphics.particle_scale))
+		em.lifetime = 4.6
+		em.preprocess = 2.0
+		em.visibility_aabb = AABB(Vector3(-4, -1, -4), Vector3(12, 14, 12))
+		em.process_material = pm
+		em.draw_pass_1 = quad
+		root.add_child(em)
+		spawned += 1
+		idx += step_idx
+
+## Gera um ArrayOccluder3D conservador (encolhido 14%) para muralhas e blocos de casas,
+## descartando geometria ocluída atrás das estruturas dentro das cidades.
+func _build_settlement_occluder(root: Node3D, colliders: Array) -> void:
+	var verts := PackedVector3Array()
+	var indices := PackedInt32Array()
+	const BOX_TRIS := [
+		0, 1, 2, 0, 2, 3,   # frente
+		5, 4, 7, 5, 7, 6,   # trás
+		4, 0, 3, 4, 3, 7,   # esquerda
+		1, 5, 6, 1, 6, 2,   # direita
+		3, 2, 6, 3, 6, 7,   # topo
+		4, 5, 1, 4, 1, 0,   # base
+	]
+	for c in colliders:
+		if String(c.get("tipo", "box")) != "box":
+			continue
+		var sz: Vector3 = c["size"]
+		if sz.y < 2.6 or maxf(sz.x, sz.z) < 3.2:
+			continue
+		var pos: Vector3 = c["pos"]
+		var rot := Basis.from_euler(Vector3(float(c.get("pitch", 0.0)), float(c.get("rot", 0.0)), 0.0))
+		# Encolhe 14% em cada eixo para ser 100% conservador (sem falso pop-in em portas/quinas).
+		var h := sz * 0.43
+		var base_v := verts.size()
+		var corners := [
+			Vector3(-h.x, -h.y,  h.z), Vector3( h.x, -h.y,  h.z),
+			Vector3( h.x,  h.y,  h.z), Vector3(-h.x,  h.y,  h.z),
+			Vector3(-h.x, -h.y, -h.z), Vector3( h.x, -h.y, -h.z),
+			Vector3( h.x,  h.y, -h.z), Vector3(-h.x,  h.y, -h.z),
+		]
+		for k in 8:
+			verts.append(pos + rot * (corners[k] as Vector3))
+		for ti in BOX_TRIS:
+			indices.append(base_v + int(ti))
+	if verts.is_empty():
+		return
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(verts, indices)
+	var oi := OccluderInstance3D.new()
+	oi.name = "OclusorAssentamento"
+	oi.occluder = occ
+	root.add_child(oi)
 
 func _biome_foliage_tint(biome_id: StringName) -> Color:
 	match biome_id:
@@ -1305,10 +1581,16 @@ func _piece_parts(path: String, biome_id: StringName = &"") -> Array:
 	if is_nature:
 		var fname := path.get_file()
 		var is_grass := fname.begins_with("Grass")
-		var windy := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var is_ground := is_grass or fname.begins_with("Flower") or fname.begins_with("Fern") or fname.begins_with("Clover") or fname.begins_with("Plant")
+		var is_bush := fname.begins_with("Bush")
+		var is_tree := fname.begins_with("CommonTree") or fname.begins_with("BirchTree") \
+			or fname.begins_with("MapleTree") or fname.begins_with("Pine") \
+			or fname.begins_with("TwistedTree") or fname.begins_with("DeadTree")
+		var windy := is_ground or is_bush or is_tree
+		var canopy_mode := 2 if is_tree else (1 if is_bush else 0)
 		var tint := _biome_foliage_tint(biome_id)
 		for part in parts:
-			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, windy, tint)
+			part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, windy, tint, canopy_mode)
 	_parts_cache[cache_key] = parts
 	return parts
 

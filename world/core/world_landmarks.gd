@@ -13,20 +13,30 @@ extends Node3D
 const DestructibleBridgeScript := preload("res://world/core/destructible_bridge.gd")
 
 signal bridge_event(message: String)
+signal bridge_state_changed(bridge_id: String, broken: bool)
 
 var world_map: WorldMap
 var magma_material: Material
+var viewer: Node3D
 var bridges: Array = []
+var ferry_stops: Array[Dictionary] = []
 var _parts_cache: Dictionary = {}
 var _wyvern_mmi: MultiMeshInstance3D
 var _wyverns: Array[Dictionary] = []
+var _boat_mmi: MultiMeshInstance3D
+var _boats: Array[Dictionary] = []
+var _distance_emitters: Array[Dictionary] = []
+var _cull_timer: float = 0.0
 var _time := 0.0
 
-func setup(p_map: WorldMap, p_magma_mat: Material = null) -> void:
+func setup(p_map: WorldMap, p_magma_mat: Material = null, p_viewer: Node3D = null) -> void:
 	world_map = p_map
 	magma_material = p_magma_mat
+	viewer = p_viewer
 	_build_bridges()
 	_build_central_lake_dock()
+	_build_central_lake_island()
+	_build_lake_boats()
 	_build_draconic_volcano_features()
 	_build_yggdrasil()
 	_build_eldros_mountain_vault()
@@ -58,6 +68,44 @@ func _process(delta: float) -> void:
 				Vector3(s * flap, s, s))
 			mm.set_instance_transform(i, Transform3D(b, Vector3(px, py, pz)))
 
+	# Barcos à vela deslizando suavemente pelo Lago Central (pausa se o jogador estiver longe).
+	if _boat_mmi != null and not _boats.is_empty():
+		var lake_c: Vector2 = world_map.lake.get("centro", Vector2(0.0, -150.0))
+		var near_lake := viewer == null or Vector2(viewer.global_position.x, viewer.global_position.z).distance_to(lake_c) < 1350.0
+		if near_lake:
+			var bmm := _boat_mmi.multimesh
+			var water_y: float = float(world_map.lake.get("nivel", 2.0))
+			for i in _boats.size():
+				var bt: Dictionary = _boats[i]
+				var ang: float = float(bt["phase"]) + _time * float(bt["speed"]) * float(bt["dir"])
+				var rx: float = float(bt["rx"])
+				var rz: float = float(bt["rz"])
+				var px := lake_c.x + cos(ang) * rx
+				var pz := lake_c.y + sin(ang) * rz
+				var tx := -sin(ang) * rx * float(bt["dir"])
+				var tz := cos(ang) * rz * float(bt["dir"])
+				var yaw := atan2(tx, tz)
+				var bob := sin(_time * 1.9 + float(bt["phase"]) * 2.3) * 0.16
+				var roll := sin(_time * 1.5 + float(bt["phase"])) * 0.06
+				var pitch := cos(_time * 1.2 + float(bt["phase"])) * 0.04
+				var s: float = float(bt["scale"])
+				var basis := (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)).scaled_local(Vector3(s, s, s))
+				bmm.set_instance_transform(i, Transform3D(basis, Vector3(px, water_y + 0.05 + bob, pz)))
+
+	# Culling por distância das partículas pesadas dos marcos (poupa GPU fora da região).
+	if viewer != null and not _distance_emitters.is_empty():
+		_cull_timer += delta
+		if _cull_timer >= 0.60:
+			_cull_timer = 0.0
+			var vp := viewer.global_position
+			for item in _distance_emitters:
+				var em: GPUParticles3D = item["node"]
+				if is_instance_valid(em):
+					var max_r: float = float(item["range"])
+					var should_emit := em.global_position.distance_squared_to(vp) <= max_r * max_r
+					if em.emitting != should_emit:
+						em.emitting = should_emit
+
 ## Constrói uma ponte destrutível em cada cruzamento continental sobre rios e cânions.
 func _build_bridges() -> void:
 	var crossings := world_map.continental_bridges()
@@ -70,67 +118,326 @@ func _build_bridges() -> void:
 		var br := DestructibleBridgeScript.new()
 		root.add_child(br)
 		br.setup(world_map, c)
-		br.bridge_destroyed.connect(func(bname: String): bridge_event.emit("A %s desabou!" % bname))
-		br.bridge_rebuilt.connect(func(bname: String): bridge_event.emit("A %s foi reconstruída." % bname))
+		var bid: String = br.bridge_id
+		br.bridge_destroyed.connect(func(bname: String):
+			bridge_event.emit("A %s desabou!" % bname)
+			bridge_state_changed.emit(bid, true))
+		br.bridge_rebuilt.connect(func(bname: String):
+			bridge_event.emit("A %s foi reconstruída." % bname)
+			bridge_state_changed.emit(bid, false))
 		bridges.append(br)
 
-## Cais neutro na margem oeste do Lago Central de Aethra (ponto de encontro).
+## 4 Cais neutros ao redor do Lago Central de Aethra (Oeste, Norte, Leste e Sul).
 func _build_central_lake_dock() -> void:
 	var lake: Dictionary = world_map.lake
 	var center: Vector2 = lake["centro"]
-	var rad: float = float(lake["raio"])
 	var water_y: float = float(lake["nivel"])
-	# Margem oeste onde chega a Estrada Real.
-	var dock_origin := Vector3(center.x - rad - 10.0, water_y + 0.75, center.y)
 	var placements: Array = []
 	var colliders: Array = []
-
-	# Píer de 28 m avançando sobre o lago (+X) com largura de 6 m (3 módulos).
-	var pier_len := 28.0
-	var pier_steps := int(pier_len / 2.0)
-	for i in pier_steps:
-		var x := dock_origin.x + float(i) * 2.0
-		for iz in [-2.0, 0.0, 2.0]:
-			var z: float = dock_origin.z + iz
-			HouseFactory.place(placements, "Floor_WoodDark", Vector3(x, dock_origin.y, z), 0.0)
-		if i % 3 == 0:
-			for iz in [-2.7, 2.7]:
-				var z: float = dock_origin.z + iz
-				HouseFactory.place_scaled_xyz(placements, "Corner_ExteriorWide_Wood",
-					Vector3(x, dock_origin.y - 5.5, z), 0.0, Vector3(1.1, 2.0, 1.1))
-		if i > 1 and i < pier_steps - 1:
-			for iz in [-2.95, 2.95]:
-				HouseFactory.place_grounded(placements, "Prop_WoodenFence_Single",
-					Vector3(x, dock_origin.y, dock_origin.z + iz), 0.0)
-
-	# Caixas e carroça no cais.
-	HouseFactory.place_grounded(placements, "Prop_Crate",
-		Vector3(dock_origin.x + 4.0, dock_origin.y + 0.02, dock_origin.z - 1.8), 0.3)
-	HouseFactory.place_grounded(placements, "Prop_Crate",
-		Vector3(dock_origin.x + 5.2, dock_origin.y + 0.02, dock_origin.z - 1.5), -0.2)
-
-	colliders.append({
-		"pos": Vector3(dock_origin.x + pier_len * 0.5 - 1.0, dock_origin.y - 0.1, dock_origin.z),
-		"size": Vector3(pier_len + 2.0, 0.3, 6.2),
-		"rot": 0.0,
-	})
-
 	var root := Node3D.new()
 	root.name = "Cais_Lago_Aethra"
 	add_child(root)
+
+	var dock_specs := [
+		{"id": "cais_oeste", "nome": "Cais Oeste", "regiao": "Estrada Real · Asmeridios", "dir": Vector2(-1.0, 0.0), "color": Color(1.0, 0.85, 0.55)},
+		{"id": "cais_norte", "nome": "Cais Norte", "regiao": "Via Élfica · Elysiania",   "dir": Vector2(0.0, -1.0), "color": Color(0.45, 0.96, 0.82)},
+		{"id": "cais_leste", "nome": "Cais Leste", "regiao": "Cordilheira · Eldros",     "dir": Vector2(1.0, 0.0),  "color": Color(1.0, 0.72, 0.35)},
+		{"id": "cais_sul",   "nome": "Cais Sul",   "regiao": "Cinzas · Forte de Ragnar", "dir": Vector2(0.70, 0.71).normalized(), "color": Color(1.0, 0.52, 0.24)},
+	]
+
+	for spec in dock_specs:
+		var out_dir: Vector2 = spec["dir"]
+		var in_dir := -out_dir
+		var fwd3 := Vector3(in_dir.x, 0.0, in_dir.y).normalized()
+		var side3 := Vector3(-fwd3.z, 0.0, fwd3.x)
+		var rot := atan2(fwd3.x, fwd3.z)
+		var rail_rot := atan2(-fwd3.z, fwd3.x)
+
+		# Localiza a margem orgânica real andando do lago para fora até achar solo firme.
+		var shore_r := float(lake["raio"]) * 0.85
+		while shore_r < float(lake["raio"]) * 1.35:
+			var sp := center + out_dir * shore_r
+			if world_map.get_height_fast(sp.x, sp.y) >= water_y + 0.55:
+				break
+			shore_r += 4.0
+		var dock_start2 := center + out_dir * (shore_r + 4.0)
+		var dock_y := water_y + 0.78
+		var dock_origin := Vector3(dock_start2.x, dock_y, dock_start2.y)
+
+		var pier_len := 26.0
+		var pier_steps := int(pier_len / 2.0)
+		for i in pier_steps:
+			var base_p := dock_origin + fwd3 * (float(i) * 2.0)
+			for lane in [-2.0, 0.0, 2.0]:
+				var wp := base_p + side3 * lane
+				HouseFactory.place(placements, "Floor_WoodDark", wp, rot)
+			if i % 3 == 0:
+				for edge_s in [-2.7, 2.7]:
+					var pp := base_p + side3 * edge_s
+					HouseFactory.place_scaled_xyz(placements, "Corner_ExteriorWide_Wood",
+						Vector3(pp.x, dock_y - 5.5, pp.z), rot, Vector3(1.1, 2.0, 1.1))
+			if i > 1 and i < pier_steps - 1:
+				for edge_s in [-2.95, 2.95]:
+					var rp := base_p + side3 * edge_s
+					HouseFactory.place_grounded(placements, "Prop_WoodenFence_Single", rp, rail_rot)
+
+		HouseFactory.place_grounded(placements, "Prop_Crate",
+			dock_origin + fwd3 * 4.0 - side3 * 1.8 + Vector3(0, 0.02, 0), rot + 0.3)
+		HouseFactory.place_grounded(placements, "Prop_Crate",
+			dock_origin + fwd3 * 5.2 - side3 * 1.5 + Vector3(0, 0.02, 0), rot - 0.2)
+
+		colliders.append({
+			"pos": dock_origin + fwd3 * (pier_len * 0.5 - 1.0) + Vector3(0, -0.1, 0),
+			"size": Vector3(6.2, 0.3, pier_len + 2.0),
+			"rot": rot,
+		})
+
+		var tip := dock_origin + fwd3 * (pier_len - 2.0) + Vector3(0, 3.2, 0)
+		var lantern := OmniLight3D.new()
+		lantern.light_color = spec["color"] as Color
+		lantern.light_energy = 2.0
+		lantern.omni_range = 24.0
+		lantern.distance_fade_enabled = true
+		lantern.distance_fade_begin = 95.0
+		lantern.distance_fade_length = 30.0
+		lantern.position = tip
+		lantern.set_meta("base_energy", 2.2)
+		lantern.set_meta("day_ratio", 0.05)
+		lantern.set_meta("flicker", 0.05)
+		lantern.add_to_group("night_light")
+		root.add_child(lantern)
+
+		var dock_board := dock_origin + fwd3 * (pier_len - 5.0)
+		ferry_stops.append({
+			"id": String(spec["id"]),
+			"nome": String(spec["nome"]),
+			"regiao": String(spec["regiao"]),
+			"pos": Vector3(dock_board.x, dock_y + 0.15, dock_board.z),
+			"color": spec["color"] as Color,
+		})
+		var dlbl := Label3D.new()
+		dlbl.text = "⚓ %s · Balsa [E]" % String(spec["nome"])
+		dlbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		dlbl.font_size = 22
+		dlbl.pixel_size = 0.008
+		dlbl.outline_size = 5
+		dlbl.modulate = (spec["color"] as Color).lightened(0.25)
+		dlbl.position = tip + Vector3(0.0, 0.85, 0.0)
+		dlbl.visibility_range_end = 55.0
+		root.add_child(dlbl)
+
 	_batch_static(root, placements)
 	_build_colliders(root, colliders)
 
-	# Lanterna guia na ponta do píer.
-	var lantern := OmniLight3D.new()
-	lantern.light_color = Color(1.0, 0.85, 0.55)
-	lantern.light_energy = 2.0
-	lantern.omni_range = 24.0
-	lantern.distance_fade_enabled = true
-	lantern.distance_fade_begin = 95.0
-	lantern.distance_fade_length = 30.0
-	lantern.position = Vector3(dock_origin.x + pier_len - 2.0, dock_origin.y + 3.2, dock_origin.z)
-	root.add_child(lantern)
+## Ilha Central de Aethra: Santuário da Convergência (ponto neutro visível de todas as margens).
+func _build_central_lake_island() -> void:
+	var lake: Dictionary = world_map.lake
+	var center: Vector2 = lake["centro"]
+	var water_y: float = float(lake["nivel"])
+	var gy := world_map.get_height(center.x, center.y)
+	var root := Node3D.new()
+	root.name = "Ilha_Convergencia_Aethra"
+	root.position = Vector3(center.x, gy, center.y)
+	add_child(root)
+
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = Color("#8f959e")
+	stone_mat.roughness = 0.85
+
+	var crystal_mat := StandardMaterial3D.new()
+	crystal_mat.albedo_color = Color(0.55, 0.94, 1.0)
+	crystal_mat.emission_enabled = true
+	crystal_mat.emission = Color(0.38, 0.88, 1.0)
+	crystal_mat.emission_energy_multiplier = 2.6
+	crystal_mat.roughness = 0.18
+
+	# Base octogonal em dois degraus no topo da ilha.
+	for step_i in 2:
+		var dais := CylinderMesh.new()
+		dais.top_radius = 12.0 - float(step_i) * 3.4
+		dais.bottom_radius = 13.0 - float(step_i) * 3.2
+		dais.height = 0.85
+		dais.radial_segments = 8
+		var dmi := MeshInstance3D.new()
+		dmi.mesh = dais
+		dmi.material_override = stone_mat
+		dmi.position.y = 0.4 + float(step_i) * 0.8
+		dmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		root.add_child(dmi)
+
+	# Obelisco de Cristal da Convergência (24 m de altura, visível de todo o lago).
+	var spire := CylinderMesh.new()
+	spire.top_radius = 0.15
+	spire.bottom_radius = 2.4
+	spire.height = 24.0
+	spire.radial_segments = 6
+	var smi := MeshInstance3D.new()
+	smi.mesh = spire
+	smi.material_override = crystal_mat
+	smi.position.y = 13.5
+	smi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	smi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	smi.visibility_range_end = 1600.0
+	root.add_child(smi)
+
+	var orb_path := "res://addons/pd_arcane_vfx/effects/Energy_Orb.tscn"
+	if ResourceLoader.exists(orb_path):
+		var orb: Node3D = load(orb_path).instantiate()
+		orb.position.y = 27.0
+		orb.scale = Vector3(1.15, 1.15, 1.15)
+		root.add_child(orb)
+
+	var beacon := OmniLight3D.new()
+	beacon.light_color = Color(0.55, 0.94, 1.0)
+	beacon.light_energy = 3.2
+	beacon.omni_range = 42.0
+	beacon.shadow_enabled = false
+	beacon.distance_fade_enabled = true
+	beacon.distance_fade_begin = 140.0
+	beacon.distance_fade_length = 45.0
+	beacon.position.y = 16.0
+	root.add_child(beacon)
+
+	# 6 Pilares-braseiros representando os 6 reinos ao redor do altar.
+	var race_colors := [
+		Color(1.0, 0.86, 0.42), Color(0.38, 1.0, 0.72), Color(0.66, 0.82, 1.0),
+		Color(0.56, 0.94, 0.34), Color(1.0, 0.46, 0.14), Color(0.76, 0.42, 1.0),
+	]
+	var col_list: Array = [
+		{"pos": Vector3(center.x, gy + 12.0, center.y), "size": Vector3(4.6, 24.0, 4.6), "rot": 0.0},
+	]
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var px := cos(a) * 16.5
+		var pz := sin(a) * 16.5
+		var pil := CylinderMesh.new()
+		pil.top_radius = 0.72; pil.bottom_radius = 0.95; pil.height = 5.4; pil.radial_segments = 6
+		var pmi := MeshInstance3D.new()
+		pmi.mesh = pil
+		pmi.material_override = stone_mat
+		pmi.position = Vector3(px, 2.5, pz)
+		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		root.add_child(pmi)
+
+		var gem := SphereMesh.new()
+		gem.radius = 0.52; gem.height = 1.04; gem.radial_segments = 8; gem.rings = 4
+		var gmat := StandardMaterial3D.new()
+		gmat.albedo_color = race_colors[i]
+		gmat.emission_enabled = true
+		gmat.emission = race_colors[i]
+		gmat.emission_energy_multiplier = 2.8
+		var gmi := MeshInstance3D.new()
+		gmi.mesh = gem
+		gmi.material_override = gmat
+		gmi.position = Vector3(px, 5.75, pz)
+		gmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		root.add_child(gmi)
+
+		col_list.append({
+			"pos": Vector3(center.x + px, gy + 2.5, center.y + pz),
+			"size": Vector3(1.8, 5.4, 1.8), "rot": a,
+		})
+
+	# Pequeno píer de desembarque na margem oeste da Ilha Central.
+	var placements: Array = []
+	var pier_y := water_y + 0.65
+	var pier_start_x := center.x - 52.0
+	for k in 9:
+		var wx := pier_start_x - float(k) * 2.0
+		for iz in [-1.5, 0.5]:
+			HouseFactory.place(placements, "Floor_WoodDark", Vector3(wx, pier_y, center.y + iz), 0.0)
+	col_list.append({
+		"pos": Vector3(pier_start_x - 8.0, pier_y - 0.1, center.y - 0.5),
+		"size": Vector3(18.0, 0.3, 4.2), "rot": 0.0,
+	})
+	var pier_root := Node3D.new()
+	pier_root.name = "PierIlhaCentral"
+	add_child(pier_root)
+	_batch_static(pier_root, placements)
+	_build_colliders(pier_root, col_list)
+
+	ferry_stops.append({
+		"id": "ilha_central",
+		"nome": "Ilha de Aethra",
+		"regiao": "Santuário da Convergência",
+		"pos": Vector3(pier_start_x - 10.0, pier_y + 0.15, center.y - 0.5),
+		"color": Color(0.55, 0.96, 1.0),
+	})
+	var plbl := Label3D.new()
+	plbl.text = "⚓ Ilha de Aethra · Balsa [E]"
+	plbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	plbl.font_size = 22
+	plbl.pixel_size = 0.008
+	plbl.outline_size = 5
+	plbl.modulate = Color(0.74, 0.96, 1.0)
+	plbl.position = Vector3(pier_start_x - 14.0, pier_y + 3.2, center.y - 0.5)
+	plbl.visibility_range_end = 55.0
+	pier_root.add_child(plbl)
+
+	var lbl := Label3D.new()
+	lbl.text = "Santuário da Convergência · Ilha de Aethra"
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 28
+	lbl.pixel_size = 0.011
+	lbl.outline_size = 6
+	lbl.modulate = Color(0.74, 0.96, 1.0)
+	lbl.position.y = 29.0
+	root.add_child(lbl)
+
+## 8 Barcos à vela navegando pelo Lago Central (1 único MultiMesh = 1 draw call).
+func _build_lake_boats() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Casco de madeira estilizado + mastro + vela triangular.
+	st.set_color(Color("#6b4423"))
+	_st_add_box(st, Vector3(0.0, 0.35, 0.0), Vector3(1.9, 0.72, 4.4))
+	_st_add_box(st, Vector3(0.0, 0.52, 2.35), Vector3(1.15, 0.58, 1.15))
+	_st_add_box(st, Vector3(0.0, 0.52, -2.25), Vector3(1.45, 0.62, 0.85))
+	st.set_color(Color("#4c3019"))
+	_st_add_box(st, Vector3(0.0, 2.9, 0.1), Vector3(0.18, 4.8, 0.18))
+	st.set_color(Color("#f4ebd0"))
+	# Vela principal (dupla face para visibilidade de ambos os lados).
+	var s0 := Vector3(0.0, 5.1, 0.2)
+	var s1 := Vector3(0.0, 1.25, 2.35)
+	var s2 := Vector3(0.28, 1.25, -1.55)
+	st.add_vertex(s0); st.add_vertex(s1); st.add_vertex(s2)
+	st.add_vertex(s0); st.add_vertex(s2); st.add_vertex(s1)
+	st.generate_normals()
+
+	var bmat := StandardMaterial3D.new()
+	bmat.vertex_color_use_as_albedo = true
+	bmat.roughness = 0.84
+	bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var bmesh := st.commit()
+	bmesh.surface_set_material(0, bmat)
+
+	var count := 8
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = bmesh
+	mm.instance_count = count
+	_boat_mmi = MultiMeshInstance3D.new()
+	_boat_mmi.name = "BarcosLagoAethra"
+	_boat_mmi.multimesh = mm
+	_boat_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_boat_mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	_boat_mmi.visibility_range_end = 1100.0
+	add_child(_boat_mmi)
+
+	_boats.clear()
+	for i in count:
+		var lane_r := 145.0 + float(i % 4) * 52.0
+		_boats.append({
+			"rx": lane_r,
+			"rz": lane_r * (0.92 if i % 2 == 0 else 1.04),
+			"phase": TAU * float(i) / float(count),
+			"speed": 0.042 + float(i % 3) * 0.011,
+			"dir": 1.0 if i % 2 == 0 else -1.0,
+			"scale": 0.92 + float(i % 3) * 0.14,
+		})
 
 ## Vulcão Ragnar: lago de lava na cratera, espirais de obsidiana, pluma de brasas,
 ## 8 gêiseres de fogo pelo reino dracônico e 6 wyverns de fogo sobrevoando a cratera.
@@ -231,6 +538,7 @@ func _build_draconic_volcano_features() -> void:
 	quad.material = sm
 	p.draw_pass_1 = quad
 	root.add_child(p)
+	_distance_emitters.append({"node": p, "range": 3200.0})
 
 	# 4. 8 Gêiseres de Fogo / Poços de Magma ativos espalhados pelo Reino Dracônico.
 	var geyser_coords: Array[Vector2] = [
@@ -315,6 +623,7 @@ func _build_draconic_volcano_features() -> void:
 		gp.process_material = fire_pm
 		gp.draw_pass_1 = fire_quad
 		gnode.add_child(gp)
+		_distance_emitters.append({"node": gp, "range": 480.0})
 
 		var lt := OmniLight3D.new()
 		lt.light_color = Color(1.0, 0.44, 0.12)
@@ -547,6 +856,7 @@ func _build_yggdrasil() -> void:
 	sq.material = sqm
 	sp.draw_pass_1 = sq
 	root.add_child(sp)
+	_distance_emitters.append({"node": sp, "range": 520.0})
 
 	# Colisão física do tronco central (raio 5,4 m).
 	var body := StaticBody3D.new()
@@ -863,6 +1173,7 @@ func _build_orc_toxic_bogs() -> void:
 		gp.process_material = gas_pm
 		gp.draw_pass_1 = gas_quad
 		node.add_child(gp)
+		_distance_emitters.append({"node": gp, "range": 360.0})
 
 ## 8 Monólitos de Fenda Violeta espalhados pela Floresta Morta Sombria.
 func _build_shadow_monoliths() -> void:

@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 12
+const CACHE_VERSION := 14
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -17,6 +17,12 @@ var _biome_index: PackedByteArray = PackedByteArray()
 var _colors: PackedColorArray = PackedColorArray()
 ## Máscara rápida em grade (1 byte por célula de 16 m) para consulta O(1) de estradas.
 var _road_mask: PackedByteArray = PackedByteArray()
+## Máscara rápida em grade (1 byte por célula de 16 m) para consulta O(1) de margens de rios/lago.
+var _water_mask: PackedByteArray = PackedByteArray()
+var _idx_draco: int = -1
+var _idx_sombrio: int = -1
+var _idx_orc: int = -1
+var _biome_shore_colors: PackedColorArray = PackedColorArray()
 var rivers: Array[Dictionary] = []
 var roads: Array[Dictionary] = []
 var lake: Dictionary = {}
@@ -55,6 +61,31 @@ func _init(cfg: WorldConfig) -> void:
 	_grove = _make_noise(config.world_seed + 53, 0.0055, 3, 2.0, 0.52)
 	_define_waterways()
 	_define_roads()
+	_cache_biome_tables()
+
+func _cache_biome_tables() -> void:
+	_idx_draco = -1
+	_idx_sombrio = -1
+	_idx_orc = -1
+	_biome_shore_colors.resize(config.biomes.size())
+	for k in config.biomes.size():
+		var bid: StringName = config.biomes[k].id
+		if bid == &"draconiano":
+			_idx_draco = k
+		elif bid == &"sombrio":
+			_idx_sombrio = k
+		elif bid == &"orc":
+			_idx_orc = k
+		_biome_shore_colors[k] = _shore_color_for_biome(bid)
+
+static func _shore_color_for_biome(bid: StringName) -> Color:
+	match bid:
+		&"draconiano": return Color("#2a2225")
+		&"orc":        return Color("#364224")
+		&"sombrio":    return Color("#524a5c")
+		&"anao":       return Color("#858b96")
+		&"elfo":       return Color("#b8b288")
+		_:             return Color("#cbb98a")
 
 static func _make_noise(p_seed: int, freq: float, octaves: int, lacunarity: float, gain: float = 0.5) -> FastNoiseLite:
 	var n := FastNoiseLite.new()
@@ -220,11 +251,12 @@ func bake() -> void:
 				if weights[k] > weights[best]:
 					best = k
 			_biome_index[idx] = best
-			var h := _compute_height(x, z, weights)
-			_heights[idx] = h
-			_colors[idx] = _blend_color(x, z, weights, h)
-	_post_bake_pass()
+			_heights[idx] = _compute_height(x, z, weights)
 	_bake_road_mask()
+	_bake_water_mask()
+	_sculpt_roads_pass()
+	_post_bake_pass()
+	_rebuild_colors()
 
 ## Caminho do cache do mapa (por seed, dimensões e assinatura dos platôs).
 func cache_path() -> String:
@@ -280,6 +312,7 @@ func load_cache(path: String = "") -> bool:
 	if _colors.size() != n:
 		_rebuild_colors()
 	_bake_road_mask()
+	_bake_water_mask()
 	return true
 
 ## Rasteriza as estradas em uma máscara de grade rápida (< 1 ms) para consultas O(1).
@@ -289,7 +322,7 @@ func _bake_road_mask() -> void:
 	_road_mask.fill(0)
 	for road in roads:
 		var pts: PackedVector2Array = road["pontos"]
-		var rw: float = float(road["largura"]) + 10.0
+		var rw: float = float(road["largura"]) * 2.5 + 8.0
 		var cell_r := maxi(ceili(rw / step), 1)
 		for i in range(pts.size() - 1):
 			var a := pts[i]
@@ -308,6 +341,141 @@ func _bake_road_mask() -> void:
 						if ix < 0 or ix >= grid.x:
 							continue
 						_road_mask[iy * grid.x + ix] = 1
+
+## Rasteriza corredores de rios (água) e margem do lago central para umidade O(1).
+func _bake_water_mask() -> void:
+	var total := grid.x * grid.y
+	_water_mask.resize(total)
+	_water_mask.fill(0)
+	for river in rivers:
+		if StringName(river["tipo"]) == &"magma":
+			continue
+		var pts: PackedVector2Array = river["pontos"]
+		var rw: float = float(river["largura"]) * 1.9 + 12.0
+		var cell_r := maxi(ceili(rw / step), 1)
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var steps := maxi(int(a.distance_to(b) / (step * 0.5)), 2)
+			for s in steps + 1:
+				var p := a.lerp(b, float(s) / float(steps))
+				var gx := int((p.x - origin.x) / step)
+				var gy := int((p.y - origin.y) / step)
+				for dy in range(-cell_r, cell_r + 1):
+					var iy := gy + dy
+					if iy < 0 or iy >= grid.y:
+						continue
+					for dx in range(-cell_r, cell_r + 1):
+						var ix := gx + dx
+						if ix < 0 or ix >= grid.x:
+							continue
+						_water_mask[iy * grid.x + ix] = 1
+	var lc: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lr: float = float(lake.get("raio", 420.0)) + 26.0
+	var lr_in := maxf(float(lake.get("raio", 420.0)) * 0.78, 0.0)
+	var min_x := maxi(int((lc.x - lr - origin.x) / step), 0)
+	var max_x := mini(int((lc.x + lr - origin.x) / step), grid.x - 1)
+	var min_y := maxi(int((lc.y - lr - origin.y) / step), 0)
+	var max_y := mini(int((lc.y + lr - origin.y) / step), grid.y - 1)
+	for iy in range(min_y, max_y + 1):
+		var wz := origin.y + float(iy) * step
+		for ix in range(min_x, max_x + 1):
+			var wx := origin.x + float(ix) * step
+			var d := Vector2(wx, wz).distance_to(lc)
+			if d <= lr and d >= lr_in:
+				_water_mask[iy * grid.x + ix] = 1
+
+## Esculpe suavemente o perfil transversal das estradas nas encostas sem deformar
+## platôs de cidades, margens do lago ou cânions sob pontes.
+func _sculpt_roads_pass() -> void:
+	var tmp := _heights.duplicate()
+	var lake_c: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lake_r: float = float(lake.get("raio", 420.0))
+	for j in range(1, grid.y - 1):
+		var wz := origin.y + float(j) * step
+		var row := j * grid.x
+		for i in range(1, grid.x - 1):
+			var idx := row + i
+			if _road_mask[idx] == 0:
+				continue
+			var h := tmp[idx]
+			if h < 2.8:
+				continue
+			var wx := origin.x + float(i) * step
+			var flat := flat_zone_factor(wx, wz)
+			if flat >= 0.92:
+				continue
+			if Vector2(wx, wz).distance_to(lake_c) < lake_r + 24.0:
+				continue
+			var info := _nearest_road_detail(wx, wz)
+			var rd: float = float(info["dist"])
+			var rw: float = float(info["width"])
+			if rd > rw * 2.5:
+				continue
+			var closest: Vector2 = info["closest"]
+			var tang: Vector2 = info["tangent"]
+			var river_clear := _road_river_clearance(Vector2(wx, wz)) * _road_river_clearance(closest)
+			if river_clear <= 0.02:
+				continue
+			var hc := _sample_height_from(tmp, closest.x, closest.y)
+			if hc < 2.8:
+				continue
+			var p_back := closest - tang * 16.0
+			var p_fwd := closest + tang * 16.0
+			var hb := _sample_height_from(tmp, p_back.x, p_back.y)
+			var hf := _sample_height_from(tmp, p_fwd.x, p_fwd.y)
+			var target_h := hc
+			if hb >= 2.8 and hf >= 2.8:
+				target_h = hc * 0.52 + (hb + hf) * 0.24
+			var cross_t := 1.0 - smoothstep(rw * 0.85, rw * 2.45, rd)
+			var blend := cross_t * river_clear * (1.0 - flat) * 0.86
+			_heights[idx] = lerpf(h, target_h, blend)
+
+func _road_river_clearance(p: Vector2) -> float:
+	var best_clear := 1.0
+	for river in rivers:
+		var near := _nearest_river(p.x, p.y, river)
+		var rw: float = float(river["largura"])
+		var d: float = float(near["dist"])
+		var c := smoothstep(rw * 1.15, rw * 2.65, d)
+		best_clear = minf(best_clear, c)
+	return best_clear
+
+func _sample_height_from(arr: PackedFloat32Array, x: float, z: float) -> float:
+	var fx := (x - origin.x) / step
+	var fz := (z - origin.y) / step
+	var i := clampi(int(floor(fx)), 0, grid.x - 2)
+	var j := clampi(int(floor(fz)), 0, grid.y - 2)
+	var tx := clampf(fx - i, 0.0, 1.0)
+	var tz := clampf(fz - j, 0.0, 1.0)
+	var h00 := arr[j * grid.x + i]
+	var h10 := arr[j * grid.x + i + 1]
+	var h01 := arr[(j + 1) * grid.x + i]
+	var h11 := arr[(j + 1) * grid.x + i + 1]
+	return lerpf(lerpf(h00, h10, tx), lerpf(h01, h11, tx), tz)
+
+func _nearest_road_detail(x: float, z: float) -> Dictionary:
+	var p := Vector2(x, z)
+	var best_d := INF
+	var best_w := 6.0
+	var best_closest := p
+	var best_tang := Vector2(1.0, 0.0)
+	for road in roads:
+		var pts: PackedVector2Array = road["pontos"]
+		for i in range(pts.size() - 1):
+			var a := pts[i]
+			var b := pts[i + 1]
+			var ab := b - a
+			var len2 := maxf(ab.length_squared(), 0.0001)
+			var t := clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+			var closest := a + ab * t
+			var d := p.distance_to(closest)
+			if d < best_d:
+				best_d = d
+				best_w = float(road["largura"])
+				best_closest = closest
+				best_tang = ab / sqrt(len2)
+	return {"dist": best_d, "width": best_w, "closest": best_closest, "tangent": best_tang}
 
 func _post_bake_pass() -> void:
 	# Suaviza apenas a transição terra/mar para evitar degraus na costa,
@@ -348,7 +516,13 @@ func _blend_color(x: float, z: float, weights: PackedFloat32Array, h: float) -> 
 		col.g += base.g * weights[k]
 		col.b += base.b * weights[k]
 	if h < 4.0:
-		col = col.lerp(Color("#c9b98a"), clampf((4.0 - h) / 4.0, 0.0, 1.0) * 0.55)
+		var shore_col := Color(0.0, 0.0, 0.0, 1.0)
+		for k in config.biomes.size():
+			var sc := _biome_shore_colors[k]
+			shore_col.r += sc.r * weights[k]
+			shore_col.g += sc.g * weights[k]
+			shore_col.b += sc.b * weights[k]
+		col = col.lerp(shore_col, clampf((4.0 - h) / 4.0, 0.0, 1.0) * 0.58)
 	if h >= 2.2:
 		var road_info := _nearest_road(x, z)
 		var rw: float = float(road_info["width"])
@@ -557,15 +731,35 @@ func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 	var cliff_sharpness := lerpf(0.70, 0.84, smoothstep(-0.2, 0.4, coast_n))
 	var land := 1.0 - smoothstep(cliff_sharpness, 1.02, r)
 	h = lerpf(SEA_FLOOR, h, land)
-	# 4. Lago central.
-	var dl := Vector2(x, z).distance_to(lake["centro"])
-	if dl < float(lake["raio"]):
-		var lt := 1.0 - smoothstep(float(lake["raio"]) * 0.55, float(lake["raio"]), dl)
+	# 4. Lago central com margem orgânica (enseadas e penínsulas naturais).
+	var lake_c: Vector2 = lake["centro"]
+	var lake_r := lake_radius_at(x, z)
+	var dl := Vector2(x, z).distance_to(lake_c)
+	if dl < lake_r:
+		var lt := 1.0 - smoothstep(lake_r * 0.56, lake_r, dl)
 		h = minf(h, lerpf(h, float(lake["nivel"]) - float(lake["profundidade"]), lt))
 	# 5. Rios (vales em V e leito).
 	for river in rivers:
 		h = _carve_river(h, x, z, river)
+	# 6. Ilha Central do Lago Aethra (Santuário Neutro das 6 Raças, platô plano no centro).
+	var island_r := 64.0
+	if dl < island_r:
+		var it := 1.0 - smoothstep(32.0, island_r, dl)
+		var island_top := float(lake["nivel"]) + 5.2
+		h = maxf(h, lerpf(h, island_top, it))
 	return h
+
+## Raio orgânico da margem do Lago Central na direção de (x, z).
+func lake_radius_at(x: float, z: float) -> float:
+	var base_r: float = float(lake.get("raio", 420.0))
+	var n := _coast_noise.get_noise_2d(x * 0.55 + 17.0, z * 0.55 - 23.0)
+	return base_r * (1.0 + n * 0.13)
+
+## Altura exata da superfície de um rio em (x, z), compartilhada entre física (natação) e malha 3D.
+func river_surface_y(x: float, z: float, raw_level: float, depth: float, is_magma: bool = false) -> float:
+	var target_y := raw_level - (1.8 if is_magma else 1.2)
+	var bed_h := _sample_heights(x, z)
+	return clampf(target_y, bed_h + 0.6, bed_h + depth * 0.92)
 
 func _carve_river(h: float, x: float, z: float, river: Dictionary) -> float:
 	var pts: PackedVector2Array = river["pontos"]
@@ -595,18 +789,26 @@ func _carve_river(h: float, x: float, z: float, river: Dictionary) -> float:
 	return target
 
 ## Nível da água em (x, z) ou -INF onde não há água.
-## Considera oceano (0 m), lago central e rios (exceto magma).
+## Sincronizado com as malhas do Lago Central, rios e oceano.
 func get_water_level(x: float, z: float) -> float:
-	var dl := Vector2(x, z).distance_to(lake["centro"])
-	if dl < float(lake["raio"]) * 0.95:
-		return float(lake["nivel"])
+	var terrain_h := _sample_heights(x, z)
+	var lake_c: Vector2 = lake["centro"]
+	var lake_lvl: float = float(lake["nivel"])
+	var dl := Vector2(x, z).distance_to(lake_c)
+	var lr := lake_radius_at(x, z)
+	if dl < lr * 0.98:
+		if terrain_h < lake_lvl - 0.15:
+			return lake_lvl
+		return -INF
 	for river in rivers:
 		if StringName(river["tipo"]) == &"magma":
 			continue
 		var near := _nearest_river(x, z, river)
-		if near["dist"] < float(river["largura"]) * 0.5:
-			return near["level"] - 1.2
-	if _sample_heights(x, z) < 0.0:
+		if float(near["dist"]) < float(river["largura"]) * 0.56:
+			var sy := river_surface_y(x, z, float(near["level"]), float(river["profundidade"]), false)
+			if terrain_h < sy - 0.1:
+				return sy
+	if terrain_h < 0.0:
 		return 0.0
 	return -INF
 
@@ -688,59 +890,165 @@ func territory_centroids() -> Dictionary:
 	return out
 
 ## Gera a imagem do mapamundi a partir dos dados já calculados do continente.
-## Inclui linhas escuras nas fronteiras entre territórios.
+## Inclui relevo sombreado (hillshading), curvas de nível sutis, lago central,
+## batimetria costeira, fronteiras entre territórios, estradas e rios.
 func build_map_image() -> Image:
 	var img := Image.create(grid.x, grid.y, false, Image.FORMAT_RGBA8)
+	var light_dir := Vector3(-0.65, 0.56, -0.51).normalized()
+	var inv_two_step := 1.0 / (2.0 * step)
+	var z_exag := 2.6
+	var lake_center: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lake_rad: float = float(lake.get("raio", 420.0))
+	var lake_rad_shore := lake_rad * 1.16
+
+	var draco_idx := -1
+	for k in config.biomes.size():
+		if config.biomes[k].id == &"draconiano":
+			draco_idx = k
+			break
+
 	for j in grid.y:
+		var wz := origin.y + float(j) * step
+		var j_prev := maxi(j - 1, 0)
+		var j_next := mini(j + 1, grid.y - 1)
+		var row := j * grid.x
+		var row_prev := j_prev * grid.x
+		var row_next := j_next * grid.x
 		for i in grid.x:
-			var idx := j * grid.x + i
+			var wx := origin.x + float(i) * step
+			var idx := row + i
 			var h := _heights[idx]
 			var c: Color
+
+			# Lago Central (Aethra): margem orgânica + preserva a Ilha Central emersa.
+			var dl := Vector2(wx, wz).distance_to(lake_center)
+			var lr_local := lake_radius_at(wx, wz)
+			var lake_lvl: float = float(lake.get("nivel", 2.0))
+			if dl < lr_local and h < lake_lvl - 0.15:
+				var lt := clampf(1.0 - dl / maxf(lr_local, 1.0), 0.0, 1.0)
+				c = Color("#4da1bd").lerp(Color("#1b5c82"), pow(lt, 0.75))
+				if dl > lr_local - step * 1.4 or (dl > 54.0 and dl < 76.0):
+					c = c.lerp(Color("#89c9d4"), 0.35)
+				img.set_pixel(i, j, c)
+				continue
+
 			if h < 0.0:
-				var t := clampf(-h / 45.0, 0.0, 1.0)
-				c = Color("#4a86ad").lerp(Color("#123a5c"), t)
-			elif h < 2.0:
-				c = Color("#c9b98a")
+				var depth_t := clampf(-h / 45.0, 0.0, 1.0)
+				c = Color("#4b92b5").lerp(Color("#113454"), pow(depth_t, 0.72))
+				# Faixa rasa costeira + batimetria sutil.
+				if h > -6.0:
+					c = c.lerp(Color("#77bfd0"), clampf((6.0 + h) / 6.0, 0.0, 1.0) * 0.42)
+				elif int(floor(-h / 12.0)) != int(floor(-_heights[row_next + i] / 12.0)):
+					c = c.darkened(0.08)
+				img.set_pixel(i, j, c)
+				continue
+
+			var i_prev := maxi(i - 1, 0)
+			var i_next := mini(i + 1, grid.x - 1)
+			var bi := _biome_index[idx]
+
+			# Cor base por elevação e bioma (praias diferenciadas, picos nevados e cratera vulcânica).
+			if h < 2.2:
+				if bi == draco_idx:
+					c = Color("#3a3235")
+				elif dl < lake_rad_shore:
+					c = Color("#b8ad86")
+				else:
+					c = Color("#cbb98b")
 			else:
 				c = _colors[idx]
+				if h > 185.0 and bi != draco_idx:
+					var snow_t := smoothstep(185.0, 260.0, h)
+					c = c.lerp(Color("#edf3fa"), snow_t * 0.82)
+				elif bi == draco_idx:
+					var dv := Vector2(wx, wz).distance_to(_volcano_center)
+					if dv < 130.0:
+						var lava_t := 1.0 - smoothstep(45.0, 130.0, dv)
+						c = c.lerp(Color("#ff621c"), lava_t * 0.92)
+					elif dv < 520.0:
+						c = c.lerp(Color("#251b1e"), (1.0 - dv / 520.0) * 0.45)
+
+			# Hillshading direcional (luz NW) a partir das derivadas de altura.
+			var dh_x := (_heights[row + i_next] - _heights[row + i_prev]) * inv_two_step
+			var dh_z := (_heights[row_next + i] - _heights[row_prev + i]) * inv_two_step
+			var nrm := Vector3(-dh_x * z_exag, 1.0, -dh_z * z_exag).normalized()
+			var ndl := clampf(nrm.dot(light_dir), 0.0, 1.0)
+			var shade := lerpf(0.58, 1.24, ndl)
+			# Matiz frio sutil nas sombras e quente nas faces iluminadas.
+			var r_ch := clampf(c.r * shade * lerpf(0.94, 1.03, ndl), 0.0, 1.0)
+			var g_ch := clampf(c.g * shade * lerpf(0.96, 1.01, ndl), 0.0, 1.0)
+			var b_ch := clampf(c.b * shade * lerpf(1.04, 0.96, ndl), 0.0, 1.0)
+			c = Color(r_ch, g_ch, b_ch, 1.0)
+
+			# Curvas de nível sutis a cada 45 m em elevações maiores.
+			if h >= 20.0:
+				var band := int(floor(h / 45.0))
+				var band_e := int(floor(_heights[row + i_next] / 45.0))
+				var band_s := int(floor(_heights[row_next + i] / 45.0))
+				if band != band_e or band != band_s:
+					c = c.darkened(0.16)
+
+			# Contorno nítido de linha de costa onde terra encontra mar.
+			if _heights[row + i_prev] < 0.0 or _heights[row + i_next] < 0.0 \
+					or _heights[row_prev + i] < 0.0 or _heights[row_next + i] < 0.0:
+				c = c.darkened(0.32)
+
 			img.set_pixel(i, j, c)
-	# Fronteiras: onde o bioma dominante muda, escurece os dois lados da linha.
+
+	# Fronteiras sutis entre territórios em terras emersas.
 	for j in grid.y:
 		for i in grid.x:
 			var idx := j * grid.x + i
+			if _heights[idx] < 0.0:
+				continue
 			var bi := _biome_index[idx]
-			if i + 1 < grid.x and _biome_index[idx + 1] != bi:
-				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.62))
-				img.set_pixel(i + 1, j, img.get_pixel(i + 1, j).darkened(0.62))
-			if j + 1 < grid.y and _biome_index[idx + grid.x] != bi:
-				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.62))
-				img.set_pixel(i, j + 1, img.get_pixel(i, j + 1).darkened(0.62))
-	# Desenha estradas continentais (bege-terra) e rios (azul/laranja) no mapamundi.
+			var is_border := (i + 1 < grid.x and _heights[idx + 1] >= 0.0 and _biome_index[idx + 1] != bi) \
+				or (j + 1 < grid.y and _heights[idx + grid.x] >= 0.0 and _biome_index[idx + grid.x] != bi)
+			if is_border and ((i + j) % 3 != 0):
+				img.set_pixel(i, j, img.get_pixel(i, j).darkened(0.42))
+
+	# Estradas continentais (borda suave + miolo pergaminho nítido).
 	for road in roads:
-		_draw_map_polyline(img, road["pontos"], Color("#c6a46c"), 1)
+		_draw_map_polyline(img, road["pontos"], Color("#3c2e1c"), 1.65, 0.58)
+		_draw_map_polyline(img, road["pontos"], Color("#dec28c"), 0.95, 0.95)
+	# Rios (margem escura + curso d'água/magma vibrante, sem riscar por cima da Ilha Central).
 	for river in rivers:
-		var rcol := Color("#eb5e1e") if StringName(river["tipo"]) == &"magma" else Color("#2b82b5")
-		_draw_map_polyline(img, river["pontos"], rcol, 2)
+		var is_mag := StringName(river["tipo"]) == &"magma"
+		var border_col := Color("#5c1c08") if is_mag else Color("#144666")
+		var rcol := Color("#ff6a22") if is_mag else Color("#3aa2d6")
+		_draw_map_polyline(img, river["pontos"], border_col, 2.45, 0.72, not is_mag)
+		_draw_map_polyline(img, river["pontos"], rcol, 1.75, 0.96, not is_mag)
 	img.generate_mipmaps()
 	return img
 
-func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color, thickness: int) -> void:
+func _draw_map_polyline(img: Image, pts: PackedVector2Array, color: Color,
+		radius: float, alpha: float = 1.0, skip_lake_interior: bool = false) -> void:
+	var r_ceil := ceili(radius)
+	var r2 := radius * radius
+	var lake_c: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lake_skip_r := float(lake.get("raio", 420.0)) * 0.88
 	for i in range(pts.size() - 1):
 		var a := pts[i]
 		var b := pts[i + 1]
-		var steps := maxi(int(a.distance_to(b) / (step * 0.5)), 2)
+		var steps := maxi(int(a.distance_to(b) / (step * 0.45)), 2)
 		for s in steps + 1:
 			var p := a.lerp(b, float(s) / float(steps))
-			var px := int((p.x - origin.x) / step)
-			var py := int((p.y - origin.y) / step)
-			for dy in range(-thickness, thickness + 1):
-				for dx in range(-thickness, thickness + 1):
-					if dx * dx + dy * dy > thickness * thickness + 1:
+			if skip_lake_interior and p.distance_to(lake_c) < lake_skip_r:
+				continue
+			var px := int(round((p.x - origin.x) / step))
+			var py := int(round((p.y - origin.y) / step))
+			for dy in range(-r_ceil, r_ceil + 1):
+				for dx in range(-r_ceil, r_ceil + 1):
+					if float(dx * dx + dy * dy) > r2:
 						continue
 					var ix := px + dx
 					var iy := py + dy
 					if ix >= 0 and ix < grid.x and iy >= 0 and iy < grid.y:
-						img.set_pixel(ix, iy, color)
+						if alpha >= 0.99:
+							img.set_pixel(ix, iy, color)
+						else:
+							var prev := img.get_pixel(ix, iy)
+							img.set_pixel(ix, iy, prev.lerp(color, alpha))
 
 ## Fator de aplainamento em (x, z): rejeição rápida via distância ao quadrado (sem sqrt).
 func flat_zone_factor(x: float, z: float) -> float:
@@ -776,14 +1084,15 @@ func get_height_fast(x: float, z: float) -> float:
 	return _sample_heights(x, z)
 
 ## Altura interpolada (bilinear) em coordenadas de mundo, com micro-relevo
-## zerado dentro dos platôs de assentamento para não enterrar ruas nem flutuar casas.
+## zerado nos platôs de assentamento e suavizado sobre estradas para circulação fluida.
 func get_height(x: float, z: float) -> float:
 	var h := _sample_heights(x, z)
 	if h > 1.0:
 		var flat := flat_zone_factor(x, z)
 		if flat < 0.999:
+			var road_smooth := 0.25 if is_on_road(x, z, 1.5) else 1.0
 			var land := smoothstep(1.0, 8.0, h)
-			h += _micro.get_noise_2d(x * 0.08, z * 0.08) * 0.35 * land * (1.0 - flat)
+			h += _micro.get_noise_2d(x * 0.08, z * 0.08) * 0.35 * land * (1.0 - flat) * road_smooth
 	return h
 
 func _sample_heights(x: float, z: float) -> float:
@@ -808,44 +1117,96 @@ func get_biome_index(x: float, z: float) -> int:
 func get_biome_id(x: float, z: float) -> StringName:
 	return config.biomes[get_biome_index(x, z)].id
 
-## Cor do terreno (hand-painted) misturando paleta do bioma + inclinação.
-func get_terrain_color(x: float, z: float, height: float, slope: float) -> Color:
+## Peso contínuo [0..1] de um bioma específico em (x, z) para transições suaves de vegetação.
+func get_biome_weight(x: float, z: float, biome_id: StringName) -> float:
+	var weights := biome_weights(x, z)
+	for k in config.biomes.size():
+		if config.biomes[k].id == biome_id:
+			return weights[k]
+	return 0.0
+
+## Preenche cor + máscaras de superfície (UV: estrada/neve, UV2: umidade/brasa) em uma única passada
+## sem alocar dicionários por vértice, com transição contínua nas fronteiras de bioma.
+func sample_terrain_vertex(x: float, z: float, height: float, slope: float,
+		out_colors: PackedColorArray, out_uv: PackedVector2Array,
+		out_uv2: PackedVector2Array, out_idx: int) -> void:
 	var fx := (x - origin.x) / step
 	var fz := (z - origin.y) / step
 	var i := clampi(int(floor(fx)), 0, grid.x - 2)
 	var j := clampi(int(floor(fz)), 0, grid.y - 2)
 	var tx := clampf(fx - i, 0.0, 1.0)
 	var tz := clampf(fz - j, 0.0, 1.0)
-	var c00 := _colors[j * grid.x + i]
-	var c10 := _colors[j * grid.x + i + 1]
-	var c01 := _colors[(j + 1) * grid.x + i]
-	var c11 := _colors[(j + 1) * grid.x + i + 1]
-	var c := c00.lerp(c10, tx).lerp(c01.lerp(c11, tx), tz)
-	var b := config.biomes[get_biome_index(x, z)]
-	var rock := smoothstep(0.32, 0.72, slope)
-	c = c.lerp(b.color_detail, rock * 0.85)
-	# Fissuras de brasa no chão vulcânico dracônico e manchas cinza-roxas na floresta Sombria.
-	if b.id == &"draconiano":
+	var idx00 := j * grid.x + i
+	var idx10 := idx00 + 1
+	var idx01 := idx00 + grid.x
+	var idx11 := idx01 + 1
+	var c := _colors[idx00].lerp(_colors[idx10], tx).lerp(_colors[idx01].lerp(_colors[idx11], tx), tz)
+
+	# Caminho rápido O(1) dentro de um único bioma; mistura contínua nas fronteiras de território.
+	var b00 := _biome_index[idx00]
+	var single_biome := (b00 == _biome_index[idx10] and b00 == _biome_index[idx01] and b00 == _biome_index[idx11])
+	var rock_col: Color
+	var shore_col: Color
+	var draco_w := 0.0
+	var sombrio_w := 0.0
+	var orc_w := 0.0
+	if single_biome:
+		rock_col = config.biomes[b00].color_detail
+		shore_col = _biome_shore_colors[b00]
+		if b00 == _idx_draco:
+			draco_w = 1.0
+		elif b00 == _idx_sombrio:
+			sombrio_w = 1.0
+		elif b00 == _idx_orc:
+			orc_w = 1.0
+	else:
+		var weights := biome_weights(x, z)
+		rock_col = Color(0.0, 0.0, 0.0, 1.0)
+		shore_col = Color(0.0, 0.0, 0.0, 1.0)
+		for k in config.biomes.size():
+			var w := weights[k]
+			if w <= 0.0001:
+				continue
+			var rd := config.biomes[k].color_detail
+			var sc := _biome_shore_colors[k]
+			rock_col.r += rd.r * w; rock_col.g += rd.g * w; rock_col.b += rd.b * w
+			shore_col.r += sc.r * w; shore_col.g += sc.g * w; shore_col.b += sc.b * w
+		if _idx_draco >= 0:
+			draco_w = weights[_idx_draco]
+		if _idx_sombrio >= 0:
+			sombrio_w = weights[_idx_sombrio]
+		if _idx_orc >= 0:
+			orc_w = weights[_idx_orc]
+
+	var rock := smoothstep(0.30, 0.70, slope)
+	c = c.lerp(rock_col, rock * 0.85)
+
+	var ember_factor := 0.0
+	if draco_w > 0.02:
 		var dv := Vector2(x, z).distance_to(_volcano_center)
 		var heat := clampf(1.0 - dv / 1350.0, 0.0, 1.0)
 		var crack := smoothstep(0.74, 0.92, absf(_detail.get_noise_2d(x * 0.55, z * 0.55)))
-		c = c.lerp(Color("#1d1619"), heat * 0.48)
-		c = c.lerp(Color("#f25c16"), crack * (0.28 + heat * 0.55))
-	elif b.id == &"sombrio":
+		c = c.lerp(Color("#1d1619"), heat * 0.48 * draco_w)
+		var em := crack * (0.28 + heat * 0.55) * draco_w
+		c = c.lerp(Color("#f25c16"), em)
+		ember_factor = clampf(em * (0.45 + heat * 0.85), 0.0, 1.0)
+	if sombrio_w > 0.02:
 		var blight := smoothstep(0.12, 0.65, _detail.get_noise_2d(x * 0.25, z * 0.25))
-		c = c.lerp(Color("#6b3aa6"), blight * 0.35)
-		c = c.lerp(Color("#4f4b54"), (1.0 - blight) * 0.30)
-	elif b.id == &"orc":
+		c = c.lerp(Color("#6b3aa6"), blight * 0.35 * sombrio_w)
+		c = c.lerp(Color("#4f4b54"), (1.0 - blight) * 0.30 * sombrio_w)
+	if orc_w > 0.02:
 		var mud := smoothstep(10.0, 2.5, height)
-		c = c.lerp(Color("#25301a"), mud * 0.55)
-	# Neve estilizada nos picos altos das montanhas (> 190 m, fora da zona vulcânica).
-	if height > 190.0 and b.id != &"draconiano":
-		var snow := smoothstep(190.0, 245.0, height) * (1.0 - smoothstep(0.55, 0.85, slope))
-		c = c.lerp(Color("#e8eff7"), snow * 0.88)
-	if height < 3.5:
-		c = c.lerp(Color("#c9b98a"), smoothstep(3.5, 0.0, height) * 0.85)
-	# Pinta estradas diretamente nos vértices de 4 m (O(1) fora das estradas via _road_mask):
-	# garante que todas as estradas do mapamundi sejam claramente visíveis no mundo 3D.
+		c = c.lerp(Color("#25301a"), mud * 0.55 * orc_w)
+
+	var snow_factor := 0.0
+	if height > 190.0 and draco_w < 0.95:
+		snow_factor = smoothstep(190.0, 245.0, height) * (1.0 - smoothstep(0.55, 0.85, slope)) * (1.0 - draco_w)
+		c = c.lerp(Color("#e8eff7"), snow_factor * 0.88)
+
+	if height < 3.6:
+		c = c.lerp(shore_col, smoothstep(3.6, 0.0, height) * 0.85)
+
+	var road_factor := 0.0
 	if height >= 2.0 and is_on_road(x, z, 0.0):
 		var road_info := _nearest_road(x, z)
 		var rw: float = float(road_info["width"])
@@ -856,4 +1217,42 @@ func get_terrain_color(x: float, z: float, height: float, slope: float) -> Color
 			var track := 1.0 - smoothstep(rw * 0.45, rw * 0.92, rd)
 			c = c.lerp(rcol.darkened(0.24), shoulder * 0.65)
 			c = c.lerp(rcol.lightened(0.16), track * 0.92)
-	return c
+			road_factor = clampf(maxf(track, shoulder * 0.55), 0.0, 1.0)
+			snow_factor *= (1.0 - track * 0.75)
+
+	# Umidade nas margens do mar, lago central e rios em qualquer altitude (O(1) via _water_mask).
+	var wet_factor := 1.0 - smoothstep(0.0, 2.2, height)
+	if not _water_mask.is_empty() and _water_mask[idx00] != 0:
+		var w_lvl := _nearest_water_surface(x, z)
+		if w_lvl > -1000.0:
+			var bank_wet := 1.0 - smoothstep(0.0, 2.6, maxf(height - w_lvl, 0.0))
+			wet_factor = maxf(wet_factor, bank_wet)
+			if bank_wet > 0.05 and height > 3.0:
+				c = c.lerp(shore_col.darkened(0.15), bank_wet * 0.42)
+
+	c.a = 1.0
+	out_colors[out_idx] = c
+	out_uv[out_idx] = Vector2(road_factor, snow_factor)
+	out_uv2[out_idx] = Vector2(clampf(wet_factor, 0.0, 1.0), ember_factor)
+
+## Nível d'água próximo (lago ou rio) para cálculo de margem úmida.
+func _nearest_water_surface(x: float, z: float) -> float:
+	var lc: Vector2 = lake.get("centro", Vector2(0.0, -150.0))
+	var lr: float = float(lake.get("raio", 420.0))
+	if Vector2(x, z).distance_to(lc) <= lr + 20.0:
+		return float(lake.get("nivel", 2.0))
+	for river in rivers:
+		if StringName(river["tipo"]) == &"magma":
+			continue
+		var near := _nearest_river(x, z, river)
+		if float(near["dist"]) <= float(river["largura"]) * 1.45:
+			return float(near["level"]) - 1.2
+	return -INF
+
+## Cor do terreno (hand-painted) misturando paleta do bioma + inclinação.
+func get_terrain_color(x: float, z: float, height: float, slope: float) -> Color:
+	var tmp_c := PackedColorArray([Color.WHITE])
+	var tmp_uv := PackedVector2Array([Vector2.ZERO])
+	var tmp_uv2 := PackedVector2Array([Vector2.ZERO])
+	sample_terrain_vertex(x, z, height, slope, tmp_c, tmp_uv, tmp_uv2, 0)
+	return tmp_c[0]
