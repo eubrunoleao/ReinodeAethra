@@ -1,0 +1,69 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+[MCPRuntimeServer] port: scanning 6570-6585 (default)
+[MCPRuntimeServer] listening on 127.0.0.1:6570
+[MCPRegistry] runtime port 6570 registered for c:/ia local/projeto definitivo rpg
+Embedded window can't be resized.
+== Catálogo ==
+  OK      catálogo de combate consistente (0 erro(s))
+== Curva de níveis ==
+  N1 vs N1: x1.00 (equilibrado)
+  OK      fator válido N1 vs N1
+  N1 vs N2: x0.94 (equilibrado)
+  OK      fator válido N1 vs N2
+  N1 vs N3: x0.88 (desvantagem leve)
+  OK      fator válido N1 vs N3
+  N5 vs N7: x0.88 (desvantagem leve)
+  OK      fator válido N5 vs N7
+  N7 vs N10: x0.83 (desvantagem relevante)
+  OK      fator válido N7 vs N10
+  N10 vs N15: x0.73 (desvantagem considerável)
+  OK      fator válido N10 vs N15
+  OK      níveis iguais = 1x
+  OK      3 níveis pesa mais que 1
+  OK      desvantagem reduz o dano
+  OK      1 nível não é determinante
+  OK      10 níveis têm vantagem expressiva
+  OK      curva satura no limite
+== Equipamentos ==
+  N10 comum: 18.7 · N7 lendária: 58.2
+  OK      equipamento superior aumenta a nota
+  compensação N7: +30% · N10: -30%
+  OK      compensação positiva e limitada
+  OK      quem tem menos equipamento recebe compensação negativa
+  OK      o nível 10 ainda tem vantagem de curva
+  OK      teto de compensação respeitado
+== Raças ==
+  OK      seis raças configuradas
+  OK      anão é mais baixo
+  OK      draconiano é mais alto
+  OK      raio do anão vem da cápsula real
+  OK      altura do elfo vem da cápsula real
+  OK      anão é mais pesado que elfo
+  OK      anão tem cabeça, tronco e pernas
+  OK      cabeça dentro da altura do corpo
+  OK      hurtboxes não são universais
+== Fighter ==
+  OK      dano positivo
+  OK      limite por golpe respeitado
+  OK      elemento físico agrupado em terra
+  OK      curva de nível aplicada
+  OK      bloqueio frontal registrado
+  OK      bloqueio reduz o dano
+  OK      esquiva com i-frames anula o golpe
+  OK      status de dano ao longo do tempo funciona
+  OK      status ativo registrado
+== Hitbox ==
+  OK      varredura contínua acerta a hurtbox
+  OK      mesmo attack_id não acerta duas vezes
+== Autoridade do servidor ==
+  OK      ataque dentro do alcance e da visão
+  OK      ataque fora do alcance é rejeitado
+  OK      servidor resolve o ataque válido ()
+  OK      dano aplicado pelo servidor
+  OK      cadência/recarga impedem repetição imediata
+  OK      gelo agrupado em água
+  OK      sagrado agrupado em luz
+  OK      ataque através de parede é rejeitado
+PVP OK (0 falha(s))

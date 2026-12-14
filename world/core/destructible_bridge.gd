@@ -153,9 +153,9 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 	var abut_mid_b := pt_break_b.lerp(pt_end, 0.5)
 	abut_colliders.append(_make_sloped_deck_collider(pt_break_b, pt_end, 6.4, 0.55, 0.4))
 	for edge_s in [-3.05, 3.05]:
-		var ra := Vector3(abut_mid_a.x, abut_mid_a.y + 0.72, abut_mid_a.z) + _side * edge_s
+		var ra: Vector3 = Vector3(abut_mid_a.x, abut_mid_a.y + 0.72, abut_mid_a.z) + _side * edge_s
 		abut_colliders.append({"pos": ra, "size": Vector3(0.32, 1.45, abut_len_a + 0.4), "rot": _rot})
-		var rb := Vector3(abut_mid_b.x, abut_mid_b.y + 0.72, abut_mid_b.z) + _side * edge_s
+		var rb: Vector3 = Vector3(abut_mid_b.x, abut_mid_b.y + 0.72, abut_mid_b.z) + _side * edge_s
 		abut_colliders.append({"pos": rb, "size": Vector3(0.32, 1.45, abut_len_b + 0.4), "rot": _rot})
 
 	var abut_root := Node3D.new()
@@ -192,7 +192,7 @@ func setup(world_map: WorldMap, info: Dictionary) -> void:
 		var rbox := BoxShape3D.new()
 		rbox.size = Vector3(0.32, 1.65, _central_len + 0.4)
 		rc.shape = rbox
-		var rp := Vector3(span_mid.x, _deck_y + arch_mid + 0.72, span_mid.z) + _side * edge_s
+		var rp: Vector3 = Vector3(span_mid.x, _deck_y + arch_mid + 0.72, span_mid.z) + _side * edge_s
 		rc.position = rp
 		rc.rotation.y = _rot
 		_span_body.add_child(rc)

@@ -94,6 +94,7 @@ func buy_boat() -> bool:
 		return false
 	profile.owns_sailboat = true
 	profile_changed.emit()
+	Sfx.play("coins")
 	status_message.emit("Barco à Vela comprado! Use [B] perto da água ou lance no Cais.")
 	return true
 
@@ -108,6 +109,7 @@ func craft_boat() -> bool:
 		return false
 	profile.owns_sailboat = true
 	profile_changed.emit()
+	Sfx.play("forge_hammer")
 	status_message.emit("Barco à Vela construído com sucesso! Use [B] perto da água ou lance no Cais.")
 	return true
 
@@ -180,6 +182,8 @@ func _enter_sailing() -> void:
 	is_sailing = true
 	player.set("sailing", true)
 	player.set_physics_process(false)
+	Sfx.play("boat_creak", player.global_position)
+	Sfx.play("sail_cloth", player.global_position, -4.0)
 	if player is CharacterBody3D:
 		(player as CharacterBody3D).velocity = Vector3.ZERO
 	if _sail_hud != null:
@@ -442,6 +446,7 @@ func _collect_resource(r: Dictionary) -> void:
 	if r["node"] != null:
 		(r["node"] as Node3D).visible = false
 	_near_resource = {}
+	Sfx.play("item_pickup", player.global_position if player != null else Vector3.INF)
 	profile_changed.emit()
 	if not profile.owns_sailboat:
 		status_message.emit("+%d %s! Barco: %s" % [qtd, String(r["nome"]), craft_progress_text()])

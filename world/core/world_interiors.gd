@@ -242,6 +242,7 @@ func _enter_interior(def: Dictionary) -> void:
 	if _transitioning or player == null:
 		return
 	_transitioning = true
+	Sfx.play("door_open", player.global_position)
 	if bool(player.get("mounted")) and player.has_method("toggle_mount"):
 		player.call("toggle_mount")
 	_return_pos = player.global_position
@@ -277,6 +278,7 @@ func _exit_interior() -> void:
 	if _transitioning or not _inside or player == null:
 		return
 	_transitioning = true
+	Sfx.play("door_close", player.global_position)
 	_prompt_panel.visible = false
 	_fade_rect.visible = true
 	_fade_rect.color.a = 0.0
@@ -307,6 +309,8 @@ func _use_tavernkeeper() -> void:
 		fighter.restore_mana(fighter.max_mana)
 		fighter.posture = fighter.max_posture
 		fighter.posture_changed.emit(fighter.posture, fighter.max_posture)
+	Sfx.play("potion", player.global_position)
+	Sfx.play("heal", player.global_position)
 	SpellVFX.sparkle_burst(self, player.global_position + Vector3(0.0, 1.2, 0.0), Color(1.0, 0.84, 0.40), 14, "heal_ring")
 	status_message.emit("🍺 Taverneiro: 'Beba e descanse, viajante!' (100% Vida, Mana e Postura restauradas)")
 
@@ -321,6 +325,7 @@ func _try_open_dungeon_chest() -> void:
 		return
 	if _is_dungeon_boss_alive():
 		status_message.emit("Derrote %s primeiro para destrancar o Baú da Masmorra!" % String(_current_def["boss_name"]))
+		Sfx.play("ui_denied", _interact_pos)
 		return
 	_chest_opened = true
 	var gold_r := int(_current_def.get("gold", 320))
@@ -341,6 +346,9 @@ func _try_open_dungeon_chest() -> void:
 			drop_txt = " · Item: " + (idef.nome if idef != null else item_id)
 		profile_changed.emit()
 	SpellVFX.sparkle_burst(self, _interact_pos + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.88, 0.34), 24, "star")
+	Sfx.play("door_open", _interact_pos, -2.0, 1.3)
+	Sfx.play("coins", _interact_pos)
+	Sfx.play("level_up", _interact_pos, -8.0)
 	status_message.emit("💎 Baú da Masmorra aberto! +%d Ouro · +260 XP · +%d %s · +%d Cristal%s" % [
 		gold_r, mat_q, mat_id.capitalize(), cry_q, drop_txt])
 

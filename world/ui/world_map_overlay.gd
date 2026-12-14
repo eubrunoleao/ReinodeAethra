@@ -876,11 +876,13 @@ func _open_map() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_root.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sfx.play("book_open", Vector3.INF, -4.0)
 	_apply_transform()
 
 func _close_map() -> void:
 	if _root != null:
 		_root.visible = false
+	Sfx.play("book_close", Vector3.INF, -4.0)
 	_drag_candidate = false
 	_drag_active = false
 	if _was_captured:
