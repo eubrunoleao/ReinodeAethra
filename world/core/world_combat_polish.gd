@@ -46,6 +46,7 @@ var _boss_name_lbl: Label
 var _boss_title_lbl: Label
 var _boss_trail_bar: ProgressBar
 var _boss_hp_bar: ProgressBar
+var _boss_hp_fill: StyleBoxFlat
 var _boss_hp_txt: Label
 var _potion_bar: PanelContainer
 var _potion_lbl: Label
@@ -143,6 +144,7 @@ func _build_ui() -> void:
 	var hp_fill := StyleBoxFlat.new()
 	hp_fill.bg_color = Color(0.84, 0.16, 0.22, 0.98)
 	hp_fill.set_corner_radius_all(4)
+	_boss_hp_fill = hp_fill
 
 	_boss_trail_bar = ProgressBar.new()
 	_boss_trail_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -289,7 +291,7 @@ func _process(delta: float) -> void:
 
 func _scan_nearby_boss() -> void:
 	var best: Node3D = null
-	var best_d := 48.0
+	var best_d := 58.0
 	var p := player.global_position
 	for node in get_tree().get_nodes_in_group("boss_monster"):
 		if not (node is Node3D) or not is_instance_valid(node):
@@ -322,7 +324,18 @@ func _update_boss_bar(delta: float) -> void:
 	var dname := String(_current_boss.get("display_name"))
 	var btitle := String(_current_boss.get("boss_title"))
 	var lv := int(_current_boss.get("monster_level"))
-	_boss_name_lbl.text = "☠ %s  (Nv.%d)" % [dname, lv]
+	var phase_v = _current_boss.get("current_phase")
+	var phase: int = int(phase_v) if phase_v != null else 1
+	if phase >= 2:
+		_boss_name_lbl.text = "🔥 %s  (Nv.%d · FASE II)" % [dname, lv]
+		_boss_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.72, 0.26))
+		if _boss_hp_fill != null:
+			_boss_hp_fill.bg_color = Color(1.0, 0.34, 0.08, 0.98)
+	else:
+		_boss_name_lbl.text = "☠ %s  (Nv.%d)" % [dname, lv]
+		_boss_title_lbl.add_theme_color_override("font_color", Color(1.0, 0.62, 0.56))
+		if _boss_hp_fill != null:
+			_boss_hp_fill.bg_color = Color(0.84, 0.16, 0.22, 0.98)
 	_boss_title_lbl.text = btitle
 	_boss_hp_bar.max_value = bf.max_health
 	_boss_hp_bar.value = bf.health

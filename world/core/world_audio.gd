@@ -108,7 +108,9 @@ func play_combat_sfx(kind: String) -> void:
 	_combat_sfx_idx += 1
 	p.stream = stream
 	p.pitch_scale = _rng.randf_range(0.90, 1.12)
-	var vol := 0.36 if kind == "monster_hit" or kind == "monster_fire" else (0.30 if kind == "block" else 0.22)
+	var vol := 0.46 if (kind == "golem_slam" or kind == "golem_roar") else (
+		0.36 if (kind == "monster_hit" or kind == "monster_fire" or kind == "golem_throw") else (
+		0.30 if kind == "block" else 0.22))
 	_set_linear_volume(p, vol)
 	p.play()
 
@@ -147,6 +149,9 @@ func _build_oneshot_streams() -> void:
 		"monster_hit": _synth_impact(),
 		"monster_fire": _synth_fire_hit(),
 		"block": _synth_block_clank(),
+		"golem_slam": _synth_golem_slam(),
+		"golem_roar": _synth_golem_roar(),
+		"golem_throw": _synth_golem_throw(),
 	}
 
 func _build_pad_players() -> void:
@@ -571,6 +576,53 @@ func _synth_block_clank() -> AudioStreamWAV:
 		var ring := sin(TAU * 620.0 * t) * 0.45 + sin(TAU * 985.0 * t) * 0.35 + sin(TAU * 1540.0 * t) * 0.20
 		raw[i] = clampf(ring * env * 0.75, -0.95, 0.95)
 	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_golem_slam() -> AudioStreamWAV:
+	var dur := 0.44
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * lerpf(0.32, 0.06, u)
+		var sub := sin(TAU * lerpf(82.0, 28.0, minf(u * 2.2, 1.0)) * t) * exp(-u * 4.5)
+		var crunch := lp * exp(-u * 6.8) * 0.85
+		raw[i] = clampf((sub * 0.85 + crunch) * 0.92, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_golem_roar() -> AudioStreamWAV:
+	var dur := 0.95
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * 0.14
+		var env := smoothstep(0.0, 0.12, u) * exp(-maxf(u - 0.35, 0.0) * 3.8)
+		var f0 := lerpf(64.0, 44.0, u)
+		var growl := sin(TAU * f0 * t) * 0.52 + sin(TAU * f0 * 1.5 * t) * 0.28 + sin(TAU * f0 * 2.02 * t) * 0.16
+		raw[i] = clampf((growl + lp * 0.95) * env * 0.90, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_golem_throw() -> AudioStreamWAV:
+	var dur := 0.26
+	var count := int(dur * float(NOISE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var lp := 0.0
+	for i in count:
+		var u := float(i) / float(count)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * lerpf(0.05, 0.26, sin(PI * u))
+		var env := sin(PI * u) * exp(-u * 1.1)
+		raw[i] = clampf(lp * env * 1.45, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, NOISE_RATE)
 
 static func _pack_loop_wav(raw: PackedFloat32Array, count: int, fade: int, rate: int) -> AudioStreamWAV:
 	var pcm := PackedByteArray()

@@ -11,6 +11,7 @@ extends Node3D
 ## - Bando leve de pássaros planando no céu (1 único MultiMesh = 1 draw call)
 
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
+const StoneGolemBossScript := preload("res://world/npc/stone_golem_boss.gd")
 
 var world_map: WorldMap
 var target: Node3D
@@ -123,6 +124,17 @@ static func ancient_bosses() -> Array[Dictionary]:
 		},
 	]
 
+## Catálogo estático dos Sub-Chefes Regionais (encontros dedicados de 2 fases).
+static func sub_bosses() -> Array[Dictionary]:
+	return [
+		{
+			"id": "subboss_golem_planicies", "tipo": "sub_chefe_golem",
+			"pos": Vector2(-2650, 1120), "raca": &"humano",
+			"nome": "Colosso de Pedra", "arena_nome": "Cratera do Colosso",
+			"level": 14, "xp": 280, "gold": 180,
+		},
+	]
+
 ## Bando de pássaros em 1 único MultiMeshInstance3D.
 var _birds_mmi: MultiMeshInstance3D
 var _birds_data: Array[Dictionary] = []
@@ -159,6 +171,10 @@ func _build_poi_catalog() -> void:
 	# 4 Covis de Monstros Antigos (World Bosses ligados a RewardService.ANCIENT_MONSTERS).
 	for boss in ancient_bosses():
 		_pois.append(boss.duplicate())
+
+	# Sub-Chefes Regionais (ex.: Colosso de Pedra nas planícies do reino humano).
+	for sb in sub_bosses():
+		_pois.append(sb.duplicate())
 
 func _add_poi(id: String, tipo: String, pos: Vector2, raca: StringName, nome: String) -> void:
 	_pois.append({"id": id, "tipo": tipo, "pos": pos, "raca": raca, "nome": nome})
@@ -273,6 +289,8 @@ func _spawn_poi(poi: Dictionary) -> void:
 			_build_shrine(root, placements, colliders, gfn, poi)
 		"boss_antigo":
 			_build_ancient_lair(root, placements, colliders, gfn, poi)
+		"sub_chefe_golem":
+			_build_golem_arena(root, placements, colliders, gfn, poi)
 		"lanternas":
 			_build_lantern_group(root, placements, poi["lamps"])
 
@@ -548,6 +566,43 @@ func _build_ancient_lair(root: Node3D, out: Array, cols: Array, gfn: Callable, p
 		int(poi["level"]), world_map, int(poi["xp"]), float(poi["scale"]), String(poi["ancient_id"])
 	)
 	root.add_child(boss)
+
+func _build_golem_arena(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	# Cratera do Colosso nas planícies humanas: anel amplo (R = 19 m) de 10 monólitos antigos,
+	# piso central de pedra rachada, braseiros âmbar e o sub-chefe Colosso de Pedra (2 fases).
+	for i in 10:
+		var a := TAU * float(i) / 10.0
+		var sx := cos(a) * 19.0
+		var sz := sin(a) * 19.0
+		var gy: float = float(gfn.call(sx, sz))
+		var h_sc := 2.15 if i % 2 == 0 else 1.55
+		HouseFactory.place_scaled_xyz(out, "Corner_ExteriorWide_Brick",
+			Vector3(sx, gy - 0.5, sz), a + 0.15, Vector3(1.55, h_sc, 1.55))
+		cols.append({"pos": Vector3(sx, gy + h_sc * 1.4, sz), "size": Vector3(1.4, h_sc * 2.8, 1.4), "rot": a + 0.15})
+		if i % 2 == 0:
+			_campfire(root, Vector3(cos(a) * 15.8, float(gfn.call(cos(a) * 15.8, sin(a) * 15.8)), sin(a) * 15.8), Color(1.0, 0.64, 0.18))
+	# Lajes de pedra rachada no centro da clareira.
+	var g0: float = float(gfn.call(0.0, 0.0))
+	for rx in [-2.0, 0.0, 2.0]:
+		for rz in [-2.0, 0.0, 2.0]:
+			var fy: float = float(gfn.call(rx, rz))
+			HouseFactory.place(out, "Floor_UnevenBrick", Vector3(rx, fy + 0.04, rz), 0.0)
+	var circle_path := "res://addons/pd_arcane_vfx/effects/Magic_Circle.tscn"
+	if ResourceLoader.exists(circle_path):
+		var mc: Node3D = load(circle_path).instantiate()
+		mc.position = Vector3(0.0, g0 + 0.16, 0.0)
+		mc.scale = Vector3(4.2, 1.0, 4.2)
+		root.add_child(mc)
+	_make_light(root, Vector3(0.0, g0 + 4.0, 0.0), Color(1.0, 0.68, 0.24), 2.4, 28.0)
+	_poi_label(root, String(poi.get("arena_nome", "Cratera do Colosso")), Vector3(0.0, g0 + 7.2, 0.0), Color(1.0, 0.86, 0.42))
+
+	var golem := StoneGolemBossScript.new()
+	golem.position = Vector3(0.0, g0 + 0.35, 0.0)
+	golem.setup_golem(
+		world_map, String(poi["nome"]), int(poi.get("level", 14)),
+		int(poi.get("xp", 280)), int(poi.get("gold", 180))
+	)
+	root.add_child(golem)
 
 func _build_lantern_group(root: Node3D, out: Array, lamps: Array) -> void:
 	for lp in lamps:

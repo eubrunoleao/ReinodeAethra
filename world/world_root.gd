@@ -119,6 +119,12 @@ func _ready() -> void:
 			"radius": 16.0,
 			"clear_radius": 13.0,
 		})
+	for sb in WorldPOIScript.sub_bosses():
+		world_map.flat_zones.append({
+			"center": sb["pos"],
+			"radius": 28.0,
+			"clear_radius": 24.0,
+		})
 	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
 	world_map.flat_zones.append({
 		"center": Vector2(0.0, -150.0),
