@@ -175,19 +175,78 @@ func _build_deer() -> void:
 		var visual := packed.instantiate()
 		root.add_child(visual)
 		for mi in _mesh_instances(visual):
-			mi.material_override = _deer_mat
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			mi.visibility_range_end = 135.0
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		var mats := _prepare_animal_materials(visual)
 		var sc := _rng.randf_range(0.92, 1.18) * DEER_HEIGHT / base_height
 		root.scale = Vector3(sc, sc, sc)
 		_deer.append({
 			"node": root, "anim": _find_animation_player(visual), "anim_state": "",
+			"mats": mats,
 			"pos": Vector2.ZERO, "target": Vector2.ZERO, "yaw": 0.0, "pitch": 0.0,
 			"wait": _rng.randf_range(1.0, 5.0), "phase": _rng.randf() * TAU,
 			"grazing": _rng.randf() < 0.6, "scale": sc, "fleeing": false,
 			"ray_cd": _rng.randf_range(0.0, 0.18),
 		})
+
+## Textura procedural de pelagem: ruído grayscale sutil que multiplica a cor
+## base (sem depender de textura externa, o pack é low-poly sem imagens).
+var _fur_tex: Texture2D
+
+func _fur_texture() -> Texture2D:
+	if _fur_tex != null:
+		return _fur_tex
+	var noise := FastNoiseLite.new()
+	noise.seed = world_map.config.world_seed if world_map != null else 7
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.045
+	noise.fractal_octaves = 4
+	var size := 128
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	for y in size:
+		for x in size:
+			var n := noise.get_noise_2d(float(x), float(y)) * 0.5 + 0.5
+			var v := lerpf(0.74, 1.0, clampf(n, 0.0, 1.0))
+			img.set_pixel(x, y, Color(v, v, v, 1.0))
+	_fur_tex = ImageTexture.create_from_image(img)
+	return _fur_tex
+
+## Mantém os materiais originais do modelo (cores de corpo, galhada, casco,
+## olhos) e acrescenta a pelagem procedural. O tom do bioma é aplicado depois
+## por _retint_deer(), sem apagar a variação do próprio modelo.
+func _prepare_animal_materials(visual: Node) -> Array[StandardMaterial3D]:
+	var result: Array[StandardMaterial3D] = []
+	for mi in _mesh_instances(visual):
+		if mi.mesh == null:
+			continue
+		for surface in mi.mesh.get_surface_count():
+			var base := mi.get_active_material(surface) as StandardMaterial3D
+			var mat: StandardMaterial3D = base.duplicate() if base != null else StandardMaterial3D.new()
+			mat.set_meta("base_albedo", mat.albedo_color)
+			mat.albedo_texture = _fur_texture()
+			mat.uv1_scale = Vector3(2.0, 2.0, 1.0)
+			mat.roughness = 0.92
+			mat.metallic_specular = 0.12
+			mi.set_surface_override_material(surface, mat)
+			result.append(mat)
+	return result
+
+## Aplica o tom (e a emissão) do bioma sobre os materiais dos cervos,
+## preservando a cor própria de cada superfície do modelo.
+func _retint_deer() -> void:
+	if _deer_mat == null:
+		return
+	for ag in _deer:
+		for material in ag.get("mats", []):
+			var mat := material as StandardMaterial3D
+			if mat == null:
+				continue
+			var base: Color = mat.get_meta("base_albedo", Color.WHITE)
+			mat.albedo_color = base.lerp(_deer_mat.albedo_color, 0.7)
+			mat.emission_enabled = _deer_mat.emission_enabled
+			mat.emission = _deer_mat.emission
+			mat.emission_energy_multiplier = _deer_mat.emission_energy_multiplier
 
 ## Toca o estado de animação do pack: Idle, Walk, Gallop (fuga) ou Eating.
 func _animate_deer(ag: Dictionary, moving: bool, fleeing: bool) -> void:
@@ -386,6 +445,7 @@ func _apply_biome_palette(bid: StringName) -> void:
 			_deer_mat.albedo_color = Color("#8f5e3b")
 			if _fish_mat != null:
 				_fish_mat.albedo_color = Color("#5fd0d6")
+	_retint_deer()
 
 ## Verifica por raycast físico se há rocha, tronco, cerca ou parede à frente do animal.
 func _obstacle_ahead(pos: Vector2, gh: float, dir: Vector2, dist: float, ray_h: float) -> bool:

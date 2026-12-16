@@ -46,6 +46,27 @@ func _ready() -> void:
 			var before := anim.current_animation
 			fauna._animate_deer(ag, false, false)
 			check(anim.current_animation == before, "estado repetido não reinicia a animação")
+
+		var mats := fauna._prepare_animal_materials(model)
+		check(mats.size() > 0, "materiais preparados por superfície (%d)" % mats.size())
+		var textured := true
+		for m in mats:
+			textured = textured and m.albedo_texture != null
+		check(textured, "todos os materiais recebem a pelagem procedural")
+		var previous: Array[Color] = []
+		for m in mats:
+			previous.append(m.albedo_color)
+		fauna._deer_mat = StandardMaterial3D.new()
+		fauna._deer_mat.albedo_color = Color(1, 0, 0)
+		fauna._deer.append({"mats": mats})
+		fauna._retint_deer()
+		var changed := false
+		var distinct := {}
+		for i in mats.size():
+			changed = changed or not mats[i].albedo_color.is_equal_approx(previous[i])
+			distinct[mats[i].albedo_color.to_html()] = true
+		check(changed, "tom do bioma tinge os materiais")
+		check(distinct.size() > 1 or mats.size() == 1, "cores distintas do modelo continuam distintas")
 		model.queue_free()
 
 	print("FAUNA %s (%d falha(s), %d verificações)" % [
