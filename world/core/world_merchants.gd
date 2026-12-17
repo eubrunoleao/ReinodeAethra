@@ -485,6 +485,36 @@ func _populate_shop_items() -> void:
 			_refresh_modal()
 	)
 
+	# Pacotes de materiais de construção (Madeira, Pedra, Tecido e Ferro) para quem quiser acelerar a obra!
+	_add_row_btn("🪵 Comprar +5 Madeira (55 Ouro) — Você tem: %d" % profile.material_count("madeira"), profile.gold >= 55, Color(0.92, 0.76, 0.48), func():
+		if profile.spend_gold(55):
+			profile.add_material("madeira", 5)
+			profile_changed.emit()
+			status_message.emit("Comprou +5 Madeira para sua construção!")
+			_refresh_modal()
+	)
+	_add_row_btn("🪨 Comprar +5 Pedra (55 Ouro) — Você tem: %d" % profile.material_count("pedra"), profile.gold >= 55, Color(0.82, 0.88, 0.96), func():
+		if profile.spend_gold(55):
+			profile.add_material("pedra", 5)
+			profile_changed.emit()
+			status_message.emit("Comprou +5 Pedra para sua construção!")
+			_refresh_modal()
+	)
+	_add_row_btn("🧵 Comprar +3 Tecido (60 Ouro) — Você tem: %d" % profile.material_count("tecido"), profile.gold >= 60, Color(0.88, 0.72, 1.0), func():
+		if profile.spend_gold(60):
+			profile.add_material("tecido", 3)
+			profile_changed.emit()
+			status_message.emit("Comprou +3 Tecido!")
+			_refresh_modal()
+	)
+	_add_row_btn("🔩 Comprar +3 Ferro (75 Ouro) — Você tem: %d" % profile.material_count("ferro"), profile.gold >= 75, Color(0.74, 0.86, 0.98), func():
+		if profile.spend_gold(75):
+			profile.add_material("ferro", 3)
+			profile_changed.emit()
+			status_message.emit("Comprou +3 Ferro!")
+			_refresh_modal()
+	)
+
 	var raca: StringName = _near_merchant.get("raca", &"humano")
 	var stock: Array = REGIONAL_ITEMS.get(raca, REGIONAL_ITEMS[&"humano"])
 	for entry in stock:

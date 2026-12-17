@@ -39,7 +39,7 @@ const SLOT_LABELS := {
 ## Economia e embarcação do jogador (salvos em PlayerSave/Account).
 @export var gold: int = 150
 @export var materials: Dictionary = {
-	"madeira": 0, "tecido": 0, "ferro": 0,
+	"madeira": 0, "pedra": 0, "tecido": 0, "ferro": 0,
 	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0, "erva": 0,
 }
 @export var potions: Dictionary = {"vida": 2, "mana": 2}
@@ -55,6 +55,9 @@ const SLOT_LABELS := {
 @export var fog_enabled: bool = true
 @export var map_pins: Array = []
 @export var minimap_rotate: bool = false
+@export var house_data: Dictionary = {}
+@export var house_stash: Array = []
+@export var defeated_bosses: Array = []
 
 func _init() -> void:
 	for slot in SLOT_IDS:

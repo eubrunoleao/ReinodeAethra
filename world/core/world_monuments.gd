@@ -120,6 +120,16 @@ var _grass_mmi: MultiMeshInstance3D
 var _flower_mmi: MultiMeshInstance3D
 var _last_grass_center: Vector2 = Vector2(1e9, 1e9)
 var _grass_timer: float = 0.0
+var _house_excl_active: bool = false
+var _house_excl_pos: Vector2 = Vector2.ZERO
+var _house_excl_r2: float = 0.0
+
+func set_house_exclusion(active: bool, center: Vector2, radius: float) -> void:
+	_house_excl_active = active and radius > 0.1
+	_house_excl_pos = center
+	_house_excl_r2 = radius * radius
+	# Força reconstrução imediata do anel de relva ao redor da casa.
+	_last_grass_center = Vector2(1e9, 1e9)
 
 func setup(p_map: WorldMap, p_player: Node3D) -> void:
 	world_map = p_map
@@ -641,6 +651,11 @@ func _rebuild_grass_ring(center: Vector2) -> void:
 				continue
 			if world_map.flat_zone_factor(wx, wz) > 0.35:
 				continue
+			if _house_excl_active:
+				var hx_d := wx - _house_excl_pos.x
+				var hz_d := wz - _house_excl_pos.y
+				if hx_d * hx_d + hz_d * hz_d <= _house_excl_r2:
+					continue
 			# Verifica inclinação local (evita relva em falésias verticais).
 			var hx := world_map.get_height_fast(wx + 2.0, wz)
 			var hz := world_map.get_height_fast(wx, wz + 2.0)
