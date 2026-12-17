@@ -551,16 +551,13 @@ func _start_caravan_ambush() -> void:
 	_event_node = Node3D.new()
 	_event_node.name = "EventoCaravana"
 	_event_node.position = Vector3(pos2.x, gh, pos2.y)
-	# Carroça cercada com lanterna + sinalizador de socorro.
-	var wag := MeshInstance3D.new()
-	var wm := BoxMesh.new(); wm.size = Vector3(1.8, 1.2, 2.8)
-	wag.mesh = wm; wag.position = Vector3(0.0, 1.0, 0.0)
-	var wmat := StandardMaterial3D.new(); wmat.albedo_color = Color("#6e4928"); wmat.roughness = 0.88
-	wag.material_override = wmat
-	_event_node.add_child(wag)
+	# Carruagem medieval completa cercada com cavalo articulado, cocheiro e mercador animados!
+	var race_id := String(world_map.get_biome_id(pos2.x, pos2.y))
+	var crig := WorldCaravans.build_caravan_assembly(_event_node, Color("#245294"), Color("#e8be4c"), Color("#6e3e22"), race_id, false, 3)
+	_active["caravan_rig"] = crig
 	_add_sky_beacon(_event_node, Color(1.0, 0.60, 0.18, 0.28), 160.0, 2.0)
 	_add_event_light(_event_node, Color(1.0, 0.68, 0.24), 2.8, 28.0)
-	_add_event_label(_event_node, "⚔ Salve a Caravana Mercante!", Color(1.0, 0.82, 0.42), 3.6)
+	_add_event_label(_event_node, "⚔ Salve a Caravana Mercante!", Color(1.0, 0.82, 0.42), 3.9)
 	add_child(_event_node)
 	_announce_event("Uma Caravana Mercante está sendo emboscada na %s! Salve os mercadores!" % String(spot["nome"]))
 
@@ -659,6 +656,16 @@ func _process(delta: float) -> void:
 	# 1. Meteoros de lava voando durante a erupção do vulcão.
 	if kind == &"erupcao":
 		_update_volcano_bombs(delta, p)
+	elif kind == &"caravana_emboscada" and _active.has("caravan_rig"):
+		var crig: Dictionary = _active["caravan_rig"]
+		var t_now := float(Time.get_ticks_msec()) * 0.001
+		WorldCaravans._animate_horse(crig, 0.0, t_now, 0.0, delta)
+		var da: AnimationPlayer = crig.get("driver_anim")
+		if da != null:
+			WorldCaravans._ensure_anim(da, "UAL1/Sitting_Idle", 1.0)
+		var pa: AnimationPlayer = crig.get("passenger_anim")
+		if pa != null:
+			WorldCaravans._ensure_anim(pa, "UAL1/Sitting_Idle", 0.92)
 
 	# 2. Spawna os monstros de incursão/emboscada quando o jogador chega dentro de 220 m (colisão ativa!).
 	if (kind == &"incursao" or kind == &"emboscada" or kind == &"caravana_emboscada") and not bool(_active.get("spawned_mobs", false)):
@@ -698,12 +705,14 @@ func _spawn_event_monsters() -> void:
 	var center: Vector2 = _active["pos"]
 	var lv: int = int(_active.get("lv", 8))
 	var count := 4
+	var is_caravan_ev := StringName(_active.get("kind", &"")) == &"caravana_emboscada"
 	for i in count + 1:
 		var is_boss := i == count
 		var a := TAU * float(i) / float(count)
-		var r := 0.0 if is_boss else 5.8
-		var mx := center.x + cos(a) * r
-		var mz := center.y + sin(a) * r
+		var r := (6.8 if is_boss else 7.6) if is_caravan_ev else (0.0 if is_boss else 5.8)
+		var ang := (a + 0.4) if is_boss else a
+		var mx := center.x + cos(ang) * r
+		var mz := center.y + sin(ang) * r
 		var my := world_map.get_height(mx, mz) + 1.2
 		var mob := WorldMonsterScript.new()
 		var sp := "Puglin" if (i % 2 == 0 or is_boss) else "Imp"
