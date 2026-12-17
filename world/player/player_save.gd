@@ -22,9 +22,12 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		for item in profile.inventory.slots:
 			var entry: Variant = null
 			var data := item as ItemData
-			if data != null:
-				entry = data.to_dict()
-			slots.append(entry)
+			slots.append(data.to_dict() if data != null else null)
+	var stash_dicts: Array = []
+	for s_item in profile.house_stash:
+		var sdata := s_item as ItemData
+		if sdata != null:
+			stash_dicts.append(sdata.to_dict())
 	return {
 		"player_name": profile.player_name,
 		"race_id": profile.race_id,
@@ -53,6 +56,9 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"fog_enabled": profile.fog_enabled,
 		"map_pins": profile.map_pins.duplicate(true),
 		"minimap_rotate": profile.minimap_rotate,
+		"house_data": profile.house_data.duplicate(true),
+		"house_stash": stash_dicts,
+		"defeated_bosses": profile.defeated_bosses.duplicate(),
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -92,6 +98,7 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 	var saved_mats: Dictionary = data.get("materials", {})
 	profile.materials = {
 		"madeira": maxi(int(saved_mats.get("madeira", 0)), 0),
+		"pedra": maxi(int(saved_mats.get("pedra", 0)), 0),
 		"tecido": maxi(int(saved_mats.get("tecido", 0)), 0),
 		"ferro": maxi(int(saved_mats.get("ferro", 0)), 0),
 		"minerio": maxi(int(saved_mats.get("minerio", 0)), 0),
@@ -145,6 +152,21 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 					"icon": str(pd.get("icon", "⭐")),
 					"label": str(pd.get("label", "Pino")),
 				})
+	var saved_house = data.get("house_data", {})
+	profile.house_data = (saved_house as Dictionary).duplicate(true) if saved_house is Dictionary else {}
+	profile.house_stash = []
+	var saved_stash = data.get("house_stash", [])
+	if saved_stash is Array:
+		for entry in saved_stash:
+			if entry is Dictionary:
+				var inst := ItemData.from_dict(entry as Dictionary)
+				if inst != null:
+					profile.house_stash.append(inst)
+	profile.defeated_bosses = []
+	for bid in data.get("defeated_bosses", []):
+		var bs := str(bid)
+		if bs != "" and not profile.defeated_bosses.has(bs):
+			profile.defeated_bosses.append(bs)
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

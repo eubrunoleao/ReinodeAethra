@@ -57,6 +57,9 @@ var _has_event: bool = false
 var _event_world: Vector2 = Vector2.ZERO
 var _event_title: String = ""
 var _event_color: Color = Color(1.0, 0.56, 0.16)
+var _has_house: bool = false
+var _house_world: Vector2 = Vector2.ZERO
+var _house_stage: int = -1
 var _map_icons: Array[Dictionary] = []
 var _broken_bridges: Dictionary = {}
 var _custom_pins: Array[Dictionary] = []
@@ -86,6 +89,9 @@ class MinimapOverlay:
 	var has_event: bool = false
 	var event_pos: Vector2 = Vector2.ZERO
 	var event_color: Color = Color(1.0, 0.56, 0.16)
+	var has_house: bool = false
+	var house_pos: Vector2 = Vector2.ZERO
+	var house_stage: int = -1
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 	var pulse_time: float = 0.0
@@ -234,6 +240,17 @@ class MinimapOverlay:
 				draw_colored_polygon(etri, event_color.lightened(0.22))
 				draw_polyline(PackedVector2Array([etri[0], etri[1], etri[2], etri[0]]), Color(0.08, 0.04, 0.02, 0.95), 1.4, true)
 
+		# Marcador da Casa do Jogador no minimapa (ícone de casa dourado/esmeralda).
+		if has_house:
+			var hrel := _to_screen_rel(house_pos)
+			if absf(hrel.x) <= half.x - 4.0 and absf(hrel.y) <= half.y - 4.0:
+				var hp := ctr + hrel
+				var hcol := Color(0.46, 1.0, 0.68) if house_stage >= 4 else Color(1.0, 0.86, 0.36)
+				var roof := PackedVector2Array([hp + Vector2(0.0, -5.8), hp + Vector2(5.2, -0.8), hp + Vector2(-5.2, -0.8)])
+				draw_colored_polygon(roof, hcol)
+				draw_rect(Rect2(hp + Vector2(-3.8, -0.8), Vector2(7.6, 5.2)), hcol.darkened(0.15), true)
+				draw_rect(Rect2(hp + Vector2(-3.8, -0.8), Vector2(7.6, 5.2)), Color(0.05, 0.08, 0.10, 0.95), false, 1.1)
+
 		# Marcador de destino (Waypoint): linha + ponto pulsante ou seta presa na borda.
 		if has_waypoint:
 			var wrel := _to_screen_rel(waypoint_pos)
@@ -334,6 +351,9 @@ class CompassBar:
 	var has_event: bool = false
 	var event_pos: Vector2 = Vector2.ZERO
 	var event_color: Color = Color(1.0, 0.56, 0.16)
+	var has_house: bool = false
+	var house_pos: Vector2 = Vector2.ZERO
+	var house_stage: int = -1
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 
@@ -798,6 +818,11 @@ func set_world_event(active: bool, world_pos: Vector2, title: String = "",
 		_event_label.visible = active
 		_event_label.add_theme_color_override("font_color", col.lightened(0.22))
 
+func set_player_house(placed: bool, world_pos: Vector2, stage: int) -> void:
+	_has_house = placed
+	_house_world = world_pos
+	_house_stage = stage
+
 func _on_region_changed(title: String, subtitle: String, is_safe: bool) -> void:
 	if _zone_label != null:
 		_zone_label.text = "Zona Segura" if is_safe else "Zona PvP"
@@ -941,6 +966,9 @@ func _process(delta: float) -> void:
 		_mini_overlay.has_event = _has_event
 		_mini_overlay.event_pos = _event_world
 		_mini_overlay.event_color = _event_color
+		_mini_overlay.has_house = _has_house
+		_mini_overlay.house_pos = _house_world
+		_mini_overlay.house_stage = _house_stage
 		_mini_overlay.has_waypoint = _has_waypoint
 		_mini_overlay.waypoint_pos = _waypoint_world
 		_mini_overlay.pulse_time = _anim_time

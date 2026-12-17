@@ -26,6 +26,7 @@ const WorldDeathRespawnScript := preload("res://world/core/world_death_respawn.g
 const WorldExplorationScript := preload("res://world/core/world_exploration.gd")
 const WorldArchipelagoScript := preload("res://world/core/world_archipelago.gd")
 const WorldMonumentsScript := preload("res://world/core/world_monuments.gd")
+const PlayerHouseScript := preload("res://world/core/player_house.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -63,6 +64,7 @@ var world_death_respawn
 var world_exploration
 var world_archipelago
 var world_monuments
+var player_house
 var world_pois
 var world_enemies
 var world_fauna
@@ -689,7 +691,7 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [P] pescar · [J] eventos" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [U] casa · [J] eventos" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"fish")]
@@ -741,8 +743,14 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 		sailing_system.force_disembark()
 	if world_interiors != null and world_interiors.is_inside_interior():
 		world_interiors.force_exit_interior()
+	if player_house != null and player_house.is_inside_house():
+		player_house.force_exit_house()
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
+	if settlement_name == "Minha Casa" and player_house != null and player_house.has_house():
+		var d2: Vector2 = player_house.get_front_door_pos2()
+		dest_x = d2.x
+		dest_z = d2.y
 	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
 		chunk_manager.ensure_chunk_loaded(dest_x, dest_z)
 	var gh := world_map.get_height(dest_x, dest_z)
@@ -1000,6 +1008,16 @@ func _build_world_systems() -> void:
 	add_child(world_monuments)
 	world_monuments.setup(world_map, camera_rig)
 
+	# Construção de Casa do Jogador ([U]): posicionamento livre, 5 etapas 3D, interior com Baú/Cama/Troféus
+	player_house = PlayerHouseScript.new()
+	player_house.name = "CasaDoJogador"
+	add_child(player_house)
+	player_house.status_message.connect(_show_toast)
+	player_house.profile_changed.connect(_save_profile)
+	player_house.inventory_changed.connect(_on_house_inventory_changed)
+	player_house.house_updated.connect(_on_player_house_updated)
+	player_house.setup(world_map, camera_rig, player_profile, fighter, world_atmosphere, chunk_manager)
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -1021,6 +1039,20 @@ func _on_world_event_ended(_msg: String) -> void:
 	if hud_extras != null and hud_extras.has_method("set_world_event"):
 		hud_extras.set_world_event(false, Vector2.ZERO, "")
 
+func _on_player_house_updated(placed: bool, pos2: Vector2, stage: int, label_name: String) -> void:
+	if map_overlay != null and map_overlay.has_method("set_player_house"):
+		map_overlay.set_player_house(placed, pos2, stage, label_name)
+	if hud_extras != null and hud_extras.has_method("set_player_house"):
+		hud_extras.set_player_house(placed, pos2, stage)
+	if world_monuments != null and world_monuments.has_method("set_house_exclusion"):
+		var excl_r := float(player_house.get_exclusion_radius()) if (player_house != null and placed) else 0.0
+		world_monuments.set_house_exclusion(placed, pos2, excl_r)
+
+func _on_house_inventory_changed() -> void:
+	if player_panel != null:
+		player_panel._refresh_all()
+	_save_profile()
+
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
@@ -1030,20 +1062,8 @@ func _on_progress_restored(data: Dictionary) -> void:
 	if hud_extras != null and hud_extras.has_method("set_profile"):
 		hud_extras.set_profile(player_profile)
 	_refresh_revealed_secrets()
-
-	# Pacote 4: Arquipélago Oceânico (4 Ilhas Exploráveis), Faróis Costeiros e Baús Raros
-	world_archipelago = WorldArchipelagoScript.new()
-	world_archipelago.name = "ArquipelagoOceanico"
-	add_child(world_archipelago)
-	world_archipelago.setup(world_map, camera_rig, player_profile)
-	world_archipelago.status_message.connect(_show_toast)
-	world_archipelago.profile_changed.connect(_save_profile)
-
-	# Pacote 6: Portões de Fronteira, Ruínas Monumentais e Relva/Flores 3D Interativas
-	world_monuments = WorldMonumentsScript.new()
-	world_monuments.name = "MonumentosERelva"
-	add_child(world_monuments)
-	world_monuments.setup(world_map, camera_rig)
+	if player_house != null and player_house.has_method("refresh_from_profile"):
+		player_house.refresh_from_profile()
 	if player_panel != null:
 		player_panel._refresh_all()
 	if combat_controller != null:

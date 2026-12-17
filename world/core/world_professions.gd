@@ -17,9 +17,11 @@ const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
 
-const VEIN_RESPAWN := 150.0
+const VEIN_RESPAWN := 115.0
 const FORGE_INTERACT_RADIUS := 6.8
 const MAX_UPGRADE_RANK := 5
+const WOOD_ALBEDO := "res://assets/packs/medieval_village/glTF/T_WoodTrim_BaseColor.png"
+const ROCK_ALBEDO := "res://assets/packs/medieval_village/glTF/T_RockTrim_BaseColor.png"
 
 const FISH_BY_REGION := {
 	&"lago":       {"common": "Truta de Aethra",   "rare": "Carpa Dourada"},
@@ -101,6 +103,42 @@ func _build_veins() -> void:
 		{"tipo": "cristal", "nome": "Cristal Élfico",        "qtd": 1, "pos": Vector2(-810, -2030)},
 		{"tipo": "minerio", "nome": "Veio do Pântano",       "qtd": 2, "pos": Vector2(-2890, -1290)},
 		{"tipo": "ferro",   "nome": "Veio do Lago Leste",    "qtd": 2, "pos": Vector2(490, -80)},
+		# --- Troncos & Bosques de Corte (Madeira para Construção e Barco!) ---
+		{"tipo": "madeira", "nome": "Carvalho de Asmeridios", "qtd": 3, "pos": Vector2(-3085, 1345)},
+		{"tipo": "madeira", "nome": "Carvalho de Asmeridios", "qtd": 3, "pos": Vector2(-3040, 1440)},
+		{"tipo": "madeira", "nome": "Carvalho de Asmeridios", "qtd": 3, "pos": Vector2(-3285, 1520)},
+		{"tipo": "madeira", "nome": "Bosque da Estrada Real", "qtd": 3, "pos": Vector2(-2890, 1080)},
+		{"tipo": "madeira", "nome": "Bosque de Trigo",        "qtd": 3, "pos": Vector2(-2520, 480)},
+		{"tipo": "madeira", "nome": "Tronco da Colina Sul",   "qtd": 3, "pos": Vector2(-2180, 1490)},
+		{"tipo": "madeira", "nome": "Bosque do Lago Oeste",   "qtd": 3, "pos": Vector2(-540, -240)},
+		{"tipo": "madeira", "nome": "Bosque do Lago Sul",     "qtd": 3, "pos": Vector2(-260, 340)},
+		{"tipo": "madeira", "nome": "Bosque do Lago Norte",   "qtd": 3, "pos": Vector2(180, -610)},
+		{"tipo": "madeira", "nome": "Cedro de Elysiania",     "qtd": 4, "pos": Vector2(-580, -1980)},
+		{"tipo": "madeira", "nome": "Cedro de Elysiania",     "qtd": 4, "pos": Vector2(-840, -2190)},
+		{"tipo": "madeira", "nome": "Cedro Sagrado",          "qtd": 4, "pos": Vector2(-410, -1580)},
+		{"tipo": "madeira", "nome": "Madeira do Brejo",       "qtd": 3, "pos": Vector2(-2860, -1320)},
+		{"tipo": "madeira", "nome": "Madeira do Brejo",       "qtd": 3, "pos": Vector2(-2490, -420)},
+		{"tipo": "madeira", "nome": "Pinheiro de Eldros",     "qtd": 3, "pos": Vector2(1740, -2180)},
+		{"tipo": "madeira", "nome": "Pinheiro da Serra",      "qtd": 3, "pos": Vector2(1240, -1090)},
+		{"tipo": "madeira", "nome": "Árvore Cinzenta",        "qtd": 3, "pos": Vector2(3140, -1080)},
+		{"tipo": "madeira", "nome": "Lenha das Cinzas",       "qtd": 3, "pos": Vector2(2180, 2490)},
+		# --- Pedreiras & Rochas de Construção (Pedra para Fundação e Paredes!) ---
+		{"tipo": "pedra",   "nome": "Pedreira de Asmeridios", "qtd": 3, "pos": Vector2(-3110, 1525)},
+		{"tipo": "pedra",   "nome": "Pedreira de Asmeridios", "qtd": 3, "pos": Vector2(-3315, 1340)},
+		{"tipo": "pedra",   "nome": "Rocha da Estrada Real",  "qtd": 3, "pos": Vector2(-2760, 820)},
+		{"tipo": "pedra",   "nome": "Pedreira da Colina",     "qtd": 3, "pos": Vector2(-2460, 1280)},
+		{"tipo": "pedra",   "nome": "Rocha do Riacho",        "qtd": 3, "pos": Vector2(-1680, 1140)},
+		{"tipo": "pedra",   "nome": "Pedreira do Lago Oeste", "qtd": 3, "pos": Vector2(-590, -80)},
+		{"tipo": "pedra",   "nome": "Pedreira do Lago Leste", "qtd": 3, "pos": Vector2(495, -240)},
+		{"tipo": "pedra",   "nome": "Mármore de Elysiania",   "qtd": 3, "pos": Vector2(-780, -1960)},
+		{"tipo": "pedra",   "nome": "Mármore do Bosque",      "qtd": 3, "pos": Vector2(-320, -1280)},
+		{"tipo": "pedra",   "nome": "Pedra do Brejo",         "qtd": 3, "pos": Vector2(-2940, -1120)},
+		{"tipo": "pedra",   "nome": "Granito de Eldros",      "qtd": 4, "pos": Vector2(1810, -2210)},
+		{"tipo": "pedra",   "nome": "Granito de Eldros",      "qtd": 4, "pos": Vector2(1980, -2420)},
+		{"tipo": "pedra",   "nome": "Granito da Serra",       "qtd": 4, "pos": Vector2(1140, -960)},
+		{"tipo": "pedra",   "nome": "Ardósia do Véu",         "qtd": 3, "pos": Vector2(3210, -1350)},
+		{"tipo": "pedra",   "nome": "Basalto de Ragnar",      "qtd": 4, "pos": Vector2(2980, 1690)},
+		{"tipo": "pedra",   "nome": "Basalto das Cinzas",     "qtd": 4, "pos": Vector2(2240, 2680)},
 	]
 	for i in spots.size():
 		var s: Dictionary = spots[i]
@@ -286,7 +324,13 @@ func _process(delta: float) -> void:
 			_prompt_label.text = "[E] Forja & Ferreiro · %s (Aprimorar Armas e Fundir)" % String(_near_forge["nome"])
 		elif not _near_vein.is_empty():
 			_prompt_panel.visible = true
-			_prompt_label.text = "[E] Minerar %s (+%d)" % [String(_near_vein["nome"]), int(_near_vein["qtd"])]
+			var vtipo := String(_near_vein["tipo"])
+			if vtipo == "madeira":
+				_prompt_label.text = "[E] 🪓 Cortar %s (+%d Madeira)" % [String(_near_vein["nome"]), int(_near_vein["qtd"])]
+			elif vtipo == "pedra":
+				_prompt_label.text = "[E] 🪨 Extrair %s (+%d Pedra)" % [String(_near_vein["nome"]), int(_near_vein["qtd"])]
+			else:
+				_prompt_label.text = "[E] ⛏ Minerar %s (+%d)" % [String(_near_vein["nome"]), int(_near_vein["qtd"])]
 		else:
 			_prompt_panel.visible = false
 
@@ -474,19 +518,27 @@ func _mine_vein(v: Dictionary) -> void:
 	var tipo := String(v["tipo"])
 	var qtd := int(v["qtd"])
 	profile.add_material(tipo, qtd)
-	profile.add_xp(24)
+	var xp_gain := 18 if (tipo == "madeira" or tipo == "pedra") else 24
+	profile.add_xp(xp_gain)
 	v["respawn"] = VEIN_RESPAWN
 	var vein_pos := player.global_position if player != null else Vector3.INF
 	if v["node"] != null:
 		var node := v["node"] as Node3D
-		vein_pos = node.global_position
-		SpellVFX.sparkle_burst(self, node.global_position + Vector3(0.0, 0.9, 0.0), Color(1.0, 0.80, 0.35), 14, "spark")
+		var burst_col := Color(0.88, 0.66, 0.36) if tipo == "madeira" else (Color(0.82, 0.84, 0.88) if tipo == "pedra" else Color(1.0, 0.80, 0.35))
+		SpellVFX.sparkle_burst(self, node.global_position + Vector3(0.0, 0.9, 0.0), burst_col, 14, "spark")
 		node.visible = false
 	Sfx.play("mine_strike", vein_pos)
 	Sfx.play("coins", vein_pos, -4.0)
 	_near_vein = {}
 	profile_changed.emit()
-	status_message.emit("Minerou +%d %s! (+24 XP · use na Forja de qualquer capital)" % [qtd, String(v["nome"])])
+	if tipo == "madeira":
+		status_message.emit("🪓 Cortou +%d Madeira! (Total: %d · +%d XP · use para construir [U]!)" % [
+			qtd, profile.material_count("madeira"), xp_gain])
+	elif tipo == "pedra":
+		status_message.emit("🪨 Extraiu +%d Pedra! (Total: %d · +%d XP · use para construir [U]!)" % [
+			qtd, profile.material_count("pedra"), xp_gain])
+	else:
+		status_message.emit("⛏ Minerou +%d %s! (+%d XP · use na Forja ou Construção)" % [qtd, String(v["nome"]), xp_gain])
 
 func _spawn_vein_node(v: Dictionary) -> Node3D:
 	var p2: Vector2 = v["pos"]
@@ -494,6 +546,99 @@ func _spawn_vein_node(v: Dictionary) -> Node3D:
 	var root := Node3D.new()
 	root.position = Vector3(p2.x, gh, p2.y)
 	var tipo := String(v["tipo"])
+
+	if tipo == "madeira":
+		# Toco de corte + pilha de toras amarradas + machado fincado!
+		var bark_mat := StandardMaterial3D.new()
+		bark_mat.albedo_color = Color("#b8956e") if ResourceLoader.exists(WOOD_ALBEDO) else Color("#6e4b2a")
+		bark_mat.roughness = 0.88
+		if ResourceLoader.exists(WOOD_ALBEDO):
+			bark_mat.albedo_texture = load(WOOD_ALBEDO) as Texture2D
+			bark_mat.uv1_triplanar = true
+		var cut_mat := StandardMaterial3D.new()
+		cut_mat.albedo_color = Color("#dfc08e"); cut_mat.roughness = 0.82
+		var iron_mat := StandardMaterial3D.new()
+		iron_mat.albedo_color = Color("#8692a2"); iron_mat.metallic = 0.78; iron_mat.roughness = 0.36
+
+		var stump := MeshInstance3D.new()
+		var sc := CylinderMesh.new(); sc.top_radius = 0.48; sc.bottom_radius = 0.58; sc.height = 0.85; sc.radial_segments = 10
+		stump.mesh = sc; stump.material_override = bark_mat; stump.position = Vector3(-0.45, 0.40, 0.0)
+		stump.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(stump)
+		var top_cut := MeshInstance3D.new()
+		var tc := CylinderMesh.new(); tc.top_radius = 0.45; tc.bottom_radius = 0.45; tc.height = 0.04; tc.radial_segments = 10
+		top_cut.mesh = tc; top_cut.material_override = cut_mat; top_cut.position = Vector3(-0.45, 0.83, 0.0)
+		root.add_child(top_cut)
+
+		# Pilha de 5 toras empilhadas em pirâmide.
+		for lpos in [
+			Vector3(0.42, 0.22, -0.26), Vector3(0.42, 0.22, 0.0), Vector3(0.42, 0.22, 0.26),
+			Vector3(0.42, 0.46, -0.13), Vector3(0.42, 0.46, 0.13),
+		]:
+			var log_mi := MeshInstance3D.new()
+			var lc := CylinderMesh.new(); lc.top_radius = 0.13; lc.bottom_radius = 0.14; lc.height = 1.45; lc.radial_segments = 8
+			log_mi.mesh = lc; log_mi.material_override = bark_mat
+			log_mi.position = lpos; log_mi.rotation.z = PI * 0.5
+			log_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(log_mi)
+
+		# Machado do lenhador fincado no toco.
+		var handle := MeshInstance3D.new()
+		var hm := CylinderMesh.new(); hm.top_radius = 0.03; hm.bottom_radius = 0.032; hm.height = 0.78; hm.radial_segments = 6
+		handle.mesh = hm; handle.material_override = cut_mat
+		handle.position = Vector3(-0.36, 1.15, 0.06); handle.rotation = Vector3(0.18, 0.0, -0.35)
+		root.add_child(handle)
+		var blade := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(0.24, 0.18, 0.05)
+		blade.mesh = bm; blade.material_override = iron_mat
+		blade.position = Vector3(-0.46, 0.90, 0.0); blade.rotation.z = -0.35
+		root.add_child(blade)
+
+		var lbl := Label3D.new()
+		lbl.text = "🪓 %s (+%d Madeira) [E]" % [String(v["nome"]), int(v["qtd"])]
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.font_size = 20; lbl.pixel_size = 0.007; lbl.outline_size = 4
+		lbl.modulate = Color(1.0, 0.88, 0.58)
+		lbl.position.y = 1.85; lbl.visibility_range_end = 30.0
+		root.add_child(lbl)
+		root.visible = float(v["respawn"]) <= 0.0
+		add_child(root)
+		return root
+
+	if tipo == "pedra":
+		# Afloramento de pedreira: blocos talhados de granito + lascas de pedra!
+		var q_mat := StandardMaterial3D.new()
+		q_mat.albedo_color = Color("#c8c6be") if ResourceLoader.exists(ROCK_ALBEDO) else Color("#7d8086")
+		q_mat.roughness = 0.88
+		if ResourceLoader.exists(ROCK_ALBEDO):
+			q_mat.albedo_texture = load(ROCK_ALBEDO) as Texture2D
+			q_mat.uv1_triplanar = true
+		var slab_mat := q_mat.duplicate() as StandardMaterial3D
+		slab_mat.albedo_color = Color("#dedcd2") if ResourceLoader.exists(ROCK_ALBEDO) else Color("#989ca4")
+
+		for spec in [
+			{"p": Vector3(0.0, 0.55, 0.0),    "s": Vector3(1.55, 1.15, 1.35), "r": Vector3(0.06, 0.25, -0.05)},
+			{"p": Vector3(0.75, 0.35, 0.42),  "s": Vector3(0.95, 0.72, 0.85), "r": Vector3(-0.08, -0.4, 0.10)},
+			{"p": Vector3(-0.72, 0.32, -0.32),"s": Vector3(0.88, 0.65, 0.82), "r": Vector3(0.10, 0.65, 0.05)},
+			{"p": Vector3(0.12, 1.24, -0.08), "s": Vector3(0.85, 0.36, 0.76), "r": Vector3(0.0, 0.12, 0.0)},
+		]:
+			var blk := MeshInstance3D.new()
+			var bbm := BoxMesh.new(); bbm.size = spec["s"] as Vector3
+			blk.mesh = bbm; blk.material_override = slab_mat if (spec["p"] as Vector3).y > 1.0 else q_mat
+			blk.position = spec["p"] as Vector3; blk.rotation = spec["r"] as Vector3
+			blk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(blk)
+
+		var lbl := Label3D.new()
+		lbl.text = "🪨 %s (+%d Pedra) [E]" % [String(v["nome"]), int(v["qtd"])]
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.font_size = 20; lbl.pixel_size = 0.007; lbl.outline_size = 4
+		lbl.modulate = Color(0.86, 0.92, 0.98)
+		lbl.position.y = 1.95; lbl.visibility_range_end = 30.0
+		root.add_child(lbl)
+		root.visible = float(v["respawn"]) <= 0.0
+		add_child(root)
+		return root
 
 	var rock_mat := StandardMaterial3D.new()
 	rock_mat.albedo_color = Color("#464a52"); rock_mat.roughness = 0.90

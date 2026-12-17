@@ -148,6 +148,7 @@ func _complete_respawn(dest2: Vector2, dest_label: String) -> void:
 		sailing_system.force_disembark()
 	if world_interiors != null and world_interiors.has_method("force_exit_interior"):
 		world_interiors.force_exit_interior()
+	get_tree().call_group("player_house_sys", "force_exit_house")
 	if chunk_manager != null and chunk_manager.has_method("ensure_chunk_loaded"):
 		chunk_manager.ensure_chunk_loaded(dest2.x, dest2.y)
 

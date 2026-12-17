@@ -18,6 +18,7 @@ const WORLD_POIS := preload("res://world/core/world_pois.gd")
 const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
 const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const WATERWAYS := preload("res://world/core/waterways_builder.gd")
+const PLAYER_HOUSE := preload("res://world/core/player_house.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
@@ -83,6 +84,11 @@ var _arrow: Arrow
 var _mount_marker: Button
 var _boat_marker: Button
 var _event_marker: Button
+var _house_marker: Button
+var _has_house: bool = false
+var _house_world: Vector2 = Vector2.ZERO
+var _house_stage: int = -1
+var _house_label: String = ""
 var _status_label: Label
 var _zoom_label: Label
 var _explore_badge: Label
@@ -795,6 +801,20 @@ func _build_ui() -> void:
 	_event_marker.visible = false
 	_canvas.add_child(_event_marker)
 
+	_house_marker = Button.new()
+	_house_marker.text = "🏡"
+	_house_marker.custom_minimum_size = Vector2(26, 26)
+	_house_marker.size = Vector2(26, 26)
+	_house_marker.flat = true
+	_house_marker.focus_mode = Control.FOCUS_NONE
+	_house_marker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_house_marker.add_theme_font_size_override("font_size", 18)
+	_house_marker.add_theme_color_override("font_color", Color(1.0, 0.90, 0.42))
+	_house_marker.add_theme_color_override("font_hover_color", Color.WHITE)
+	_house_marker.pressed.connect(_on_house_clicked)
+	_house_marker.visible = false
+	_canvas.add_child(_house_marker)
+
 	_arrow = Arrow.new()
 	_arrow.custom_minimum_size = Vector2.ZERO
 	_canvas.add_child(_arrow)
@@ -971,6 +991,24 @@ func _add_sidebar_section(text: String) -> void:
 	_sidebar_list.add_child(lbl)
 
 func _populate_travel_tab() -> void:
+	if _has_house:
+		_add_sidebar_section("🏡 MINHA CASA")
+		var can_ft := _house_stage >= 4
+		_add_action_row(
+			("🏡 " if can_ft else "🔨 ") + (_house_label if _house_label != "" else "Minha Casa"),
+			"Viagem Grátis" if can_ft else ("Obra %d/4" % _house_stage),
+			Color(0.55, 1.0, 0.72) if can_ft else Color(1.0, 0.86, 0.42),
+			_focus_and_mark.bind(_house_world, _house_label),
+			_on_fast_travel.bind(_house_world, "Minha Casa") if can_ft else Callable(), can_ft)
+	else:
+		_add_sidebar_section("📐 LOTES SUGERIDOS ([U] CONSTRUIR)")
+		for lot_any in PLAYER_HOUSE.recommended_lots():
+			var lot: Dictionary = lot_any
+			var lname := String(lot["nome"])
+			var lpos: Vector2 = lot["pos"] as Vector2
+			_add_action_row("📐 " + lname, "Lote Plano", Color(0.76, 0.96, 0.62),
+				_focus_and_mark.bind(lpos, "Lote: " + lname), Callable(), false)
+
 	_add_sidebar_section("★ CAPITAIS (VIAGEM RÁPIDA)")
 	for def in SETTLEMENTS.settlements():
 		if String(def["tipo"]) != "capital":
@@ -1246,6 +1284,22 @@ func _populate_search_results(query: String) -> void:
 		var pos: Vector2 = tw["pos"]
 		_add_action_row("♜ " + nome, "Torre", Color(0.92, 0.84, 0.66),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	if _has_house and (_house_label.to_lower().find(query) != -1 or "casa".find(query) != -1 or "obra".find(query) != -1 or "lar".find(query) != -1):
+		var can_ft := _house_stage >= 4
+		_add_action_row(("🏡 " if can_ft else "🔨 ") + _house_label, "Minha Casa" if can_ft else "Obra",
+			Color(0.55, 1.0, 0.72) if can_ft else Color(1.0, 0.86, 0.42),
+			_focus_and_mark.bind(_house_world, _house_label),
+			_on_fast_travel.bind(_house_world, "Minha Casa") if can_ft else Callable(), can_ft)
+		shown += 1
+	for lot_any in PLAYER_HOUSE.recommended_lots():
+		var lot: Dictionary = lot_any
+		var lname := String(lot["nome"])
+		if lname.to_lower().find(query) == -1 and "lote".find(query) == -1 and "casa".find(query) == -1:
+			continue
+		var lpos: Vector2 = lot["pos"] as Vector2
+		_add_action_row("📐 " + lname, "Lote para Casa", Color(0.76, 0.96, 0.62),
+			_focus_and_mark.bind(lpos, "Lote: " + lname), Callable(), false)
 		shown += 1
 	for pd in get_pins():
 		var lbl := String(pd.get("label", "Pino"))
@@ -1652,6 +1706,16 @@ func _add_landmark_markers() -> void:
 		item["always_visible_fog"] = true
 		item["dim_in_fog"] = true
 
+	# Lotes planos cênicos sugeridos para construir a casa do jogador ([U])
+	for lot_any in PLAYER_HOUSE.recommended_lots():
+		var lot: Dictionary = lot_any
+		var item := _add_poi_marker(
+			lot["pos"] as Vector2, String(lot["nome"]),
+			"Lote Sugerido para Casa ([U]) · %s\nClique para marcar destino" % String(lot["desc"]),
+			"📐", Color(0.72, 0.96, 0.58), "landmarks", 11, 2.0)
+		item["always_visible_fog"] = true
+		item["dim_in_fog"] = true
+
 	if world_map != null and world_map.has_method("swamp_hazards"):
 		for h in world_map.swamp_hazards():
 			_add_poi_marker(
@@ -1900,6 +1964,33 @@ func _on_event_clicked() -> void:
 	if _has_event:
 		set_waypoint(_event_world, _event_title)
 
+func set_player_house(placed: bool, world_pos: Vector2, stage: int, label_name: String = "Minha Casa") -> void:
+	_has_house = placed
+	_house_world = world_pos
+	_house_stage = stage
+	_house_label = label_name
+	if _house_marker != null:
+		_house_marker.visible = placed
+		_house_marker.text = "🏡" if stage >= 4 else "🔨"
+		_house_marker.add_theme_color_override("font_color",
+			Color(0.55, 1.0, 0.72) if stage >= 4 else Color(1.0, 0.88, 0.42))
+		_house_marker.tooltip_text = (
+			"%s (Concluída)\nClique: Viagem Rápida grátis para sua porta!" % label_name
+		) if stage >= 4 else (
+			"%s (Em Construção · Etapa %d/4)\nClique para marcar destino no mapa" % [label_name, stage]
+		)
+	if _sidebar_list != null:
+		_rebuild_sidebar_list()
+	_update_dynamic_positions()
+
+func _on_house_clicked() -> void:
+	if not _has_house:
+		return
+	if _house_stage >= 4:
+		_on_fast_travel(_house_world, "Minha Casa")
+	else:
+		set_waypoint(_house_world, _house_label)
+
 # --- Layout, Zoom e Pan ------------------------------------------------------
 
 func is_open() -> bool:
@@ -2078,6 +2169,13 @@ func _update_dynamic_positions() -> void:
 		if _has_event:
 			var enorm := _world_to_norm(_event_world)
 			_event_marker.position = enorm * csz - _event_marker.size * 0.5
+
+	if _house_marker != null:
+		_house_marker.visible = _has_house
+		if _has_house:
+			var hnorm := _world_to_norm(_house_world)
+			_house_marker.position = hnorm * csz - _house_marker.size * 0.5
+			_house_marker.move_to_front()
 
 	_update_vector_overlay()
 

@@ -1088,6 +1088,9 @@ func _on_died() -> void:
 		var pprof: PlayerProfile = world.get("player_profile")
 		var lvls := pprof.add_xp(xp_reward)
 		pprof.add_gold(gold_reward)
+		if not pprof.defeated_bosses.has(archetype):
+			pprof.defeated_bosses.append(archetype)
+			loot_text += "  ·  🏆 Troféu para sua Casa!"
 		var drop := RewardService.grant("sub_chefe", pprof, _rng)
 		var granted: Array = drop.get("concedidos", [])
 		if not granted.is_empty():
