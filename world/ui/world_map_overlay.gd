@@ -2238,11 +2238,6 @@ func _input(event: InputEvent) -> void:
 					_drag_active = false
 					get_viewport().set_input_as_handled()
 					return
-				# Clique simples no fundo do mapa: teletransporta.
-				if inside and not _over_marker(mb.global_position):
-					request_teleport_at(mb.global_position - vp_rect.position)
-					get_viewport().set_input_as_handled()
-					return
 
 	if event is InputEventMouseMotion:
 		var mm := event as InputEventMouseMotion

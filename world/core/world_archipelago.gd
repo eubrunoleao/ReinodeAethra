@@ -444,7 +444,7 @@ func _build_shipwreck_island(parent: Node3D, center: Vector2) -> void:
 
 	# Caixotes, barris e fogueira de náufrago na areia próxima.
 	for off in [Vector2(-12.0, -8.0), Vector2(-10.0, -6.5), Vector2(10.0, -16.0)]:
-		var cp := center + off
+		var cp: Vector2 = center + off
 		var ch := maxf(world_map.get_height(cp.x, cp.y), 1.5)
 		_add_box(parent, Vector3(cp.x, ch + 0.55, cp.y), Vector3(1.2, 1.1, 1.2), _mat_wood, true)
 

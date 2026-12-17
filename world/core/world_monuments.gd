@@ -259,7 +259,7 @@ func _spawn_border_gate(g: Dictionary) -> Node3D:
 
 	# Vão livre amplo: pilares em X = ±6.8 m (11.2 m livres na pista p/ cavalo e carroça!).
 	for side in [-1.0, 1.0]:
-		var px := side * 6.8
+		var px: float = side * 6.8
 		# Pedestal robusto + torre lateral + ameias.
 		_add_box(root, Vector3(px, 1.2, 0.0), Vector3(3.2, 3.0, 3.2), stone_m, true)
 		_add_box(root, Vector3(px, 5.4, 0.0), Vector3(2.4, 6.2, 2.4), stone_m, true)
@@ -269,7 +269,7 @@ func _spawn_border_gate(g: Dictionary) -> Node3D:
 				_add_box(root, Vector3(px + bx, 9.9, bz), Vector3(0.65, 0.85, 0.65), stone_m, false)
 
 		# Braseiro aceso no pedestal interno.
-		var br_x := side * 5.2
+		var br_x: float = side * 5.2
 		_add_cyl(root, Vector3(br_x, 1.5, 1.8), 0.55, 0.35, 0.8, _mat_iron, false, 8)
 		_add_cyl(root, Vector3(br_x, 2.05, 1.8), 0.38, 0.45, 0.55, _mat_fire, false, 8)
 		_add_cyl(root, Vector3(br_x, 1.5, -1.8), 0.55, 0.35, 0.8, _mat_iron, false, 8)
@@ -395,7 +395,7 @@ func _build_broken_aqueduct(parent: Node3D, center: Vector2) -> void:
 
 	# Blocos caídos de ruína no vão central desabado.
 	for off in [Vector2(-4.0, 2.2), Vector2(3.5, -2.5), Vector2(0.8, 4.2), Vector2(-2.2, -3.6)]:
-		var bp := center + off
+		var bp: Vector2 = center + off
 		var bh := world_map.get_height(bp.x, bp.y)
 		var blk := _add_box(parent, Vector3(bp.x, bh + 0.7, bp.y), Vector3(2.6, 1.5, 2.0), _mat_brick, true)
 		blk.rotation = Vector3(0.15, off.x * 0.7, -0.12)
@@ -405,12 +405,12 @@ func _build_dwarven_colossi(parent: Node3D, center: Vector2) -> void:
 	var road_dir := Vector2(470.0, -770.0).normalized()
 	var side_dir := Vector2(-road_dir.y, road_dir.x)
 	for side in [-1.0, 1.0]:
-		var sp2 := center + side_dir * (side * 12.5)
+		var sp2: Vector2 = center + side_dir * (side * 12.5)
 		var gh := world_map.get_height(sp2.x, sp2.y)
 		var st := Node3D.new()
 		st.position = Vector3(sp2.x, gh, sp2.y)
 		# Estátuas se encaram levemente voltadas para a estrada.
-		var face := (-side_dir * side + road_dir * -0.35).normalized()
+		var face: Vector2 = (-side_dir * side + road_dir * -0.35).normalized()
 		st.rotation.y = atan2(face.x, face.y)
 		parent.add_child(st)
 

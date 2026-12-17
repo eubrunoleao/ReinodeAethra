@@ -404,7 +404,7 @@ func _build_waterfalls() -> void:
 
 		for s_dir in [-1.0, 1.0]:
 			for k in 3:
-				var bp2 := p2 + side * (s_dir * (half_w + 2.8 + float(k) * 2.4)) + tang * (float(k) * 3.0 - 2.0)
+				var bp2: Vector2 = p2 + side * (s_dir * (half_w + 2.8 + float(k) * 2.4)) + tang * (float(k) * 3.0 - 2.0)
 				var b_mi := MeshInstance3D.new()
 				var sp := SphereMesh.new()
 				sp.radius = 3.6 + float(k) * 0.9
@@ -567,7 +567,7 @@ func _build_living_shores() -> void:
 				var raw_l := lerpf(lvls[s_idx], lvls[s_idx + 1], t)
 				var wy := world_map.river_surface_y(mid.x, mid.y, raw_l, depth, false)
 				for side_s in [-1.0, 1.0]:
-					var bp := mid + side * (side_s * (rw * rng.randf_range(0.62, 0.98)))
+					var bp: Vector2 = mid + side * (side_s * (rw * rng.randf_range(0.62, 0.98)))
 					if world_map.is_on_road(bp.x, bp.y, 7.0):
 						continue
 					var bh := world_map.get_height_fast(bp.x, bp.y)
