@@ -1,16 +1,15 @@
 class_name WorldEvents
 extends Node3D
 ## Eventos Dinâmicos Mundiais de Aethra (anunciados no mapa, minimapa e bússola):
-## 1. Erupção do Vulcão de Ragnar: meteoros de lava caindo nas encostas + Cristal de Obsidiana coletável [E]
-## 2. Incursão de Bando de Guerra: pira de fogo/fumaça visível à distância + 4 saqueadores + Campeão
-## 3. Queda de Estrela Cadente: pilar dourado visível de longe + Fragmento Estelar coletável [E]
-## 4. Emboscada em Ponte Continental: atacantes tentando derrubar uma ponte destrutível — defenda para recompensa!
-## Atalho [F7] dispara o próximo evento imediatamente para testes.
+## 1. Estrela Cadente  · 2. Caravana Sob Ataque · 3. Mercador Errante Raro
+## 4. Incursão de Guerra · 5. Erupção do Vulcão · 6. Emboscada em Ponte
+## Tecla [J] (ou [F7]) abre o Painel de Eventos Mundiais para consultar ou disparar qualquer evento!
 
 signal event_started(info: Dictionary)
 signal event_ended(message: String)
 signal status_message(text: String)
 signal profile_changed
+signal waypoint_requested(world_pos: Vector2, label_name: String)
 
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
@@ -64,6 +63,11 @@ var _hud_layer: CanvasLayer
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
 var _trader_modal: Control
+var _selector_modal: Control
+var _selector_status: Label
+var _selector_wp_btn: Button
+var _selector_stop_btn: Button
+var _prefer_near_player: bool = false
 var _was_captured: bool = false
 
 func setup(p_map: WorldMap, p_player: Node3D, p_profile: PlayerProfile, p_landmarks = null, p_atmo = null) -> void:
@@ -80,7 +84,7 @@ func get_active_event() -> Dictionary:
 
 func _build_hud() -> void:
 	_hud_layer = CanvasLayer.new()
-	_hud_layer.layer = 7
+	_hud_layer.layer = 13
 	add_child(_hud_layer)
 
 	_prompt_panel = PanelContainer.new()
@@ -136,8 +140,143 @@ func _build_hud() -> void:
 	close_btn.pressed.connect(_close_trader_modal)
 	vb.add_child(close_btn)
 
+	# Painel de Seleção de Eventos Mundiais (tecla [J]).
+	_selector_modal = Control.new()
+	_selector_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_selector_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_selector_modal.visible = false
+	_hud_layer.add_child(_selector_modal)
+
+	var sbg := ColorRect.new()
+	sbg.color = Color(0.012, 0.016, 0.026, 0.74)
+	sbg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sbg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_selector_modal.add_child(sbg)
+
+	var scenter := CenterContainer.new()
+	scenter.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_selector_modal.add_child(scenter)
+
+	var spanel := PanelContainer.new()
+	spanel.custom_minimum_size = Vector2(460, 0)
+	spanel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, AETHRA_THEME.GOLD, 12, 2))
+	scenter.add_child(spanel)
+
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 7)
+	spanel.add_child(svb)
+
+	var stitle := AETHRA_THEME.label("⚡ Painel de Eventos Mundiais  [J]", 18, AETHRA_THEME.GOLD_BRIGHT)
+	stitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	svb.add_child(stitle)
+
+	_selector_status = AETHRA_THEME.dim("Nenhum evento ativo no momento.", 12)
+	_selector_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	svb.add_child(_selector_status)
+
+	var active_row := HBoxContainer.new()
+	active_row.add_theme_constant_override("separation", 8)
+	svb.add_child(active_row)
+	_selector_wp_btn = _make_small_btn("📍 Marcar Evento no Mapa", Color(0.62, 0.90, 1.0), _mark_active_event_waypoint)
+	_selector_wp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	active_row.add_child(_selector_wp_btn)
+	_selector_stop_btn = _make_small_btn("✕ Encerrar Evento", Color(1.0, 0.48, 0.42), _cancel_event_from_panel)
+	_selector_stop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	active_row.add_child(_selector_stop_btn)
+
+	svb.add_child(AETHRA_THEME.divider())
+	var sub := AETHRA_THEME.dim("Escolha um evento para iniciar na sua região (clique ou teclas 1–6):", 11)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	svb.add_child(sub)
+
+	_add_trader_btn(svb, "[1] ★ Estrela Cadente — Pilar dourado + Fragmento Estelar", Color(1.0, 0.90, 0.42), _launch_from_panel.bind(&"meteoro"))
+	_add_trader_btn(svb, "[2] ⚔ Caravana Sob Ataque — Salve mercadores na estrada", Color(1.0, 0.68, 0.28), _launch_from_panel.bind(&"caravana_emboscada"))
+	_add_trader_btn(svb, "[3] ✦ Mercador Errante Raro — Tenda com relíquias exclusivas", Color(0.45, 0.96, 0.90), _launch_from_panel.bind(&"mercador_errante"))
+	_add_trader_btn(svb, "[4] 🔥 Incursão de Guerra — Pira de saqueadores + Campeão", Color(1.0, 0.44, 0.36), _launch_from_panel.bind(&"incursao"))
+	_add_trader_btn(svb, "[5] 🌋 Erupção do Vulcão de Ragnar — Meteoros + Cristal de Magma", Color(1.0, 0.48, 0.16), _launch_from_panel.bind(&"erupcao"))
+	_add_trader_btn(svb, "[6] 🌉 Emboscada em Ponte — Defenda uma ponte destrutível", Color(0.95, 0.80, 0.46), _launch_from_panel.bind(&"emboscada"))
+
+	svb.add_child(AETHRA_THEME.divider())
+	var sclose := Button.new()
+	sclose.text = "Fechar ([J] ou ESC)"
+	sclose.focus_mode = Control.FOCUS_NONE
+	sclose.add_theme_font_size_override("font_size", 12)
+	sclose.add_theme_color_override("font_color", AETHRA_THEME.TEXT_DIM)
+	sclose.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, AETHRA_THEME.GOLD_DIM, 6))
+	sclose.pressed.connect(_close_selector_modal)
+	svb.add_child(sclose)
+
+func _make_small_btn(txt: String, col: Color, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = txt
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 11)
+	b.add_theme_color_override("font_color", col)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, Color(col, 0.45), 6))
+	b.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 6))
+	b.pressed.connect(cb)
+	return b
+
 func is_open() -> bool:
-	return _trader_modal != null and _trader_modal.visible
+	return (_trader_modal != null and _trader_modal.visible) or (_selector_modal != null and _selector_modal.visible)
+
+func _open_selector_modal() -> void:
+	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _prompt_panel != null:
+		_prompt_panel.visible = false
+	_refresh_selector_status()
+	if _selector_modal != null:
+		_selector_modal.visible = true
+
+func _close_selector_modal() -> void:
+	if _selector_modal != null:
+		_selector_modal.visible = false
+	if _was_captured:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _refresh_selector_status() -> void:
+	if _selector_status == null:
+		return
+	var has_ev := not _active.is_empty()
+	if has_ev:
+		var title := String(_active.get("title", "Evento"))
+		var d_txt := ""
+		if player != null and _active.has("pos"):
+			var p2 := Vector2(player.global_position.x, player.global_position.z)
+			d_txt = " · %.0f m" % p2.distance_to(_active["pos"] as Vector2)
+		var mins := int(maxf(_remaining_time, 0.0)) / 60
+		var secs := int(maxf(_remaining_time, 0.0)) % 60
+		_selector_status.text = "Ativo: %s%s (%d:%02d)" % [title, d_txt, mins, secs]
+		_selector_status.add_theme_color_override("font_color", Color(1.0, 0.86, 0.42))
+	else:
+		_selector_status.text = "Nenhum evento ativo no momento."
+		_selector_status.add_theme_color_override("font_color", AETHRA_THEME.TEXT_DIM)
+	if _selector_wp_btn != null:
+		_selector_wp_btn.disabled = not has_ev
+	if _selector_stop_btn != null:
+		_selector_stop_btn.disabled = not has_ev
+
+func _launch_from_panel(kind: StringName) -> void:
+	_close_selector_modal()
+	_prefer_near_player = true
+	start_event(kind)
+	_prefer_near_player = false
+	if not _active.is_empty() and _active.has("pos"):
+		waypoint_requested.emit(_active["pos"] as Vector2, String(_active.get("title", "Evento")))
+
+func _mark_active_event_waypoint() -> void:
+	if not _active.is_empty() and _active.has("pos"):
+		waypoint_requested.emit(_active["pos"] as Vector2, String(_active.get("title", "Evento")))
+		status_message.emit("📍 Destino marcado no mapa: %s" % String(_active.get("title", "Evento")))
+	_close_selector_modal()
+
+func _cancel_event_from_panel() -> void:
+	_clear_active_event("Evento encerrado pelo painel.")
+	_refresh_selector_status()
 
 func _add_trader_btn(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> void:
 	var b := Button.new()
@@ -159,7 +298,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	var ke := event as InputEventKey
 	if not ke.pressed or ke.echo:
 		return
-	if is_open():
+	if _trader_modal != null and _trader_modal.visible:
 		match ke.keycode:
 			KEY_ESCAPE:
 				_close_trader_modal()
@@ -173,15 +312,57 @@ func _unhandled_input(event: InputEvent) -> void:
 				return
 		get_viewport().set_input_as_handled()
 		return
-	if ke.keycode == KEY_F7:
-		trigger_next_event()
+	if _selector_modal != null and _selector_modal.visible:
+		match ke.keycode:
+			KEY_ESCAPE, KEY_J, KEY_F7:
+				_close_selector_modal()
+			KEY_1, KEY_KP_1:
+				_launch_from_panel(&"meteoro")
+			KEY_2, KEY_KP_2:
+				_launch_from_panel(&"caravana_emboscada")
+			KEY_3, KEY_KP_3:
+				_launch_from_panel(&"mercador_errante")
+			KEY_4, KEY_KP_4:
+				_launch_from_panel(&"incursao")
+			KEY_5, KEY_KP_5:
+				_launch_from_panel(&"erupcao")
+			KEY_6, KEY_KP_6:
+				_launch_from_panel(&"emboscada")
+			_:
+				return
 		get_viewport().set_input_as_handled()
+		return
+	if ke.keycode == KEY_J or ke.keycode == KEY_F7:
+		if not _any_other_modal_open():
+			_open_selector_modal()
+			get_viewport().set_input_as_handled()
 	elif ke.keycode == KEY_E and _near_collectible and not _active.is_empty():
 		if _active.get("kind", &"") == &"mercador_errante":
 			_open_trader_modal()
 		else:
 			_collect_event_objective()
 		get_viewport().set_input_as_handled()
+
+func _any_other_modal_open() -> bool:
+	for node in get_tree().get_nodes_in_group("modal_ui"):
+		if node != self and node.has_method("is_open") and bool(node.call("is_open")):
+			return true
+	return false
+
+func _pick_spot(spots: Array) -> Dictionary:
+	if spots.is_empty():
+		return {}
+	if _prefer_near_player and player != null:
+		var p2 := Vector2(player.global_position.x, player.global_position.z)
+		var best: Dictionary = spots[0]
+		var best_d := INF
+		for s in spots:
+			var d := p2.distance_to((s as Dictionary)["pos"] as Vector2)
+			if d < best_d:
+				best_d = d
+				best = s as Dictionary
+		return best
+	return spots[_rng.randi() % spots.size()] as Dictionary
 
 func trigger_next_event() -> void:
 	var kind: StringName = EVENT_CYCLE[_cycle_idx % EVENT_CYCLE.size()]
@@ -205,7 +386,7 @@ func start_event(kind: StringName) -> void:
 			_start_shooting_star()
 
 func _start_shooting_star() -> void:
-	var spot: Dictionary = METEOR_SPOTS[_rng.randi() % METEOR_SPOTS.size()]
+	var spot: Dictionary = _pick_spot(METEOR_SPOTS)
 	var pos2: Vector2 = spot["pos"]
 	var gh := world_map.get_height(pos2.x, pos2.y)
 	_active = {
@@ -281,7 +462,7 @@ func _start_volcano_eruption() -> void:
 	_announce_event("O Vulcão de Ragnar entrou em erupção! Meteoros de lava caem nas encostas!")
 
 func _start_warband_raid() -> void:
-	var spot: Dictionary = RAID_SPOTS[_rng.randi() % RAID_SPOTS.size()]
+	var spot: Dictionary = _pick_spot(RAID_SPOTS)
 	var pos2: Vector2 = spot["pos"]
 	var gh := world_map.get_height(pos2.x, pos2.y)
 	_active = {
@@ -324,7 +505,7 @@ func _start_bridge_ambush() -> void:
 	for br in bridges_arr:
 		if not bool(br.get("is_magma", false)):
 			candidates.append(br)
-	var chosen: Dictionary = candidates[_rng.randi() % candidates.size()] if not candidates.is_empty() else bridges_arr[0]
+	var chosen: Dictionary = _pick_spot(candidates) if not candidates.is_empty() else bridges_arr[0]
 	var pos2: Vector2 = chosen["pos"]
 	var dir2: Vector2 = (chosen["dir"] as Vector2).normalized()
 	var approach := pos2 + dir2 * (float(chosen["width"]) * 0.65 + 14.0)
@@ -353,7 +534,7 @@ func _start_bridge_ambush() -> void:
 	_announce_event("Saqueadores estão atacando a %s! Defenda a ponte antes que desabe!" % String(chosen["nome"]))
 
 func _start_caravan_ambush() -> void:
-	var spot: Dictionary = ROAD_EVENT_SPOTS[_rng.randi() % ROAD_EVENT_SPOTS.size()]
+	var spot: Dictionary = _pick_spot(ROAD_EVENT_SPOTS)
 	var pos2: Vector2 = spot["pos"]
 	var gh := world_map.get_height(pos2.x, pos2.y)
 	_active = {
@@ -384,7 +565,7 @@ func _start_caravan_ambush() -> void:
 	_announce_event("Uma Caravana Mercante está sendo emboscada na %s! Salve os mercadores!" % String(spot["nome"]))
 
 func _start_wandering_trader() -> void:
-	var spot: Dictionary = ROAD_EVENT_SPOTS[_rng.randi() % ROAD_EVENT_SPOTS.size()]
+	var spot: Dictionary = _pick_spot(ROAD_EVENT_SPOTS)
 	var pos2: Vector2 = spot["pos"]
 	var gh := world_map.get_height(pos2.x, pos2.y)
 	_active = {
