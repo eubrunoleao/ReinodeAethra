@@ -49,6 +49,10 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"discovered_shrines": profile.discovered_shrines.duplicate(),
 		"synced_towers": profile.synced_towers.duplicate(),
 		"opened_secrets": profile.opened_secrets.duplicate(),
+		"fog_explored": profile.fog_explored,
+		"fog_enabled": profile.fog_enabled,
+		"map_pins": profile.map_pins.duplicate(true),
+		"minimap_rotate": profile.minimap_rotate,
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -125,6 +129,22 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 	profile.opened_secrets = []
 	for scid in data.get("opened_secrets", []):
 		profile.opened_secrets.append(str(scid))
+	profile.fog_explored = str(data.get("fog_explored", ""))
+	profile.fog_enabled = bool(data.get("fog_enabled", true))
+	profile.minimap_rotate = bool(data.get("minimap_rotate", false))
+	profile.map_pins = []
+	var saved_pins = data.get("map_pins", [])
+	if saved_pins is Array:
+		for entry in saved_pins:
+			if entry is Dictionary:
+				var pd: Dictionary = entry
+				profile.map_pins.append({
+					"id": str(pd.get("id", "")),
+					"x": float(pd.get("x", 0.0)),
+					"z": float(pd.get("z", 0.0)),
+					"icon": str(pd.get("icon", "⭐")),
+					"label": str(pd.get("label", "Pino")),
+				})
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

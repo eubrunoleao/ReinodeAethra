@@ -24,6 +24,8 @@ const WorldInteriorsScript := preload("res://world/core/world_interiors.gd")
 const WorldDialoguesScript := preload("res://world/core/world_dialogues.gd")
 const WorldDeathRespawnScript := preload("res://world/core/world_death_respawn.gd")
 const WorldExplorationScript := preload("res://world/core/world_exploration.gd")
+const WorldArchipelagoScript := preload("res://world/core/world_archipelago.gd")
+const WorldMonumentsScript := preload("res://world/core/world_monuments.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -59,6 +61,8 @@ var world_interiors
 var world_dialogues
 var world_death_respawn
 var world_exploration
+var world_archipelago
+var world_monuments
 var world_pois
 var world_enemies
 var world_fauna
@@ -133,6 +137,12 @@ func _ready() -> void:
 			"center": wm["pos"],
 			"radius": 18.0,
 			"clear_radius": 16.0,
+		})
+	for rn in WorldMonumentsScript.monumental_ruins():
+		world_map.flat_zones.append({
+			"center": rn["pos"],
+			"radius": 22.0,
+			"clear_radius": 20.0,
 		})
 	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
 	world_map.flat_zones.append({
@@ -698,8 +708,14 @@ func _build_hud_extras() -> void:
 	hud_extras.name = "HudNavegacao"
 	add_child(hud_extras)
 	hud_extras.setup(world_map, camera_rig, world_atmosphere, _map_texture)
+	hud_extras.profile_changed.connect(_save_profile)
 	if map_overlay != null:
 		map_overlay.waypoint_changed.connect(hud_extras.set_waypoint)
+		map_overlay.fog_state_changed.connect(hud_extras.set_fog_overlay)
+		map_overlay.pins_changed.connect(hud_extras.set_custom_pins)
+		map_overlay.profile_changed.connect(_save_profile)
+		hud_extras.set_fog_overlay(map_overlay.get_fog_texture(), map_overlay.is_fog_enabled())
+		hud_extras.set_fog_checker(Callable(map_overlay, "is_world_pos_explored"))
 		hud_extras.waypoint_arrived.connect(_on_waypoint_arrived)
 	if world_landmarks != null and world_landmarks.has_signal("bridge_state_changed"):
 		world_landmarks.bridge_state_changed.connect(_on_bridge_state_changed)
@@ -734,6 +750,8 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 	Sfx.play("cast_magic", Vector3(dest_x, gh + 1.5, dest_z))
 	if player != null:
 		player.velocity = Vector3.ZERO
+	if map_overlay != null and map_overlay.has_method("on_fast_traveled"):
+		map_overlay.on_fast_traveled(Vector2(dest_x, dest_z))
 	_show_toast("Viagem rápida: " + settlement_name)
 
 ## Teletransporte livre: clique no mapa (a posição já vem do overlay).
@@ -960,7 +978,27 @@ func _build_world_systems() -> void:
 	world_exploration.status_message.connect(_show_toast)
 	world_exploration.profile_changed.connect(_save_profile)
 	world_exploration.secrets_updated.connect(_refresh_revealed_secrets)
+	if map_overlay != null and map_overlay.has_method("set_profile"):
+		map_overlay.set_profile(player_profile)
+		world_exploration.tower_synced.connect(map_overlay.on_tower_synced)
+		world_exploration.shrine_discovered.connect(map_overlay.on_shrine_discovered)
+	if hud_extras != null and hud_extras.has_method("set_profile"):
+		hud_extras.set_profile(player_profile)
 	_refresh_revealed_secrets()
+
+	# Pacote 4: Arquipélago Oceânico (4 Ilhas Exploráveis), Faróis Costeiros e Baús Raros
+	world_archipelago = WorldArchipelagoScript.new()
+	world_archipelago.name = "ArquipelagoOceanico"
+	add_child(world_archipelago)
+	world_archipelago.setup(world_map, camera_rig, player_profile)
+	world_archipelago.status_message.connect(_show_toast)
+	world_archipelago.profile_changed.connect(_save_profile)
+
+	# Pacote 6: Portões de Fronteira, Ruínas Monumentais e Relva/Flores 3D Interativas
+	world_monuments = WorldMonumentsScript.new()
+	world_monuments.name = "MonumentosERelva"
+	add_child(world_monuments)
+	world_monuments.setup(world_map, camera_rig)
 
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
@@ -987,7 +1025,25 @@ func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
 	Account.apply_snapshot(player_profile, data)
+	if map_overlay != null and map_overlay.has_method("set_profile"):
+		map_overlay.set_profile(player_profile)
+	if hud_extras != null and hud_extras.has_method("set_profile"):
+		hud_extras.set_profile(player_profile)
 	_refresh_revealed_secrets()
+
+	# Pacote 4: Arquipélago Oceânico (4 Ilhas Exploráveis), Faróis Costeiros e Baús Raros
+	world_archipelago = WorldArchipelagoScript.new()
+	world_archipelago.name = "ArquipelagoOceanico"
+	add_child(world_archipelago)
+	world_archipelago.setup(world_map, camera_rig, player_profile)
+	world_archipelago.status_message.connect(_show_toast)
+	world_archipelago.profile_changed.connect(_save_profile)
+
+	# Pacote 6: Portões de Fronteira, Ruínas Monumentais e Relva/Flores 3D Interativas
+	world_monuments = WorldMonumentsScript.new()
+	world_monuments.name = "MonumentosERelva"
+	add_child(world_monuments)
+	world_monuments.setup(world_map, camera_rig)
 	if player_panel != null:
 		player_panel._refresh_all()
 	if combat_controller != null:

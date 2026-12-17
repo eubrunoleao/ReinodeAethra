@@ -51,6 +51,10 @@ const SLOT_LABELS := {
 @export var discovered_shrines: Array = []
 @export var synced_towers: Array = []
 @export var opened_secrets: Array = []
+@export var fog_explored: String = ""
+@export var fog_enabled: bool = true
+@export var map_pins: Array = []
+@export var minimap_rotate: bool = false
 
 func _init() -> void:
 	for slot in SLOT_IDS:

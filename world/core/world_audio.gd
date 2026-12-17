@@ -245,6 +245,11 @@ func _evaluate_environment() -> void:
 			continue
 		if near_d < rw + 55.0:
 			water_prox = maxf(water_prox, clampf(1.0 - maxf(near_d - rw * 0.5, 0.0) / 55.0, 0.0, 1.0))
+	# 3b. Reforço sonoro próximo às 4 Cachoeiras 3D (som forte de queda d'água!).
+	for wf in WaterwaysBuilder.waterfall_spots():
+		var wfd := p2.distance_to(wf["pos"] as Vector2)
+		if wfd < 240.0:
+			water_prox = maxf(water_prox, clampf(1.0 - wfd / 240.0, 0.0, 1.0) * 1.45)
 	_target_water = water_prox
 
 	# 4. Magma / Vulcão de Ragnar.

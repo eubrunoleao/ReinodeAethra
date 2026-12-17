@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 16
+const CACHE_VERSION := 17
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -523,6 +523,22 @@ func _blend_color(x: float, z: float, weights: PackedFloat32Array, h: float) -> 
 			shore_col.g += sc.g * weights[k]
 			shore_col.b += sc.b * weights[k]
 		col = col.lerp(shore_col, clampf((4.0 - h) / 4.0, 0.0, 1.0) * 0.58)
+	# Matiz característico das ilhas oceânicas (areia clara no atol, basalto negro na ilhota vulcânica).
+	var p2 := Vector2(x, z)
+	for isl in ocean_islands():
+		var d_isl := p2.distance_to(isl["pos"] as Vector2)
+		var r_isl: float = float(isl["radius"])
+		if d_isl < r_isl * 1.15:
+			var kind: StringName = isl["kind"]
+			if kind == &"atoll":
+				col = col.lerp(Color("#d8d3a8") if h < 5.5 else Color("#6cc28e"), 0.78)
+			elif kind == &"volcanic":
+				col = col.lerp(Color("#241c1e") if d_isl > 20.0 else Color("#f25c16"), 0.85)
+			elif kind == &"shipwreck" and h < 5.0:
+				col = col.lerp(Color("#d8c38c"), 0.72)
+			elif kind == &"lighthouse" and h > 8.0:
+				col = col.lerp(Color("#767d88"), 0.65)
+			break
 	if h >= 2.2:
 		var road_info := _nearest_road(x, z)
 		var rw: float = float(road_info["width"])
@@ -747,6 +763,95 @@ func _raw_height(x: float, z: float, weights: PackedFloat32Array) -> float:
 		var it := 1.0 - smoothstep(32.0, island_r, dl)
 		var island_top := float(lake["nivel"]) + 5.2
 		h = maxf(h, lerpf(h, island_top, it))
+	# 7. Arquipélago Oceânico: 4 ilhas exploráveis navegando de barco ([B]).
+	h = _apply_ocean_islands(h, x, z)
+	return h
+
+## Catálogo das 4 ilhas exploráveis no oceano de Aethra (para navegação de barco [B]).
+static func ocean_islands() -> Array[Dictionary]:
+	return [
+		{
+			"id": "ilha_naufragio", "nome": "Ilha do Naufrágio",
+			"pos": Vector2(-4150.0, 2550.0), "radius": 135.0, "height": 16.0,
+			"kind": &"shipwreck", "raca": &"humano",
+			"dock_dir": Vector2(0.70, -0.71).normalized(),
+		},
+		{
+			"id": "atol_cristal", "nome": "Atol de Cristal",
+			"pos": Vector2(-3720.0, -2740.0), "radius": 145.0, "height": 14.0,
+			"kind": &"atoll", "raca": &"elfo",
+			"dock_dir": Vector2(0.45, 0.89).normalized(),
+		},
+		{
+			"id": "rochedo_farol", "nome": "Rochedo do Farol",
+			"pos": Vector2(3960.0, -2620.0), "radius": 125.0, "height": 23.0,
+			"kind": &"lighthouse", "raca": &"anao",
+			"dock_dir": Vector2(-0.74, 0.67).normalized(),
+		},
+		{
+			"id": "ilhota_vulcanica", "nome": "Ilhota Vulcânica",
+			"pos": Vector2(3050.0, 3060.0), "radius": 128.0, "height": 30.0,
+			"kind": &"volcanic", "raca": &"draconiano",
+			"dock_dir": Vector2(-0.68, -0.73).normalized(),
+		},
+	]
+
+func _apply_ocean_islands(h: float, x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	for isl in ocean_islands():
+		var c: Vector2 = isl["pos"]
+		var rad: float = float(isl["radius"])
+		var d := p.distance_to(c)
+		if d > rad * 1.45:
+			continue
+		var wob := _coast_noise.get_noise_2d(x * 1.6 + 41.0, z * 1.6 - 19.0) * 0.12
+		var ir := rad * (1.0 + wob)
+		if d > ir * 1.32:
+			continue
+		var peak_h: float = float(isl["height"])
+		var kind: StringName = isl["kind"]
+		var rel := p - c
+		var ang := atan2(rel.y, rel.x)
+		var detail_n := _detail.get_noise_2d(x * 1.8, z * 1.8) * 2.2
+		var isl_h := SEA_FLOOR
+
+		if kind == &"atoll":
+			# Anel de areia/cristal com lagoa turquesa rasa no centro e canal navegável ao sudeste.
+			var ring_dist := absf(d - ir * 0.60)
+			var rim := 1.0 - smoothstep(ir * 0.14, ir * 0.44, ring_dist)
+			var lagoon := 1.0 - smoothstep(ir * 0.42, ir * 0.65, d)
+			var chan_diff := absf(wrapf(ang - 1.10, -PI, PI))
+			var chan_cut := 1.0 - smoothstep(0.16, 0.34, chan_diff)
+			rim *= (1.0 - chan_cut * 0.92)
+			var base_atoll := lerpf(SEA_FLOOR, -2.2, lagoon)
+			isl_h = lerpf(base_atoll, peak_h + detail_n * 0.6, rim)
+		elif kind == &"lighthouse":
+			# Rochedo costeiro com platô plano no topo (farol) e enseada de pouso a sudoeste.
+			var rise := 1.0 - smoothstep(ir * 0.22, ir * 1.08, d)
+			var raw_r := lerpf(SEA_FLOOR, peak_h + detail_n * 0.8, pow(rise, 0.78))
+			var cove_diff := absf(wrapf(ang - 2.38, -PI, PI))
+			var cove := (1.0 - smoothstep(0.22, 0.55, cove_diff)) * smoothstep(ir * 0.28, ir * 0.78, d)
+			raw_r = lerpf(raw_r, 3.2, cove * 0.72)
+			if d < 26.0:
+				raw_r = lerpf(raw_r, peak_h, 1.0 - smoothstep(14.0, 26.0, d))
+			isl_h = raw_r
+		elif kind == &"volcanic":
+			# Cone vulcânico de basalto com pequena cratera de lava no topo e praia negra a noroeste.
+			var rise := 1.0 - smoothstep(ir * 0.12, ir * 1.06, d)
+			var cone := lerpf(SEA_FLOOR, peak_h + detail_n, pow(rise, 1.05))
+			var crater := exp(-pow(d / 20.0, 2.0)) * 9.5
+			var cove_diff := absf(wrapf(ang + 2.32, -PI, PI))
+			var cove := (1.0 - smoothstep(0.20, 0.52, cove_diff)) * smoothstep(ir * 0.35, ir * 0.85, d)
+			isl_h = lerpf(cone - crater, 2.8, cove * 0.65)
+		else:
+			# Ilha arenosa com colina suave e baía abrigada para naufrágio a nordeste.
+			var rise := 1.0 - smoothstep(ir * 0.14, ir * 1.08, d)
+			var dome := lerpf(SEA_FLOOR, peak_h + detail_n * 0.9, pow(rise, 0.82))
+			var bay_diff := absf(wrapf(ang + 0.78, -PI, PI))
+			var bay := (1.0 - smoothstep(0.24, 0.60, bay_diff)) * smoothstep(ir * 0.30, ir * 0.82, d)
+			isl_h = lerpf(dome, 2.6, bay * 0.68)
+
+		h = maxf(h, isl_h)
 	return h
 
 ## Raio orgânico da margem do Lago Central na direção de (x, z).

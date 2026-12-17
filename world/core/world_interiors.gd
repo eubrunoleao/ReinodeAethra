@@ -1,12 +1,16 @@
 class_name WorldInteriors
 extends Node3D
-## Pacote I — Interiores Entráveis e Masmorras de Aethra:
+## Pacote I + Expansão 7 — Interiores Entráveis e 7 Masmorras de Aethra:
 ## - 6 Tavernas entráveis nas capitais ([E] na porta): salão acolhedor com lareira,
 ##   mesas, balcão e Taverneiro que cura e serve guisado quente!
-## - 3 Masmorras entráveis nos marcos continentais ([E] no portal):
-##   1. Mina Profunda de Eldros (Monte Eldros) — Mini-Chefe: Golem de Granito
-##   2. Cripta Sombria de Samodyr (Samodyr) — Mini-Chefe: Carcereiro do Véu
-##   3. Santuário Submerso de Aethra (Ilha Central) — Mini-Chefe: Sentinela das Águas
+## - 7 Masmorras entráveis (1 em cada um dos 6 reinos + Santuário Submerso na Ilha Central):
+##   1. Catacumbas de Asmeridios (Humano, Nv 6) — Guardião das Catacumbas
+##   2. Toca do Brejo (Orc, Nv 10) — Xamã do Lodo
+##   3. Santuário Submerso de Aethra (Ilha Central, Nv 12) — Sentinela das Águas
+##   4. Templo das Raízes (Elfo, Nv 13) — Guardião das Raízes
+##   5. Mina Profunda de Eldros (Anão, Nv 15) — Golem de Granito
+##   6. Cripta Sombria de Samodyr (Sombrio, Nv 19) — Carcereiro do Véu
+##   7. Câmara de Magma (Draconiano, Nv 22) — Lorde das Cinzas
 ## Cada masmorra possui corredores, pilares, tochas/cristais, guardiões, mini-chefe
 ## com ataques telegrafados e Baú de Tesouro final!
 
@@ -21,29 +25,70 @@ const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
 const POCKET_ORIGIN := Vector3(0.0, -320.0, 0.0)
 const ENTRANCE_RADIUS := 6.5
 
+const BRICK_TEX := "res://assets/packs/medieval_village/glTF/T_UnevenBrick_BaseColor.png"
+const ROCK_TEX := "res://assets/packs/medieval_village/glTF/T_RockTrim_BaseColor.png"
+
 const DUNGEON_DEFS := [
 	{
+		"id": "catacumbas_asmeridios", "nome": "Catacumbas de Asmeridios", "kind": "dungeon",
+		"theme": "catacumbas", "raca": &"humano",
+		"pos": Vector2(-3020.0, 1580.0), "wall_col": Color("#88745a"), "floor_col": Color("#625442"),
+		"accent": Color(1.0, 0.78, 0.36), "species": "Puglin", "var": 1, "lv": 6,
+		"boss_name": "Guardião das Catacumbas", "boss_title": "Sentinela das Antigas Galerias",
+		"gold": 240, "mat": "madeira", "mat_qtd": 5, "cristal": 2,
+	},
+	{
+		"id": "toca_brejo", "nome": "Toca do Brejo", "kind": "dungeon",
+		"theme": "brejo", "raca": &"orc",
+		"pos": Vector2(-2860.0, -1080.0), "wall_col": Color("#465c3e"), "floor_col": Color("#34442e"),
+		"accent": Color(0.46, 0.96, 0.34), "species": "Puglin", "var": 2, "lv": 10,
+		"boss_name": "Xamã do Lodo", "boss_title": "Senhor da Toca do Brejo",
+		"gold": 280, "mat": "erva", "mat_qtd": 6, "cristal": 2,
+	},
+	{
+		"id": "santuario_aethra", "nome": "Santuário Submerso", "kind": "dungeon",
+		"theme": "submerso", "raca": &"humano",
+		"pos": Vector2(18.0, -140.0), "wall_col": Color("#3c647c"), "floor_col": Color("#2a485c"),
+		"accent": Color(0.32, 0.92, 1.0), "species": "Imp", "var": 2, "lv": 12,
+		"boss_name": "Sentinela das Águas", "boss_title": "Guardião do Santuário Submerso",
+		"gold": 340, "mat": "peixe_raro", "mat_qtd": 3, "cristal": 3,
+	},
+	{
+		"id": "templo_raizes", "nome": "Templo das Raízes", "kind": "dungeon",
+		"theme": "raizes", "raca": &"elfo",
+		"pos": Vector2(-560.0, -2160.0), "wall_col": Color("#547260"), "floor_col": Color("#3c5446"),
+		"accent": Color(0.38, 1.0, 0.74), "species": "Imp", "var": 2, "lv": 13,
+		"boss_name": "Guardião das Raízes", "boss_title": "Protetor do Templo de Yggdrasil",
+		"gold": 320, "mat": "madeira", "mat_qtd": 5, "cristal": 3,
+	},
+	{
 		"id": "mina_eldros", "nome": "Mina Profunda de Eldros", "kind": "dungeon",
-		"pos": Vector2(1920.0, -2440.0), "wall_col": Color("#4a4e57"), "floor_col": Color("#32353d"),
+		"theme": "mina", "raca": &"anao",
+		"pos": Vector2(1920.0, -2440.0), "wall_col": Color("#646a76"), "floor_col": Color("#464b54"),
 		"accent": Color(1.0, 0.68, 0.28), "species": "Puglin", "var": 3, "lv": 15,
 		"boss_name": "Golem de Granito", "boss_title": "Guardião da Mina Profunda",
-		"gold": 320, "mat": "ferro", "mat_qtd": 5, "cristal": 3,
+		"gold": 360, "mat": "ferro", "mat_qtd": 5, "cristal": 3,
 	},
 	{
-		"id": "cripta_samodyr", "nome": "Cripta Sombria de Samodyr", "kind": "dungeon",
-		"pos": Vector2(3220.0, -1280.0), "wall_col": Color("#2d2438"), "floor_col": Color("#1d1726"),
+		"id": "cripta_samodyr", "nome": "Cripta Sombria", "kind": "dungeon",
+		"theme": "cripta", "raca": &"sombrio",
+		"pos": Vector2(3220.0, -1280.0), "wall_col": Color("#4c3e5e"), "floor_col": Color("#342a42"),
 		"accent": Color(0.76, 0.36, 1.0), "species": "Imp", "var": 1, "lv": 19,
 		"boss_name": "Carcereiro do Véu", "boss_title": "Senhor da Cripta Sombria",
-		"gold": 350, "mat": "tecido", "mat_qtd": 4, "cristal": 3,
+		"gold": 390, "mat": "tecido", "mat_qtd": 4, "cristal": 3,
 	},
 	{
-		"id": "santuario_aethra", "nome": "Santuário Submerso de Aethra", "kind": "dungeon",
-		"pos": Vector2(18.0, -140.0), "wall_col": Color("#284558"), "floor_col": Color("#1b3040"),
-		"accent": Color(0.32, 0.90, 1.0), "species": "Imp", "var": 2, "lv": 12,
-		"boss_name": "Sentinela das Águas", "boss_title": "Guardião do Santuário Submerso",
-		"gold": 380, "mat": "peixe_raro", "mat_qtd": 3, "cristal": 3,
+		"id": "camara_magma", "nome": "Câmara de Magma", "kind": "dungeon",
+		"theme": "magma", "raca": &"draconiano",
+		"pos": Vector2(3020.0, 2060.0), "wall_col": Color("#4a3436"), "floor_col": Color("#342426"),
+		"accent": Color(1.0, 0.44, 0.12), "species": "Imp", "var": 3, "lv": 22,
+		"boss_name": "Lorde das Cinzas", "boss_title": "Campeão da Câmara de Magma",
+		"gold": 440, "mat": "minerio", "mat_qtd": 6, "cristal": 4,
 	},
 ]
+
+static func dungeons() -> Array:
+	return DUNGEON_DEFS
 
 var world_map: WorldMap
 var player: Node3D
@@ -448,8 +493,9 @@ func _build_dungeon_hall(def: Dictionary) -> void:
 	var d := 44.0
 	var h := 9.0
 	var acc: Color = def["accent"] as Color
-	var floor_m := _mat(def["floor_col"] as Color, 0.88)
-	var wall_m := _mat(def["wall_col"] as Color, 0.90)
+	var theme := String(def.get("theme", "mina"))
+	var floor_m := _textured_mat(def["floor_col"] as Color, ROCK_TEX, 0.88)
+	var wall_m := _textured_mat(def["wall_col"] as Color, BRICK_TEX, 0.90)
 	var crystal_m := _glow_mat(acc, 2.8)
 	var chest_m := _mat(Color("#c49632"), 0.42, 0.45)
 
@@ -464,6 +510,29 @@ func _build_dungeon_hall(def: Dictionary) -> void:
 		lt.light_color = acc; lt.light_energy = 2.6; lt.omni_range = 19.0
 		lt.shadow_enabled = false; lt.position = Vector3(0.0, 5.2, z_off)
 		_interior_root.add_child(lt)
+
+	# Decoração temática exclusiva de cada nova masmorra!
+	if theme == "catacumbas":
+		var sarc_m := _textured_mat(Color("#9e8d74"), ROCK_TEX, 0.86)
+		for z_s in [-10.0, -2.0, 6.0]:
+			for sx in [-7.6, 7.6]:
+				_add_solid_box(_interior_root, Vector3(sx, 0.65, z_s), Vector3(1.5, 1.3, 3.2), sarc_m, true)
+	elif theme == "brejo":
+		var stem_m := _mat(Color("#7a8a68"), 0.85)
+		var cap_m := _glow_mat(Color(0.38, 0.96, 0.36), 1.8)
+		for z_m in [-11.0, -3.0, 5.0, 13.0]:
+			for sx in [-7.5, 7.5]:
+				_add_solid_box(_interior_root, Vector3(sx, 0.9, z_m), Vector3(0.45, 1.8, 0.45), stem_m, false)
+				_add_solid_box(_interior_root, Vector3(sx, 2.0, z_m), Vector3(1.8, 0.55, 1.8), cap_m, false)
+	elif theme == "raizes":
+		var root_m := _mat(Color("#5d442b"), 0.88)
+		for z_r in [-10.0, -2.0, 6.0]:
+			_add_solid_box(_interior_root, Vector3(0.0, h - 1.2, z_r), Vector3(14.5, 0.85, 1.1), root_m, false)
+			_add_solid_box(_interior_root, Vector3(0.0, h - 1.75, z_r), Vector3(0.45, 1.1, 0.45), crystal_m, false)
+	elif theme == "magma":
+		var lava_m := _glow_mat(Color(1.0, 0.40, 0.06), 3.4)
+		for sx in [-7.8, 7.8]:
+			_add_solid_box(_interior_root, Vector3(sx, 0.06, 0.0), Vector3(2.2, 0.14, d - 4.0), lava_m, false)
 
 	# Porta de saída (sul: z = +20) e Baú do Tesouro (norte: z = -18.5).
 	_exit_pos = POCKET_ORIGIN + Vector3(0.0, 0.0, d * 0.5 - 1.4)
@@ -531,6 +600,14 @@ static func _add_label(parent: Node3D, pos: Vector3, txt: String, col: Color) ->
 static func _mat(col: Color, rough: float, met: float = 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = col; m.roughness = rough; m.metallic = met
+	return m
+
+static func _textured_mat(col: Color, tex_path: String, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col; m.roughness = rough
+	m.uv1_triplanar = true; m.uv1_scale = Vector3(0.35, 0.35, 0.35)
+	if ResourceLoader.exists(tex_path):
+		m.albedo_texture = load(tex_path) as Texture2D
 	return m
 
 static func _glow_mat(col: Color, energy: float) -> StandardMaterial3D:

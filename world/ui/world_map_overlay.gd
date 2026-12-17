@@ -1,43 +1,74 @@
 extends CanvasLayer
-## Mapamundi interativo do continente (tecla P):
-## - Relevo sombreado, rios, magma, estradas e fronteiras
-## - Zoom suave no cursor (1x–4.5x) e arrastar (pan)
-## - Filtros de camada (cidades, bosses, marcos, pontes, guardas, monstros, perigos)
-## - Marcador de destino (waypoint) com clique direito ou clique em POIs + linha de rota
-## - Viagem rápida (Waystone) ao clicar nas capitais (★)
-## - Teletransporte ao clicar em qualquer ponto do mapa (clique esquerdo sem arraste)
-## - Estado ao vivo das 11 pontes destrutíveis e posição da montaria estacionada
+## Mapamundi interativo do continente de Aethra (tecla M):
+## - Névoa de Exploração (Fog of War) persistente + % de descoberta (total e por reino)
+## - Sincronização de Torres de Vigia dissipa grande raio de névoa
+## - Cartografia completa: nomes estilizados dos 6 reinos + nível recomendado, rosa-dos-ventos e barra de escala
+## - Painel lateral de busca, viagem rápida (Capitais + Santuários descobertos), chefes, reinos e pinos
+## - Pinos personalizados do jogador (⚔, 💎, 🏕, ⭐, ⚠) salvos no perfil e sincronizados com o minimapa
+## - 12 filtros de camada, zoom suave (1x–4.5x), pan, waypoint e estado ao vivo das pontes/eventos
 
 signal fast_travel_requested(world_pos: Vector2, settlement_name: String)
 signal waypoint_changed(active: bool, world_pos: Vector2, label_name: String)
-signal teleport_requested(world_pos: Vector2)
+signal fog_state_changed(tex: ImageTexture, enabled: bool)
+signal pins_changed(pins: Array)
+signal profile_changed
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
+const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
+const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
+const WATERWAYS := preload("res://world/core/waterways_builder.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
 const MAX_ZOOM := 4.5
 const ZOOM_STEP := 1.25
-const DEFAULT_VIEW_SIZE := Vector2(780.0, 546.0)
+const DEFAULT_VIEW_SIZE := Vector2(740.0, 518.0)
 
-const TERRITORY_LETTERS := {
-	&"humano": "H", &"draconiano": "D", &"elfo": "E",
-	&"anao": "A", &"orc": "O", &"sombrio": "S",
+const FOG_W := 100
+const FOG_H := 70
+const FOG_CELLS := FOG_W * FOG_H
+const PLAYER_REVEAL_RADIUS := 360.0
+const TOWER_REVEAL_RADIUS := 1450.0
+const SHRINE_REVEAL_RADIUS := 520.0
+const FAST_TRAVEL_REVEAL_RADIUS := 440.0
+const MAX_PINS := 30
+
+const REALM_INFO := {
+	&"humano":     {"title": "REINO HUMANO",     "sub": "Planícies · Nv 1–8",        "lv": "Nv 1–8",   "color": Color("#f0dc92")},
+	&"orc":        {"title": "PÂNTANO ORC",      "sub": "Brejo · Nv 8–14",           "lv": "Nv 8–14",  "color": Color("#98d870")},
+	&"elfo":       {"title": "FLORESTA ÉLFICA",  "sub": "Elysiania · Nv 10–16",      "lv": "Nv 10–16", "color": Color("#70ecc0")},
+	&"anao":       {"title": "MONTANHAS ANÃS",   "sub": "Serra de Eldros · Nv 14–20","lv": "Nv 14–20", "color": Color("#a8ccee")},
+	&"sombrio":    {"title": "FLORESTA SOMBRIA", "sub": "Terras do Véu · Nv 16–22",  "lv": "Nv 16–22", "color": Color("#c292f8")},
+	&"draconiano": {"title": "TERRAS DRACÔNICAS","sub": "Vulcão de Ragnar · Nv 18–26","lv": "Nv 18–26","color": Color("#ff905c")},
 }
 
+const PIN_PRESETS := [
+	{"icon": "⚔", "name": "Combate",     "color": Color(1.0, 0.38, 0.36)},
+	{"icon": "💎", "name": "Tesouro",     "color": Color(1.0, 0.88, 0.34)},
+	{"icon": "🏕", "name": "Acampamento", "color": Color(0.55, 0.96, 0.62)},
+	{"icon": "⭐", "name": "Favorito",    "color": Color(0.50, 0.90, 1.0)},
+	{"icon": "⚠", "name": "Perigo",      "color": Color(1.0, 0.62, 0.24)},
+]
+
 const FILTER_DEFS := [
-	{"id": "settlements", "glyph": "★", "name": "Cidades",  "color": Color(1.0, 0.88, 0.36)},
-	{"id": "bosses",      "glyph": "☠", "name": "Bosses",   "color": Color(1.0, 0.34, 0.42)},
-	{"id": "landmarks",   "glyph": "✦", "name": "Marcos",   "color": Color(0.55, 0.94, 1.0)},
-	{"id": "bridges",     "glyph": "═", "name": "Pontes",   "color": Color(0.95, 0.82, 0.45)},
-	{"id": "guards",      "glyph": "◆", "name": "Guardas",  "color": Color(0.45, 0.82, 1.0)},
-	{"id": "monsters",    "glyph": "✕", "name": "Monstros", "color": Color(1.0, 0.46, 0.34)},
-	{"id": "hazards",     "glyph": "☣", "name": "Perigos",  "color": Color(0.58, 0.96, 0.32)},
+	{"id": "settlements", "glyph": "★", "name": "Cidades",    "color": Color(1.0, 0.88, 0.36)},
+	{"id": "bosses",      "glyph": "☠", "name": "Bosses",     "color": Color(1.0, 0.34, 0.42)},
+	{"id": "shrines",     "glyph": "✦", "name": "Santuários", "color": Color(0.50, 0.96, 1.0)},
+	{"id": "towers",      "glyph": "♜", "name": "Torres",     "color": Color(0.92, 0.84, 0.66)},
+	{"id": "dungeons",    "glyph": "⛩", "name": "Masmorras",  "color": Color(0.86, 0.54, 1.0)},
+	{"id": "secrets",     "glyph": "💎", "name": "Tesouros",   "color": Color(1.0, 0.86, 0.30)},
+	{"id": "pins",        "glyph": "📌", "name": "Pinos",      "color": Color(0.45, 0.94, 0.78)},
+	{"id": "bridges",     "glyph": "═", "name": "Pontes",     "color": Color(0.95, 0.82, 0.45)},
+	{"id": "landmarks",   "glyph": "▲", "name": "Marcos",     "color": Color(0.76, 0.92, 1.0)},
+	{"id": "guards",      "glyph": "◆", "name": "Guardas",    "color": Color(0.45, 0.82, 1.0)},
+	{"id": "monsters",    "glyph": "✕", "name": "Monstros",   "color": Color(1.0, 0.46, 0.34)},
+	{"id": "hazards",     "glyph": "☣", "name": "Perigos",    "color": Color(0.58, 0.96, 0.32)},
 ]
 
 var world_map
 var player: Node3D
+var profile: PlayerProfile
 var sailing_system
 var map_texture: ImageTexture
 
@@ -45,14 +76,35 @@ var _root: Control
 var _viewport: Control
 var _canvas: Control
 var _map_rect: TextureRect
+var _fog_rect: TextureRect
 var _vector_layer: MapVectorOverlay
+var _chrome_layer: CartographyChrome
 var _arrow: Arrow
 var _mount_marker: Button
 var _boat_marker: Button
 var _event_marker: Button
 var _status_label: Label
 var _zoom_label: Label
+var _explore_badge: Label
 var _clear_wp_btn: Button
+var _fog_toggle_btn: Button
+var _pin_mode_btn: Button
+var _sidebar_toggle_btn: Button
+var _pin_banner: PanelContainer
+var _pin_banner_lbl: Label
+
+# Painel lateral (Índice / Viagem Rápida / Chefes / Reinos / Pinos)
+var _sidebar_panel: PanelContainer
+var _sidebar_open: bool = true
+var _sidebar_tab: String = "travel"
+var _sidebar_tab_btns: Dictionary = {}
+var _sidebar_search: LineEdit
+var _sidebar_list: VBoxContainer
+var _sidebar_explore_lbl: Label
+var _sidebar_explore_bar: ProgressBar
+var _pin_label_input: LineEdit
+var _selected_pin_preset: int = 3 # ⭐ Favorito por padrão
+var _pin_place_mode: bool = false
 
 var _origin: Vector2 = Vector2.ZERO
 var _extent: Vector2 = Vector2.ONE
@@ -76,11 +128,31 @@ var _event_color: Color = Color(1.0, 0.56, 0.16)
 
 var _filters: Dictionary = {}
 var _filter_buttons: Dictionary = {}
-var _letter_items: Array[Dictionary] = []
+var _realm_labels: Array[Dictionary] = []
 var _marker_items: Array[Dictionary] = []
 var _bridge_markers: Dictionary = {}   # bridge_id -> item dict
 var _broken_bridges: Dictionary = {}   # bridge_id -> bool
 var _secret_markers: Array[Dictionary] = []
+var _pin_markers: Array[Dictionary] = []
+var _shrine_markers: Dictionary = {}   # shrine_id -> item dict
+
+# Estado da Névoa de Exploração (Fog of War)
+var _fog_enabled: bool = true
+var _fog_bits: PackedByteArray = PackedByteArray()
+var _fog_noise: PackedFloat32Array = PackedFloat32Array()
+var _cell_land: PackedByteArray = PackedByteArray()
+var _cell_biome: PackedInt32Array = PackedInt32Array()
+var _total_land_cells: int = 1
+var _explored_land_cells: int = 0
+var _biome_land_total: Dictionary = {}
+var _biome_land_explored: Dictionary = {}
+var _fog_img: Image
+var _fog_tex: ImageTexture
+var _fog_check_timer: float = 0.0
+var _fog_save_timer: float = 0.0
+var _fog_dirty_save: bool = false
+var _last_fog_pos: Vector2 = Vector2(1e9, 1e9)
+var _pin_seq: int = 0
 
 class Arrow:
 	extends Control
@@ -108,7 +180,6 @@ class MapVectorOverlay:
 	var has_player: bool = false
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
-	var waypoint_dist_text: String = ""
 	var has_event: bool = false
 	var event_pos: Vector2 = Vector2.ZERO
 	var event_color: Color = Color(1.0, 0.56, 0.16)
@@ -169,6 +240,87 @@ class MapVectorOverlay:
 		draw_polyline(outline, Color(0.08, 0.10, 0.16, 0.95), 1.8, true)
 		draw_circle(waypoint_pos, 2.5, Color(0.32, 0.90, 1.0, 1.0))
 
+class CartographyChrome:
+	extends Control
+
+	var meters_per_px: float = 12.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var w := size.x
+		var h := size.y
+		if w < 120.0 or h < 120.0:
+			return
+		var font := ThemeDB.fallback_font
+		var gold_line := Color(0.84, 0.72, 0.44, 0.42)
+		var gold_bright := Color(1.0, 0.88, 0.52, 0.88)
+
+		# Moldura cartográfica dupla discreta com cantoneiras douradas.
+		draw_rect(Rect2(6.0, 6.0, w - 12.0, h - 12.0), gold_line, false, 1.0)
+		var c_len := 16.0
+		for corner in [
+			[Vector2(6.0, 6.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)],
+			[Vector2(w - 6.0, 6.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0)],
+			[Vector2(6.0, h - 6.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0)],
+			[Vector2(w - 6.0, h - 6.0), Vector2(-1.0, 0.0), Vector2(0.0, -1.0)],
+		]:
+			var o: Vector2 = corner[0]
+			var dx: Vector2 = corner[1]
+			var dy: Vector2 = corner[2]
+			draw_line(o, o + dx * c_len, gold_bright, 2.0, true)
+			draw_line(o, o + dy * c_len, gold_bright, 2.0, true)
+
+		# Rosa-dos-Ventos (canto superior direito do mapa).
+		var rc := Vector2(w - 44.0, 44.0)
+		draw_circle(rc, 27.0, Color(0.03, 0.04, 0.07, 0.58))
+		draw_arc(rc, 24.0, 0.0, TAU, 36, Color(0.84, 0.72, 0.44, 0.65), 1.2, true)
+		draw_arc(rc, 19.0, 0.0, TAU, 28, Color(0.84, 0.72, 0.44, 0.30), 1.0, true)
+		# Pontas diagonais (menores).
+		for i in 4:
+			var ang := PI * 0.25 + float(i) * PI * 0.5
+			var tip := rc + Vector2(cos(ang), sin(ang)) * 13.5
+			var lpt := rc + Vector2(cos(ang - 0.35), sin(ang - 0.35)) * 4.0
+			var rpt := rc + Vector2(cos(ang + 0.35), sin(ang + 0.35)) * 4.0
+			draw_colored_polygon(PackedVector2Array([rc, lpt, tip, rpt]), Color(0.66, 0.56, 0.36, 0.72))
+		# Pontas cardeais (maiores — Norte em dourado brilhante).
+		for i in 4:
+			var ang := -PI * 0.5 + float(i) * PI * 0.5
+			var tip := rc + Vector2(cos(ang), sin(ang)) * 20.0
+			var lpt := rc + Vector2(cos(ang - 0.28), sin(ang - 0.28)) * 5.0
+			var rpt := rc + Vector2(cos(ang + 0.28), sin(ang + 0.28)) * 5.0
+			var col_a := Color(1.0, 0.88, 0.42, 0.96) if i == 0 else Color(0.88, 0.84, 0.72, 0.88)
+			var col_b := Color(0.68, 0.52, 0.22, 0.92) if i == 0 else Color(0.46, 0.42, 0.36, 0.82)
+			draw_colored_polygon(PackedVector2Array([rc, lpt, tip]), col_a)
+			draw_colored_polygon(PackedVector2Array([rc, tip, rpt]), col_b)
+		draw_circle(rc, 2.6, Color(1.0, 0.92, 0.62))
+		draw_string(font, rc + Vector2(-8.0, -25.0), "N", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 10, gold_bright)
+		draw_string(font, rc + Vector2(-8.0, 33.0), "S", HORIZONTAL_ALIGNMENT_CENTER, 16.0, 9, Color(0.84, 0.80, 0.72, 0.80))
+		draw_string(font, rc + Vector2(21.0, 3.5), "L", HORIZONTAL_ALIGNMENT_CENTER, 14.0, 9, Color(0.84, 0.80, 0.72, 0.80))
+		draw_string(font, rc + Vector2(-36.0, 3.5), "O", HORIZONTAL_ALIGNMENT_CENTER, 14.0, 9, Color(0.84, 0.80, 0.72, 0.80))
+
+		# Barra de escala dinâmica (canto inferior esquerdo do mapa).
+		var target_m := meters_per_px * 95.0
+		var nice_m := 1000.0
+		if target_m < 350.0:
+			nice_m = 250.0
+		elif target_m < 750.0:
+			nice_m = 500.0
+		elif target_m < 1500.0:
+			nice_m = 1000.0
+		else:
+			nice_m = 2000.0
+		var bar_px := clampf(nice_m / maxf(meters_per_px, 0.1), 44.0, 150.0)
+		var bx := 18.0
+		var by := h - 22.0
+		draw_rect(Rect2(bx - 5.0, by - 16.0, bar_px + 10.0, 24.0), Color(0.03, 0.04, 0.07, 0.62))
+		draw_rect(Rect2(bx, by, bar_px * 0.5, 4.0), gold_bright)
+		draw_rect(Rect2(bx + bar_px * 0.5, by, bar_px * 0.5, 4.0), Color(0.18, 0.22, 0.30, 0.90))
+		draw_rect(Rect2(bx, by, bar_px, 4.0), gold_bright, false, 1.0)
+		var scale_txt := ("%.0f km" % (nice_m / 1000.0)) if nice_m >= 1000.0 else ("%.0f m" % nice_m)
+		draw_string(font, Vector2(bx, by - 4.0), scale_txt, HORIZONTAL_ALIGNMENT_LEFT, bar_px + 16.0, 10, Color(0.95, 0.92, 0.82, 0.92))
+
 func setup(map, p_player: Node3D, p_texture: ImageTexture = null) -> void:
 	world_map = map
 	player = p_player
@@ -177,7 +329,260 @@ func setup(map, p_player: Node3D, p_texture: ImageTexture = null) -> void:
 	map_texture = p_texture if p_texture != null else ImageTexture.create_from_image(world_map.build_map_image())
 	for fdef in FILTER_DEFS:
 		_filters[String(fdef["id"])] = true
+	_init_fog_grid()
 	_build_ui()
+
+func set_profile(p_profile: PlayerProfile) -> void:
+	profile = p_profile
+	if profile == null:
+		return
+	_fog_enabled = profile.fog_enabled
+	if _fog_toggle_btn != null:
+		_fog_toggle_btn.set_pressed_no_signal(_fog_enabled)
+		_update_fog_button_style()
+	var loaded := _decode_fog_string(profile.fog_explored)
+	if not loaded:
+		_seed_initial_fog()
+	else:
+		# Garante que torres sincronizadas e santuários descobertos estejam sempre revelados.
+		_reveal_known_exploration_pois()
+	_rebuild_fog_image_full()
+	_rebuild_pin_markers()
+	_update_exploration_labels()
+	_refresh_visibility()
+	_rebuild_sidebar_list()
+	fog_state_changed.emit(_fog_tex, _fog_enabled)
+	pins_changed.emit(get_pins())
+
+func get_fog_texture() -> ImageTexture:
+	return _fog_tex
+
+func is_fog_enabled() -> bool:
+	return _fog_enabled
+
+func get_pins() -> Array:
+	if profile == null:
+		return []
+	return profile.map_pins
+
+# --- Névoa de Exploração (Fog of War) ----------------------------------------
+
+func _init_fog_grid() -> void:
+	_fog_bits.resize(FOG_CELLS)
+	_fog_bits.fill(0)
+	_fog_noise.resize(FOG_CELLS)
+	_cell_land.resize(FOG_CELLS)
+	_cell_biome.resize(FOG_CELLS)
+	_biome_land_total.clear()
+	_biome_land_explored.clear()
+	_total_land_cells = 0
+	_explored_land_cells = 0
+	for b in world_map.config.biomes:
+		_biome_land_total[b.id] = 0
+		_biome_land_explored[b.id] = 0
+
+	var cell_w := _extent.x / float(FOG_W)
+	var cell_h := _extent.y / float(FOG_H)
+	for cy in FOG_H:
+		var wz := _origin.y + (float(cy) + 0.5) * cell_h
+		for cx in FOG_W:
+			var wx := _origin.x + (float(cx) + 0.5) * cell_w
+			var idx := cy * FOG_W + cx
+			# Ruído suave determinístico para aparência de nuvem/pergaminho na névoa.
+			var n := sin(float(cx) * 0.43 + float(cy) * 0.29) * 0.5 + cos(float(cx) * 0.19 - float(cy) * 0.51) * 0.5
+			_fog_noise[idx] = clampf(0.5 + n * 0.35, 0.0, 1.0)
+			var h: float = world_map.get_height_fast(wx, wz)
+			if h >= -2.0:
+				_cell_land[idx] = 1
+				_total_land_cells += 1
+				var bid: StringName = world_map.get_biome_id(wx, wz)
+				var bidx := -1
+				for k in world_map.config.biomes.size():
+					if world_map.config.biomes[k].id == bid:
+						bidx = k
+						break
+				_cell_biome[idx] = bidx
+				if bidx >= 0:
+					_biome_land_total[bid] = int(_biome_land_total.get(bid, 0)) + 1
+			else:
+				_cell_land[idx] = 0
+				_cell_biome[idx] = -1
+
+	_total_land_cells = maxi(_total_land_cells, 1)
+	_fog_img = Image.create(FOG_W, FOG_H, false, Image.FORMAT_RGBA8)
+	_fog_tex = ImageTexture.create_from_image(_fog_img)
+	_seed_initial_fog()
+	_rebuild_fog_image_full()
+
+func _seed_initial_fog() -> void:
+	if player != null:
+		var p := player.global_position
+		reveal_circle(Vector2(p.x, p.z), 520.0, false)
+	if profile != null:
+		var race_sn := StringName(profile.race_id)
+		for def in SETTLEMENTS.settlements():
+			if String(def["tipo"]) == "capital" and StringName(def["raca"]) == race_sn:
+				reveal_circle(def["pos"] as Vector2, 420.0, false)
+				break
+	_reveal_known_exploration_pois()
+
+func _reveal_known_exploration_pois() -> void:
+	if profile == null:
+		return
+	for tw in WORLD_POIS.ruin_towers():
+		if profile.synced_towers.has(String(tw["id"])):
+			reveal_circle(tw["pos"] as Vector2, TOWER_REVEAL_RADIUS, false)
+	for sh in WORLD_POIS.shrines():
+		if profile.discovered_shrines.has(String(sh["id"])):
+			reveal_circle(sh["pos"] as Vector2, SHRINE_REVEAL_RADIUS, false)
+
+func reveal_circle(world_pos: Vector2, radius_m: float, save_now: bool = false) -> bool:
+	if _fog_bits.is_empty():
+		return false
+	var cell_w := _extent.x / float(FOG_W)
+	var cell_h := _extent.y / float(FOG_H)
+	var cx0 := maxi(int(floor((world_pos.x - radius_m - _origin.x) / cell_w)), 0)
+	var cx1 := mini(int(ceil((world_pos.x + radius_m - _origin.x) / cell_w)), FOG_W - 1)
+	var cy0 := maxi(int(floor((world_pos.y - radius_m - _origin.y) / cell_h)), 0)
+	var cy1 := mini(int(ceil((world_pos.y + radius_m - _origin.y) / cell_h)), FOG_H - 1)
+	var r2 := radius_m * radius_m
+	var changed := false
+	for cy in range(cy0, cy1 + 1):
+		var wz := _origin.y + (float(cy) + 0.5) * cell_h
+		var dz := wz - world_pos.y
+		var row := cy * FOG_W
+		for cx in range(cx0, cx1 + 1):
+			var idx := row + cx
+			if _fog_bits[idx] != 0:
+				continue
+			var wx := _origin.x + (float(cx) + 0.5) * cell_w
+			var dx := wx - world_pos.x
+			if dx * dx + dz * dz <= r2:
+				_fog_bits[idx] = 1
+				changed = true
+				if _cell_land[idx] != 0:
+					_explored_land_cells += 1
+					var bidx := _cell_biome[idx]
+					if bidx >= 0 and bidx < world_map.config.biomes.size():
+						var bid: StringName = world_map.config.biomes[bidx].id
+						_biome_land_explored[bid] = int(_biome_land_explored.get(bid, 0)) + 1
+	if not changed:
+		return false
+	# Atualiza a região afetada (+1 célula de borda suave) na textura de névoa.
+	_update_fog_image_region(maxi(cx0 - 1, 0), maxi(cy0 - 1, 0), mini(cx1 + 1, FOG_W - 1), mini(cy1 + 1, FOG_H - 1))
+	if profile != null:
+		profile.fog_explored = _encode_fog_string()
+		_fog_dirty_save = true
+		if save_now:
+			_fog_dirty_save = false
+			profile_changed.emit()
+	_update_exploration_labels()
+	if _root != null and _root.visible:
+		_refresh_visibility()
+		if _sidebar_tab == "realms":
+			_rebuild_sidebar_list()
+	return true
+
+func on_tower_synced(world_pos: Vector2, _tower_name: String = "") -> void:
+	reveal_circle(world_pos, TOWER_REVEAL_RADIUS, true)
+
+func on_shrine_discovered(_shrine_id: String, world_pos: Vector2, _shrine_name: String = "") -> void:
+	reveal_circle(world_pos, SHRINE_REVEAL_RADIUS, true)
+	_refresh_shrine_tooltips()
+	if _root != null and _root.visible:
+		_rebuild_sidebar_list()
+
+func on_fast_traveled(world_pos: Vector2) -> void:
+	reveal_circle(world_pos, FAST_TRAVEL_REVEAL_RADIUS, true)
+
+func is_world_pos_explored(world_pos: Vector2) -> bool:
+	if not _fog_enabled or _fog_bits.is_empty():
+		return true
+	var cx := clampi(int(floor((world_pos.x - _origin.x) / (_extent.x / float(FOG_W)))), 0, FOG_W - 1)
+	var cy := clampi(int(floor((world_pos.y - _origin.y) / (_extent.y / float(FOG_H)))), 0, FOG_H - 1)
+	return _fog_bits[cy * FOG_W + cx] != 0
+
+func get_total_exploration_pct() -> float:
+	return clampf(float(_explored_land_cells) / float(maxi(_total_land_cells, 1)) * 100.0, 0.0, 100.0)
+
+func get_biome_exploration_pct(bid: StringName) -> float:
+	var tot := maxi(int(_biome_land_total.get(bid, 1)), 1)
+	var exp := int(_biome_land_explored.get(bid, 0))
+	return clampf(float(exp) / float(tot) * 100.0, 0.0, 100.0)
+
+func _fog_pixel_color(cx: int, cy: int) -> Color:
+	var idx := cy * FOG_W + cx
+	if _fog_bits[idx] != 0:
+		return Color(0.0, 0.0, 0.0, 0.0)
+	# Conta vizinhos explorados para criar borda de névoa macia.
+	var adj := 0
+	for dy in range(-1, 2):
+		var ny := cy + dy
+		if ny < 0 or ny >= FOG_H:
+			continue
+		for dx in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var nx := cx + dx
+			if nx >= 0 and nx < FOG_W and _fog_bits[ny * FOG_W + nx] != 0:
+				adj += 1
+	var n := _fog_noise[idx]
+	var base := Color(0.055 + n * 0.042, 0.062 + n * 0.040, 0.088 + n * 0.036, 1.0)
+	if adj > 0:
+		base.a = clampf(0.76 - float(adj) * 0.085, 0.26, 0.72)
+	else:
+		base.a = 0.90 + n * 0.05
+	return base
+
+func _rebuild_fog_image_full() -> void:
+	if _fog_img == null or _fog_tex == null:
+		return
+	for cy in FOG_H:
+		for cx in FOG_W:
+			_fog_img.set_pixel(cx, cy, _fog_pixel_color(cx, cy))
+	_fog_tex.update(_fog_img)
+
+func _update_fog_image_region(x0: int, y0: int, x1: int, y1: int) -> void:
+	if _fog_img == null or _fog_tex == null:
+		return
+	for cy in range(y0, y1 + 1):
+		for cx in range(x0, x1 + 1):
+			_fog_img.set_pixel(cx, cy, _fog_pixel_color(cx, cy))
+	_fog_tex.update(_fog_img)
+
+func _encode_fog_string() -> String:
+	var byte_len := int(ceil(float(FOG_CELLS) / 8.0))
+	var packed := PackedByteArray()
+	packed.resize(byte_len)
+	packed.fill(0)
+	for i in FOG_CELLS:
+		if _fog_bits[i] != 0:
+			packed[i >> 3] = packed[i >> 3] | (1 << (i & 7))
+	return Marshalls.raw_to_base64(packed)
+
+func _decode_fog_string(encoded: String) -> bool:
+	if encoded == "":
+		return false
+	var packed := Marshalls.base64_to_raw(encoded)
+	var expected := int(ceil(float(FOG_CELLS) / 8.0))
+	if packed.size() < expected:
+		return false
+	_fog_bits.fill(0)
+	_explored_land_cells = 0
+	for k in _biome_land_explored.keys():
+		_biome_land_explored[k] = 0
+	for i in FOG_CELLS:
+		if (packed[i >> 3] & (1 << (i & 7))) != 0:
+			_fog_bits[i] = 1
+			if _cell_land[i] != 0:
+				_explored_land_cells += 1
+				var bidx := _cell_biome[i]
+				if bidx >= 0 and bidx < world_map.config.biomes.size():
+					var bid: StringName = world_map.config.biomes[bidx].id
+					_biome_land_explored[bid] = int(_biome_land_explored.get(bid, 0)) + 1
+	return true
+
+# --- Construção da Interface -------------------------------------------------
 
 func _build_ui() -> void:
 	add_to_group("modal_ui")
@@ -189,7 +594,7 @@ func _build_ui() -> void:
 	add_child(_root)
 
 	var bg := ColorRect.new()
-	bg.color = Color(0.016, 0.020, 0.032, 0.82)
+	bg.color = Color(0.014, 0.018, 0.030, 0.84)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(bg)
@@ -204,20 +609,43 @@ func _build_ui() -> void:
 	center.add_child(panel)
 
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 8)
+	vb.add_theme_constant_override("separation", 7)
 	panel.add_child(vb)
 
-	# --- Cabeçalho: título + controles de zoom / centralizar / limpar marcador ---
+	# --- Cabeçalho ---
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.add_theme_constant_override("separation", 6)
 	vb.add_child(header)
 
-	var title := AETHRA_THEME.label("AETHRA  ·  Mapa do Continente", 20, AETHRA_THEME.GOLD_BRIGHT)
+	var title := AETHRA_THEME.label("AETHRA  ·  Atlas do Continente", 19, AETHRA_THEME.GOLD_BRIGHT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	_zoom_label = AETHRA_THEME.label("1.0×", 12, AETHRA_THEME.SILVER)
-	_zoom_label.custom_minimum_size = Vector2(40, 0)
+	_explore_badge = AETHRA_THEME.label("🗺 0%", 12, Color(0.62, 0.94, 0.84))
+	_explore_badge.tooltip_text = "Porcentagem do continente já explorada"
+	header.add_child(_explore_badge)
+
+	_sidebar_toggle_btn = _make_tool_button("☰ Índice", "Mostrar/ocultar painel lateral de viagem rápida, chefes e pinos")
+	_sidebar_toggle_btn.toggle_mode = true
+	_sidebar_toggle_btn.button_pressed = _sidebar_open
+	_sidebar_toggle_btn.toggled.connect(_on_sidebar_toggled)
+	header.add_child(_sidebar_toggle_btn)
+
+	_fog_toggle_btn = _make_tool_button("☁ Névoa", "Ativar/desativar Névoa de Exploração (Fog of War)")
+	_fog_toggle_btn.toggle_mode = true
+	_fog_toggle_btn.button_pressed = _fog_enabled
+	_fog_toggle_btn.toggled.connect(_on_fog_toggled)
+	_update_fog_button_style()
+	header.add_child(_fog_toggle_btn)
+
+	_pin_mode_btn = _make_tool_button("📌 Pino", "Ativar modo de colocar pino personalizado (ou use Shift + Botão Direito)")
+	_pin_mode_btn.toggle_mode = true
+	_pin_mode_btn.button_pressed = false
+	_pin_mode_btn.toggled.connect(_on_pin_mode_toggled)
+	header.add_child(_pin_mode_btn)
+
+	_zoom_label = AETHRA_THEME.label("1.0×", 11, AETHRA_THEME.SILVER)
+	_zoom_label.custom_minimum_size = Vector2(36, 0)
 	_zoom_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(_zoom_label)
 
@@ -233,11 +661,11 @@ func _build_ui() -> void:
 	btn_reset.pressed.connect(_reset_view)
 	header.add_child(btn_reset)
 
-	var btn_center := _make_tool_button("◎ Jogador", "Centralizar no jogador (C)")
+	var btn_center := _make_tool_button("◎", "Centralizar no jogador (C)")
 	btn_center.pressed.connect(_center_on_player)
 	header.add_child(btn_center)
 
-	_clear_wp_btn = _make_tool_button("✕ Marcador", "Remover marcador de destino (Del)")
+	_clear_wp_btn = _make_tool_button("✕ Destino", "Remover marcador de destino (Del)")
 	_clear_wp_btn.disabled = true
 	_clear_wp_btn.pressed.connect(clear_waypoint)
 	header.add_child(_clear_wp_btn)
@@ -246,11 +674,12 @@ func _build_ui() -> void:
 	btn_close.pressed.connect(_close_map)
 	header.add_child(btn_close)
 
-	# --- Barra de filtros de camada ---
-	var filter_row := HBoxContainer.new()
-	filter_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	filter_row.add_theme_constant_override("separation", 6)
-	vb.add_child(filter_row)
+	# --- Barra de filtros de camada (HFlowContainer que quebra limpo em 2 linhas se necessário) ---
+	var filter_flow := HFlowContainer.new()
+	filter_flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	filter_flow.add_theme_constant_override("h_separation", 5)
+	filter_flow.add_theme_constant_override("v_separation", 4)
+	vb.add_child(filter_flow)
 	for fdef in FILTER_DEFS:
 		var fid: String = String(fdef["id"])
 		var fbtn := Button.new()
@@ -258,24 +687,28 @@ func _build_ui() -> void:
 		fbtn.button_pressed = true
 		fbtn.focus_mode = Control.FOCUS_NONE
 		fbtn.text = "%s %s" % [String(fdef["glyph"]), String(fdef["name"])]
-		fbtn.add_theme_font_size_override("font_size", 11)
+		fbtn.add_theme_font_size_override("font_size", 10)
 		fbtn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		var fcol: Color = fdef["color"]
 		fbtn.toggled.connect(_on_filter_toggled.bind(fid, fbtn, fcol))
 		_style_filter_button(fbtn, fcol, true)
-		filter_row.add_child(fbtn)
+		filter_flow.add_child(fbtn)
 		_filter_buttons[fid] = fbtn
 
-	# --- Moldura do viewport recortado (clip_contents) ---
+	# --- Corpo principal: Mapa à esquerda + Painel Lateral à direita ---
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	vb.add_child(body)
+
 	var frame := PanelContainer.new()
 	var frame_box := StyleBoxFlat.new()
 	frame_box.bg_color = Color(0.02, 0.04, 0.07, 1.0)
-	frame_box.border_color = Color(AETHRA_THEME.GOLD_DIM, 0.75)
+	frame_box.border_color = Color(AETHRA_THEME.GOLD_DIM, 0.80)
 	frame_box.set_border_width_all(1)
 	frame_box.set_corner_radius_all(6)
 	frame_box.set_content_margin_all(2)
 	frame.add_theme_stylebox_override("panel", frame_box)
-	vb.add_child(frame)
+	body.add_child(frame)
 
 	_viewport = Control.new()
 	_viewport.custom_minimum_size = DEFAULT_VIEW_SIZE
@@ -297,11 +730,21 @@ func _build_ui() -> void:
 	_map_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_canvas.add_child(_map_rect)
 
+	_fog_rect = TextureRect.new()
+	_fog_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_fog_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	_fog_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_fog_rect.texture = _fog_tex
+	_fog_rect.size = DEFAULT_VIEW_SIZE
+	_fog_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fog_rect.visible = _fog_enabled
+	_canvas.add_child(_fog_rect)
+
 	_vector_layer = MapVectorOverlay.new()
 	_vector_layer.size = DEFAULT_VIEW_SIZE
 	_canvas.add_child(_vector_layer)
 
-	_add_territory_letters()
+	_add_realm_cartography_labels()
 	_add_settlement_markers()
 	_add_boss_markers()
 	_add_camp_markers()
@@ -356,29 +799,604 @@ func _build_ui() -> void:
 	_arrow.custom_minimum_size = Vector2.ZERO
 	_canvas.add_child(_arrow)
 
-	# --- Rodapé: coordenadas ao passar o mouse + dicas de controle ---
+	# Moldura cartográfica + Rosa-dos-Ventos + Barra de Escala fixos no viewport.
+	_chrome_layer = CartographyChrome.new()
+	_chrome_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_viewport.add_child(_chrome_layer)
+
+	# Banner do modo de colocação de pino personalizado.
+	_pin_banner = PanelContainer.new()
+	_pin_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_pin_banner.offset_left = -210.0
+	_pin_banner.offset_right = 210.0
+	_pin_banner.offset_top = 12.0
+	_pin_banner.offset_bottom = 38.0
+	_pin_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pin_banner.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(Color(0.04, 0.08, 0.12, 0.92), Color(0.45, 0.94, 0.78), 8, 1))
+	_pin_banner.visible = false
+	_viewport.add_child(_pin_banner)
+	_pin_banner_lbl = AETHRA_THEME.label("📌 Clique no mapa para colocar pino · ESC cancela", 11, Color(0.68, 0.98, 0.88))
+	_pin_banner_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pin_banner.add_child(_pin_banner_lbl)
+
+	# --- Painel Lateral (Índice, Busca, Viagem Rápida, Chefes, Reinos, Pinos) ---
+	_build_sidebar(body)
+
+	# --- Rodapé ---
 	_status_label = AETHRA_THEME.label(
-		"Scroll: zoom · Arrastar: mover · Clique esquerdo: teletransportar · Botão direito: marcador · ★ Capital: viagem rápida",
-		12, AETHRA_THEME.TEXT)
+		"Scroll: zoom · Arrastar: mover · Botão direito: destino · Shift+Direito: pino · ★ Capital / ✦ Santuário: viagem rápida",
+		11, AETHRA_THEME.TEXT)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_status_label)
 
-	_add_territory_legend(vb)
+	_update_exploration_labels()
+	_rebuild_sidebar_list()
 	_fit_viewport_to_screen()
 	if get_viewport() != null:
 		get_viewport().size_changed.connect(_fit_viewport_to_screen)
 	_apply_transform()
+
+func _build_sidebar(parent: HBoxContainer) -> void:
+	_sidebar_panel = PanelContainer.new()
+	_sidebar_panel.custom_minimum_size = Vector2(246.0, 0.0)
+	_sidebar_panel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(Color(0.025, 0.032, 0.050, 0.96), Color(AETHRA_THEME.GOLD_DIM, 0.65), 8, 1))
+	_sidebar_panel.visible = _sidebar_open
+	parent.add_child(_sidebar_panel)
+
+	var svb := VBoxContainer.new()
+	svb.add_theme_constant_override("separation", 6)
+	_sidebar_panel.add_child(svb)
+
+	# Card de Progresso de Exploração
+	_sidebar_explore_lbl = AETHRA_THEME.label("Exploração de Aethra: 0%", 11, AETHRA_THEME.GOLD_BRIGHT)
+	svb.add_child(_sidebar_explore_lbl)
+
+	_sidebar_explore_bar = ProgressBar.new()
+	_sidebar_explore_bar.min_value = 0.0
+	_sidebar_explore_bar.max_value = 100.0
+	_sidebar_explore_bar.value = 0.0
+	_sidebar_explore_bar.show_percentage = false
+	_sidebar_explore_bar.custom_minimum_size = Vector2(0.0, 7.0)
+	var bg_bar := StyleBoxFlat.new()
+	bg_bar.bg_color = Color(0.06, 0.08, 0.12, 0.90)
+	bg_bar.set_corner_radius_all(3)
+	var fill_bar := StyleBoxFlat.new()
+	fill_bar.bg_color = Color(0.45, 0.90, 0.78, 0.95)
+	fill_bar.set_corner_radius_all(3)
+	_sidebar_explore_bar.add_theme_stylebox_override("background", bg_bar)
+	_sidebar_explore_bar.add_theme_stylebox_override("fill", fill_bar)
+	svb.add_child(_sidebar_explore_bar)
+
+	# Busca em tempo real
+	_sidebar_search = LineEdit.new()
+	_sidebar_search.placeholder_text = "🔍 Buscar local, chefe, pino..."
+	_sidebar_search.clear_button_enabled = true
+	_sidebar_search.add_theme_font_size_override("font_size", 11)
+	_sidebar_search.add_theme_color_override("font_color", AETHRA_THEME.TEXT)
+	_sidebar_search.add_theme_color_override("font_placeholder_color", AETHRA_THEME.TEXT_DIM)
+	var sb_box := StyleBoxFlat.new()
+	sb_box.bg_color = Color(0.04, 0.05, 0.08, 0.95)
+	sb_box.border_color = Color(AETHRA_THEME.GOLD_DIM, 0.55)
+	sb_box.set_border_width_all(1)
+	sb_box.set_corner_radius_all(6)
+	sb_box.content_margin_left = 7
+	sb_box.content_margin_right = 7
+	sb_box.content_margin_top = 4
+	sb_box.content_margin_bottom = 4
+	_sidebar_search.add_theme_stylebox_override("normal", sb_box)
+	_sidebar_search.text_changed.connect(func(_t: String): _rebuild_sidebar_list())
+	svb.add_child(_sidebar_search)
+
+	# Abas da lateral
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 3)
+	svb.add_child(tabs)
+	for tdef in [
+		{"id": "travel", "lbl": "Viajar"},
+		{"id": "bosses", "lbl": "Chefes"},
+		{"id": "realms", "lbl": "Reinos"},
+		{"id": "pins",   "lbl": "Pinos"},
+	]:
+		var tid: String = String(tdef["id"])
+		var tb := Button.new()
+		tb.text = String(tdef["lbl"])
+		tb.focus_mode = Control.FOCUS_NONE
+		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tb.add_theme_font_size_override("font_size", 10)
+		tb.pressed.connect(_select_sidebar_tab.bind(tid))
+		tabs.add_child(tb)
+		_sidebar_tab_btns[tid] = tb
+	_style_sidebar_tabs()
+
+	# Lista rolável
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	svb.add_child(scroll)
+
+	_sidebar_list = VBoxContainer.new()
+	_sidebar_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sidebar_list.add_theme_constant_override("separation", 4)
+	scroll.add_child(_sidebar_list)
+
+func _select_sidebar_tab(tid: String) -> void:
+	_sidebar_tab = tid
+	_style_sidebar_tabs()
+	_rebuild_sidebar_list()
+
+func _style_sidebar_tabs() -> void:
+	for tid in _sidebar_tab_btns:
+		var tb: Button = _sidebar_tab_btns[tid]
+		var active: bool = (String(tid) == _sidebar_tab)
+		var box := StyleBoxFlat.new()
+		box.bg_color = Color(0.14, 0.12, 0.07, 0.95) if active else Color(0.04, 0.05, 0.08, 0.78)
+		box.border_color = AETHRA_THEME.GOLD_BRIGHT if active else Color(AETHRA_THEME.GOLD_DIM, 0.35)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(5)
+		box.content_margin_left = 4
+		box.content_margin_right = 4
+		box.content_margin_top = 3
+		box.content_margin_bottom = 3
+		tb.add_theme_stylebox_override("normal", box)
+		tb.add_theme_stylebox_override("hover", box)
+		tb.add_theme_color_override("font_color", AETHRA_THEME.GOLD_BRIGHT if active else AETHRA_THEME.TEXT_DIM)
+
+func _rebuild_sidebar_list() -> void:
+	if _sidebar_list == null:
+		return
+	for ch in _sidebar_list.get_children():
+		ch.queue_free()
+	var query := _sidebar_search.text.strip_edges().to_lower() if _sidebar_search != null else ""
+
+	# Se o usuário digitou busca, pesquisa globalmente em todas as categorias!
+	if query != "":
+		_populate_search_results(query)
+		return
+
+	match _sidebar_tab:
+		"travel":
+			_populate_travel_tab()
+		"bosses":
+			_populate_bosses_tab()
+		"realms":
+			_populate_realms_tab()
+		"pins":
+			_populate_pins_tab()
+
+func _add_sidebar_section(text: String) -> void:
+	var lbl := AETHRA_THEME.label(text, 10, AETHRA_THEME.GOLD)
+	_sidebar_list.add_child(lbl)
+
+func _populate_travel_tab() -> void:
+	_add_sidebar_section("★ CAPITAIS (VIAGEM RÁPIDA)")
+	for def in SETTLEMENTS.settlements():
+		if String(def["tipo"]) != "capital":
+			continue
+		var nome := String(def["nome"])
+		var pos: Vector2 = def["pos"]
+		var rinfo: Dictionary = REALM_INFO.get(def["raca"], {})
+		var col: Color = rinfo.get("color", AETHRA_THEME.GOLD_BRIGHT)
+		_add_action_row("★ " + nome, String(rinfo.get("lv", "")), col,
+			_focus_and_mark.bind(pos, nome),
+			_on_fast_travel.bind(pos, nome), true)
+
+	_add_sidebar_section("✦ SANTUÁRIOS ANTIGOS")
+	for sh in WORLD_POIS.shrines():
+		var sid := String(sh["id"])
+		var nome := String(sh["nome"])
+		var pos: Vector2 = sh["pos"]
+		var discovered := profile != null and profile.discovered_shrines.has(sid)
+		if discovered:
+			_add_action_row("✦ " + nome, "Liberado", Color(0.55, 0.96, 1.0),
+				_focus_and_mark.bind(pos, nome),
+				_on_fast_travel.bind(pos, nome), true)
+		else:
+			_add_action_row("✦ " + nome, "Visite [E]", Color(0.54, 0.60, 0.68),
+				_focus_and_mark.bind(pos, nome),
+				Callable(), false)
+
+	_add_sidebar_section("♜ TORRES DE VIGIA (NÉVOA)")
+	for tw in WORLD_POIS.ruin_towers():
+		var tid := String(tw["id"])
+		var nome := String(tw["nome"])
+		var pos: Vector2 = tw["pos"]
+		var synced := profile != null and profile.synced_towers.has(tid)
+		_add_action_row(
+			("✓ " if synced else "♜ ") + nome,
+			"Sincronizada" if synced else "Dissipa névoa",
+			Color(0.58, 0.96, 0.68) if synced else Color(0.92, 0.84, 0.66),
+			_focus_and_mark.bind(pos, nome),
+			Callable(), false)
+
+func _populate_bosses_tab() -> void:
+	_add_sidebar_section("⛰ SUB-CHEFES (2 FASES)")
+	for sb in WORLD_POIS.sub_bosses():
+		var nome := String(sb["nome"])
+		var pos: Vector2 = sb["pos"]
+		var lv := int(sb.get("level", 14))
+		_add_action_row("⛰ " + nome, "Nv %d" % lv, Color(1.0, 0.72, 0.28),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+
+	_add_sidebar_section("☠ MONSTROS ANTIGOS")
+	for boss in WORLD_POIS.ancient_bosses():
+		var nome := String(boss["nome"])
+		var pos: Vector2 = boss["pos"]
+		var lv := int(boss.get("level", 25))
+		_add_action_row("☠ " + nome, "Nv %d" % lv, Color(1.0, 0.36, 0.44),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+
+	_add_sidebar_section("⛩ MASMORRAS ENTRÁVEIS (7)")
+	for dg in WORLD_INTERIORS.dungeons():
+		var nome := String(dg["nome"])
+		var pos: Vector2 = dg["pos"]
+		var lv := int(dg["lv"])
+		_add_action_row("⛩ " + nome, "Nv %d" % lv, dg["accent"] as Color,
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+
+func _populate_realms_tab() -> void:
+	_add_sidebar_section("🌍 EXPLORAÇÃO POR REINO")
+	var centroids: Dictionary = world_map.territory_centroids()
+	for b in world_map.config.biomes:
+		var bid: StringName = b.id
+		var rinfo: Dictionary = REALM_INFO.get(bid, {})
+		var pct := get_biome_exploration_pct(bid)
+		var col: Color = rinfo.get("color", b.color_primary.lightened(0.22))
+		var center: Vector2 = centroids.get(bid, b.center)
+
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel",
+			AETHRA_THEME.button_box(Color(0.04, 0.05, 0.08, 0.85), Color(col, 0.38), 6))
+		_sidebar_list.add_child(card)
+
+		var cvb := VBoxContainer.new()
+		cvb.add_theme_constant_override("separation", 3)
+		card.add_child(cvb)
+
+		var top := HBoxContainer.new()
+		cvb.add_child(top)
+		var btn := Button.new()
+		btn.text = "■ %s" % b.display_name
+		btn.flat = true
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.add_theme_color_override("font_color", col)
+		btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		btn.pressed.connect(_focus_on_world.bind(center, 1.8))
+		top.add_child(btn)
+
+		var meta := AETHRA_THEME.label("%s · %.0f%%" % [String(rinfo.get("lv", "")), pct], 10, AETHRA_THEME.TEXT_DIM)
+		top.add_child(meta)
+
+		var pb := ProgressBar.new()
+		pb.min_value = 0.0
+		pb.max_value = 100.0
+		pb.value = pct
+		pb.show_percentage = false
+		pb.custom_minimum_size = Vector2(0.0, 5.0)
+		var bg_s := StyleBoxFlat.new()
+		bg_s.bg_color = Color(0.03, 0.04, 0.06, 0.90)
+		bg_s.set_corner_radius_all(2)
+		var fill_s := StyleBoxFlat.new()
+		fill_s.bg_color = col
+		fill_s.set_corner_radius_all(2)
+		pb.add_theme_stylebox_override("background", bg_s)
+		pb.add_theme_stylebox_override("fill", fill_s)
+		cvb.add_child(pb)
+
+func _select_pin_preset(idx: int) -> void:
+	_selected_pin_preset = clampi(idx, 0, PIN_PRESETS.size() - 1)
+	_update_pin_banner_text()
+	_rebuild_sidebar_list()
+
+func _populate_pins_tab() -> void:
+	_add_sidebar_section("📌 NOVO PINO PERSONALIZADO")
+	var icon_row := HBoxContainer.new()
+	icon_row.add_theme_constant_override("separation", 4)
+	_sidebar_list.add_child(icon_row)
+	for i in PIN_PRESETS.size():
+		var pr: Dictionary = PIN_PRESETS[i]
+		var ib := Button.new()
+		ib.text = String(pr["icon"])
+		ib.tooltip_text = String(pr["name"])
+		ib.focus_mode = Control.FOCUS_NONE
+		ib.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ib.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		ib.add_theme_font_size_override("font_size", 13)
+		var active := (i == _selected_pin_preset)
+		var col: Color = pr["color"]
+		ib.add_theme_color_override("font_color", col if active else AETHRA_THEME.TEXT_DIM)
+		ib.add_theme_stylebox_override("normal",
+			AETHRA_THEME.button_box(Color(col.r, col.g, col.b, 0.22) if active else AETHRA_THEME.BG_SLOT,
+				col if active else Color(AETHRA_THEME.GOLD_DIM, 0.35), 5))
+		ib.pressed.connect(_select_pin_preset.bind(i))
+		icon_row.add_child(ib)
+
+	var prev_txt := _pin_label_input.text if (_pin_label_input != null and is_instance_valid(_pin_label_input)) else ""
+	_pin_label_input = LineEdit.new()
+	_pin_label_input.text = prev_txt
+	_pin_label_input.placeholder_text = "Rótulo do pino (opcional)"
+	_pin_label_input.max_length = 28
+	_pin_label_input.add_theme_font_size_override("font_size", 11)
+	var pbox := StyleBoxFlat.new()
+	pbox.bg_color = Color(0.04, 0.05, 0.08, 0.95)
+	pbox.border_color = Color(AETHRA_THEME.GOLD_DIM, 0.45)
+	pbox.set_border_width_all(1)
+	pbox.set_corner_radius_all(5)
+	pbox.content_margin_left = 6
+	pbox.content_margin_right = 6
+	pbox.content_margin_top = 3
+	pbox.content_margin_bottom = 3
+	_pin_label_input.add_theme_stylebox_override("normal", pbox)
+	_sidebar_list.add_child(_pin_label_input)
+
+	var place_btn := Button.new()
+	place_btn.text = "✕ Cancelar Modo Pino" if _pin_place_mode else "📌 Clique no Mapa para Marcar"
+	place_btn.focus_mode = Control.FOCUS_NONE
+	place_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	place_btn.add_theme_font_size_override("font_size", 11)
+	place_btn.add_theme_color_override("font_color", Color(1.0, 0.88, 0.42) if _pin_place_mode else Color(0.55, 0.96, 0.82))
+	place_btn.add_theme_stylebox_override("normal",
+		AETHRA_THEME.button_box(Color(0.08, 0.16, 0.14, 0.92), Color(0.45, 0.94, 0.78), 6))
+	place_btn.pressed.connect(_set_pin_place_mode.bind(not _pin_place_mode))
+	_sidebar_list.add_child(place_btn)
+
+	var hint := AETHRA_THEME.dim("Atalho: Shift + Clique Direito no mapa coloca pino rápido.", 9)
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sidebar_list.add_child(hint)
+
+	var pins := get_pins()
+	_add_sidebar_section("SEUS PINOS (%d/%d)" % [pins.size(), MAX_PINS])
+	if pins.is_empty():
+		var empty := AETHRA_THEME.dim("Nenhum pino salvo ainda.", 10)
+		_sidebar_list.add_child(empty)
+		return
+	for i in pins.size():
+		var pd: Dictionary = pins[i]
+		var pid := String(pd.get("id", ""))
+		var icon := String(pd.get("icon", "⭐"))
+		var lbl := String(pd.get("label", "Pino"))
+		var wpos := Vector2(float(pd.get("x", 0.0)), float(pd.get("z", 0.0)))
+		var pcol := _pin_color_for_icon(icon)
+		_add_pin_row("%s %s" % [icon, lbl], pcol,
+			_focus_and_mark.bind(wpos, lbl),
+			_remove_pin_by_id.bind(pid))
+
+func _populate_search_results(query: String) -> void:
+	_add_sidebar_section("RESULTADOS PARA \"%s\"" % query.to_upper())
+	var shown := 0
+	for def in SETTLEMENTS.settlements():
+		var nome := String(def["nome"])
+		if nome.to_lower().find(query) == -1:
+			continue
+		var pos: Vector2 = def["pos"]
+		var is_cap := String(def["tipo"]) == "capital"
+		_add_action_row(("★ " if is_cap else "• ") + nome, "Capital" if is_cap else "Vila",
+			Color(1.0, 0.88, 0.36) if is_cap else Color(0.92, 0.88, 0.74),
+			_focus_and_mark.bind(pos, nome),
+			_on_fast_travel.bind(pos, nome) if is_cap else Callable(), is_cap)
+		shown += 1
+	for sh in WORLD_POIS.shrines():
+		var nome := String(sh["nome"])
+		if nome.to_lower().find(query) == -1 and "santuario".find(query) == -1 and "santuário".find(query) == -1:
+			continue
+		var pos: Vector2 = sh["pos"]
+		var disc := profile != null and profile.discovered_shrines.has(String(sh["id"]))
+		_add_action_row("✦ " + nome, "Santuário", Color(0.55, 0.96, 1.0),
+			_focus_and_mark.bind(pos, nome),
+			_on_fast_travel.bind(pos, nome) if disc else Callable(), disc)
+		shown += 1
+	for sb in WORLD_POIS.sub_bosses():
+		var nome := String(sb["nome"])
+		if nome.to_lower().find(query) == -1 and "sub".find(query) == -1 and "chefe".find(query) == -1:
+			continue
+		var pos: Vector2 = sb["pos"]
+		_add_action_row("⛰ " + nome, "Sub-Chefe", Color(1.0, 0.72, 0.28),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for boss in WORLD_POIS.ancient_bosses():
+		var nome := String(boss["nome"])
+		if nome.to_lower().find(query) == -1 and "boss".find(query) == -1:
+			continue
+		var pos: Vector2 = boss["pos"]
+		_add_action_row("☠ " + nome, "Chefe", Color(1.0, 0.36, 0.44),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for dg in WORLD_INTERIORS.dungeons():
+		var nome := String(dg["nome"])
+		if nome.to_lower().find(query) == -1 and "masmorra".find(query) == -1:
+			continue
+		var pos: Vector2 = dg["pos"]
+		_add_action_row("⛩ " + nome, "Masmorra Nv %d" % int(dg["lv"]), dg["accent"] as Color,
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for isl in WorldMap.ocean_islands():
+		var nome := String(isl["nome"])
+		if nome.to_lower().find(query) == -1 and "ilha".find(query) == -1 and "atol".find(query) == -1 and "farol".find(query) == -1:
+			continue
+		var pos: Vector2 = isl["pos"]
+		_add_action_row("⚓ " + nome, "Ilha Oceânica", Color(0.55, 0.94, 1.0),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for rn in WORLD_MONUMENTS.monumental_ruins():
+		var nome := String(rn["nome"])
+		if nome.to_lower().find(query) == -1 and "ruina".find(query) == -1 and "ruína".find(query) == -1:
+			continue
+		var pos: Vector2 = rn["pos"]
+		_add_action_row("🏛 " + nome, "Ruína Monumental", rn["color"] as Color,
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for wf in WATERWAYS.waterfall_spots():
+		var nome := String(wf["nome"])
+		if nome.to_lower().find(query) == -1 and "cachoeira".find(query) == -1:
+			continue
+		var pos: Vector2 = wf["pos"]
+		_add_action_row("💧 " + nome, "Cachoeira", Color(0.45, 0.88, 1.0),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for tw in WORLD_POIS.ruin_towers():
+		var nome := String(tw["nome"])
+		if nome.to_lower().find(query) == -1 and "torre".find(query) == -1:
+			continue
+		var pos: Vector2 = tw["pos"]
+		_add_action_row("♜ " + nome, "Torre", Color(0.92, 0.84, 0.66),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for pd in get_pins():
+		var lbl := String(pd.get("label", "Pino"))
+		if lbl.to_lower().find(query) == -1 and "pino".find(query) == -1:
+			continue
+		var pid := String(pd.get("id", ""))
+		var icon := String(pd.get("icon", "⭐"))
+		var wpos := Vector2(float(pd.get("x", 0.0)), float(pd.get("z", 0.0)))
+		_add_pin_row("%s %s" % [icon, lbl], _pin_color_for_icon(icon),
+			_focus_and_mark.bind(wpos, lbl),
+			_remove_pin_by_id.bind(pid))
+		shown += 1
+	if shown == 0:
+		_sidebar_list.add_child(AETHRA_THEME.dim("Nenhum local encontrado.", 10))
+
+func _add_action_row(title: String, tag: String, col: Color, on_focus: Callable,
+		on_travel: Callable, can_travel: bool) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	_sidebar_list.add_child(row)
+
+	var main_btn := Button.new()
+	main_btn.text = title if tag == "" else "%s (%s)" % [title, tag]
+	main_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	main_btn.clip_text = true
+	main_btn.focus_mode = Control.FOCUS_NONE
+	main_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	main_btn.add_theme_font_size_override("font_size", 10)
+	main_btn.add_theme_color_override("font_color", col)
+	main_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	main_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(Color(0.04, 0.05, 0.08, 0.84), Color(col, 0.30), 5))
+	main_btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 5))
+	main_btn.tooltip_text = "Clique para centralizar e marcar no mapa"
+	main_btn.pressed.connect(on_focus)
+	row.add_child(main_btn)
+
+	if can_travel and on_travel.is_valid():
+		var tp := Button.new()
+		tp.text = "⚡"
+		tp.tooltip_text = "Viagem Rápida para %s" % title
+		tp.custom_minimum_size = Vector2(26.0, 0.0)
+		tp.focus_mode = Control.FOCUS_NONE
+		tp.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		tp.add_theme_font_size_override("font_size", 11)
+		tp.add_theme_color_override("font_color", Color(0.55, 0.96, 1.0))
+		tp.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(Color(0.05, 0.12, 0.16, 0.92), Color(0.45, 0.90, 1.0, 0.72), 5))
+		tp.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(Color(0.10, 0.22, 0.28, 0.98), Color(0.65, 0.98, 1.0), 5))
+		tp.pressed.connect(on_travel)
+		row.add_child(tp)
+
+func _add_pin_row(title: String, col: Color, on_focus: Callable, on_delete: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	_sidebar_list.add_child(row)
+
+	var main_btn := Button.new()
+	main_btn.text = title
+	main_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	main_btn.clip_text = true
+	main_btn.focus_mode = Control.FOCUS_NONE
+	main_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	main_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	main_btn.add_theme_font_size_override("font_size", 10)
+	main_btn.add_theme_color_override("font_color", col)
+	main_btn.add_theme_color_override("font_hover_color", Color.WHITE)
+	main_btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(Color(0.04, 0.05, 0.08, 0.84), Color(col, 0.35), 5))
+	main_btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 5))
+	main_btn.pressed.connect(on_focus)
+	row.add_child(main_btn)
+
+	var del := Button.new()
+	del.text = "✕"
+	del.tooltip_text = "Remover pino"
+	del.custom_minimum_size = Vector2(24.0, 0.0)
+	del.focus_mode = Control.FOCUS_NONE
+	del.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	del.add_theme_font_size_override("font_size", 10)
+	del.add_theme_color_override("font_color", Color(1.0, 0.46, 0.42))
+	del.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(Color(0.12, 0.04, 0.05, 0.85), Color(1.0, 0.40, 0.36, 0.55), 5))
+	del.pressed.connect(on_delete)
+	row.add_child(del)
+
+func _update_exploration_labels() -> void:
+	var pct := get_total_exploration_pct()
+	if _explore_badge != null:
+		_explore_badge.text = "🗺 %.0f%%" % pct
+	if _sidebar_explore_lbl != null:
+		_sidebar_explore_lbl.text = "Exploração de Aethra: %.1f%%" % pct
+	if _sidebar_explore_bar != null:
+		_sidebar_explore_bar.value = pct
+
+func _on_sidebar_toggled(pressed: bool) -> void:
+	_sidebar_open = pressed
+	if _sidebar_panel != null:
+		_sidebar_panel.visible = pressed
+	_fit_viewport_to_screen()
+
+func _on_fog_toggled(pressed: bool) -> void:
+	_fog_enabled = pressed
+	if _fog_rect != null:
+		_fog_rect.visible = _fog_enabled
+	_update_fog_button_style()
+	if profile != null:
+		profile.fog_enabled = _fog_enabled
+		profile_changed.emit()
+	_refresh_visibility()
+	fog_state_changed.emit(_fog_tex, _fog_enabled)
+
+func _update_fog_button_style() -> void:
+	if _fog_toggle_btn == null:
+		return
+	_fog_toggle_btn.text = "☁ Névoa: ON" if _fog_enabled else "☀ Mapa Livre"
+	_fog_toggle_btn.add_theme_color_override("font_color",
+		Color(0.68, 0.86, 1.0) if _fog_enabled else Color(1.0, 0.88, 0.42))
+
+func _on_pin_mode_toggled(pressed: bool) -> void:
+	_set_pin_place_mode(pressed)
+
+func _set_pin_place_mode(active: bool) -> void:
+	_pin_place_mode = active
+	if _pin_mode_btn != null:
+		_pin_mode_btn.set_pressed_no_signal(active)
+		_pin_mode_btn.add_theme_color_override("font_color",
+			Color(0.45, 0.96, 0.80) if active else AETHRA_THEME.TEXT)
+	if _pin_banner != null:
+		_pin_banner.visible = active
+	_update_pin_banner_text()
+	if _sidebar_tab == "pins":
+		_rebuild_sidebar_list()
+
+func _update_pin_banner_text() -> void:
+	if _pin_banner_lbl == null:
+		return
+	var pr: Dictionary = PIN_PRESETS[clampi(_selected_pin_preset, 0, PIN_PRESETS.size() - 1)]
+	_pin_banner_lbl.text = "📌 Modo Pino (%s %s): clique no mapa para marcar · ESC cancela" % [
+		String(pr["icon"]), String(pr["name"])]
 
 func _fit_viewport_to_screen() -> void:
 	if _viewport == null:
 		return
 	var win_sz := get_viewport().get_visible_rect().size if get_viewport() != null else Vector2(1280.0, 720.0)
 	var aspect := _extent.x / maxf(_extent.y, 1.0)
-	var max_w := clampf(win_sz.x - 110.0, 560.0, 980.0)
-	var max_h := clampf(win_sz.y - 190.0, 392.0, 686.0)
+	var side_w := 260.0 if _sidebar_open else 0.0
+	var max_w := clampf(win_sz.x - 96.0 - side_w, 460.0, 960.0)
+	var max_h := clampf(win_sz.y - 196.0, 340.0, 660.0)
 	var h := minf(max_h, max_w / aspect)
 	var w := h * aspect
 	_viewport.custom_minimum_size = Vector2(roundf(w), roundf(h))
+	if _sidebar_panel != null:
+		_sidebar_panel.custom_minimum_size = Vector2(246.0, roundf(h))
 	_clamp_pan()
 	_apply_transform()
 
@@ -388,7 +1406,7 @@ func _make_tool_button(text: String, tip: String) -> Button:
 	btn.tooltip_text = tip
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	btn.add_theme_font_size_override("font_size", 12)
+	btn.add_theme_font_size_override("font_size", 11)
 	btn.add_theme_color_override("font_color", AETHRA_THEME.TEXT)
 	btn.add_theme_color_override("font_hover_color", AETHRA_THEME.GOLD_BRIGHT)
 	btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, AETHRA_THEME.GOLD_DIM, 6))
@@ -405,10 +1423,10 @@ func _style_filter_button(btn: Button, col: Color, active: bool) -> void:
 	box.border_color = border
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(8)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 3
-	box.content_margin_bottom = 3
+	box.content_margin_left = 7
+	box.content_margin_right = 7
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
 	btn.add_theme_stylebox_override("normal", box)
 	btn.add_theme_stylebox_override("pressed", box)
 	var hov := box.duplicate() as StyleBoxFlat
@@ -423,25 +1441,44 @@ func _on_filter_toggled(pressed: bool, fid: String, btn: Button, col: Color) -> 
 	_style_filter_button(btn, col, pressed)
 	_refresh_visibility()
 
-# --- Criação dos marcadores --------------------------------------------------
+# --- Criação dos marcadores & cartografia ------------------------------------
 
-func _add_territory_letters() -> void:
+func _add_realm_cartography_labels() -> void:
 	var centroids: Dictionary = world_map.territory_centroids()
 	for b in world_map.config.biomes:
 		var center: Vector2 = centroids.get(b.id, b.center)
 		var norm := _world_to_norm(center)
-		var l := Label.new()
-		l.text = String(TERRITORY_LETTERS.get(b.id, "?"))
-		l.size = Vector2(56, 56)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		l.add_theme_font_size_override("font_size", 36)
-		l.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.40))
-		l.add_theme_color_override("font_outline_color", Color(0.04, 0.04, 0.07, 0.65))
-		l.add_theme_constant_override("outline_size", 6)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_canvas.add_child(l)
-		_letter_items.append({"node": l, "norm": norm})
+		var rinfo: Dictionary = REALM_INFO.get(b.id, {
+			"title": b.display_name.to_upper(), "sub": "", "color": b.color_primary.lightened(0.25),
+		})
+		var box := VBoxContainer.new()
+		box.size = Vector2(180.0, 36.0)
+		box.add_theme_constant_override("separation", 0)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var col: Color = rinfo.get("color", Color.WHITE)
+		var l_title := Label.new()
+		l_title.text = String(rinfo["title"])
+		l_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l_title.add_theme_font_size_override("font_size", 13)
+		l_title.add_theme_color_override("font_color", Color(col.r, col.g, col.b, 0.82))
+		l_title.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 0.90))
+		l_title.add_theme_constant_override("outline_size", 5)
+		l_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(l_title)
+
+		var l_sub := Label.new()
+		l_sub.text = String(rinfo["sub"])
+		l_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l_sub.add_theme_font_size_override("font_size", 9)
+		l_sub.add_theme_color_override("font_color", Color(0.92, 0.90, 0.84, 0.72))
+		l_sub.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.04, 0.90))
+		l_sub.add_theme_constant_override("outline_size", 4)
+		l_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(l_sub)
+
+		_canvas.add_child(box)
+		_realm_labels.append({"node": box, "norm": norm})
 
 func _add_settlement_markers() -> void:
 	for def in SETTLEMENTS.settlements():
@@ -482,6 +1519,7 @@ func _add_settlement_markers() -> void:
 		_marker_items.append({
 			"btn": btn, "lbl": lbl, "norm": norm, "world": pos, "name": nome,
 			"category": "settlements", "min_label_zoom": 1.0 if not is_hamlet else 1.75,
+			"always_visible_fog": is_cap,
 		})
 
 func _add_boss_markers() -> void:
@@ -557,28 +1595,63 @@ func _add_landmark_markers() -> void:
 		Vector2(lake_c.x - lake_r - 10.0, lake_c.y), "Cais de Aethra",
 		"Porto Neutro & Estaleiro do Lago Central\nClique para marcar destino",
 		"⚓", Color(0.68, 0.90, 1.0), "landmarks", 12, 1.85)
-	_add_poi_marker(
-		Vector2(1920.0, -2440.0), "Mina Profunda de Eldros",
-		"Masmorra Entrável · Mini-Chefe: Golem de Granito\nClique para marcar destino",
-		"⛩", Color(1.0, 0.72, 0.34), "landmarks", 12, 1.65)
-	_add_poi_marker(
-		Vector2(3220.0, -1280.0), "Cripta Sombria",
-		"Masmorra Entrável · Mini-Chefe: Carcereiro do Véu\nClique para marcar destino",
-		"⛩", Color(0.82, 0.48, 1.0), "landmarks", 12, 1.65)
-	_add_poi_marker(
-		Vector2(18.0, -140.0), "Santuário Submerso",
-		"Masmorra Entrável · Mini-Chefe: Sentinela das Águas\nClique para marcar destino",
-		"⛩", Color(0.38, 0.92, 1.0), "landmarks", 12, 1.85)
+
+	# 4 Ilhas Oceânicas (navegação de barco [B] — visíveis como pontos misteriosos no mar!)
+	for isl in WorldMap.ocean_islands():
+		var kind: StringName = isl["kind"]
+		var glyph := "⚓" if kind == &"shipwreck" else ("💎" if kind == &"atoll" else ("🗼" if kind == &"lighthouse" else "🌋"))
+		var icol := Color(1.0, 0.86, 0.44) if kind == &"shipwreck" else (
+			Color(0.42, 0.98, 0.90) if kind == &"atoll" else (
+			Color(1.0, 0.92, 0.56) if kind == &"lighthouse" else Color(1.0, 0.48, 0.22)))
+		var item := _add_poi_marker(
+			isl["pos"], String(isl["nome"]),
+			"Ilha Oceânica Explorável (Barco [B]) · Baú Raro!\nClique para marcar destino",
+			glyph, icol, "landmarks", 13, 1.25)
+		item["always_visible_fog"] = true
+		item["dim_in_fog"] = true
+
+	# 4 Ruínas Monumentais e 4 Cachoeiras 3D
+	for rn in WORLD_MONUMENTS.monumental_ruins():
+		_add_poi_marker(
+			rn["pos"], String(rn["nome"]),
+			"%s\nClique para marcar destino" % String(rn["desc"]),
+			"🏛", rn["color"] as Color, "landmarks", 12, 1.65)
+	for wf in WATERWAYS.waterfall_spots():
+		_add_poi_marker(
+			wf["pos"], String(wf["nome"]),
+			"Cachoeira Monumental 3D · Margem Viva\nClique para marcar destino",
+			"💧", Color(0.46, 0.90, 1.0), "landmarks", 11, 1.85)
+
+	# 7 Masmorras entráveis (1 em cada reino + Ilha Central — categoria própria "dungeons")
+	for dg in WORLD_INTERIORS.dungeons():
+		_add_poi_marker(
+			dg["pos"], String(dg["nome"]),
+			"Masmorra Entrável (Nív. %d) · Mini-Chefe: %s\nClique para marcar destino" % [int(dg["lv"]), String(dg["boss_name"])],
+			"⛩", dg["accent"] as Color, "dungeons", 12, 1.55)
+
+	# Santuários antigos (categoria própria "shrines" + viagem rápida ao clicar quando descobertos!)
 	for sh in WORLD_POIS.shrines():
-		_add_poi_marker(
-			sh["pos"], String(sh["nome"]),
-			"Santuário Antigo · Bênção & Viagem Rápida [E]\nClique para marcar destino",
-			"✦", Color(0.55, 0.96, 1.0), "landmarks", 12, 1.85)
+		var sid := String(sh["id"])
+		var nome := String(sh["nome"])
+		var pos: Vector2 = sh["pos"]
+		var item := _add_poi_marker(
+			pos, nome,
+			"Santuário Antigo · Visite [E] para liberar Viagem Rápida!\nClique para marcar destino",
+			"✦", Color(0.55, 0.96, 1.0), "shrines", 13, 1.80, false)
+		item["shrine_id"] = sid
+		var btn: Button = item["btn"]
+		btn.pressed.connect(_on_shrine_marker_clicked.bind(sid, pos, nome))
+		_shrine_markers[sid] = item
+
+	# Torres de vigia (categoria própria "towers" — visíveis mesmo sob névoa para guiar exploração!)
 	for rt in WORLD_POIS.ruin_towers():
-		_add_poi_marker(
+		var item := _add_poi_marker(
 			rt["pos"], String(rt["nome"]),
-			"Torre de Vigia · Sincronize [E] para revelar tesouros!\nClique para marcar destino",
-			"♜", Color(0.84, 0.80, 0.74), "landmarks", 11, 2.2)
+			"Torre de Vigia · Sincronize [E] para dissipar a névoa e revelar tesouros!\nClique para marcar destino",
+			"♜", Color(0.92, 0.84, 0.66), "towers", 12, 2.05)
+		item["always_visible_fog"] = true
+		item["dim_in_fog"] = true
+
 	if world_map != null and world_map.has_method("swamp_hazards"):
 		for h in world_map.swamp_hazards():
 			_add_poi_marker(
@@ -586,8 +1659,29 @@ func _add_landmark_markers() -> void:
 				"Pântano Perigoso (lama + veneno)\nClique para marcar destino",
 				"☣", Color(0.56, 0.96, 0.30), "hazards", 11, 99.0)
 
+func _on_shrine_marker_clicked(shrine_id: String, pos: Vector2, nome: String) -> void:
+	if profile != null and profile.discovered_shrines.has(shrine_id):
+		_on_fast_travel(pos, nome)
+	else:
+		set_waypoint(pos, nome)
+
+func _refresh_shrine_tooltips() -> void:
+	for sid in _shrine_markers:
+		var item: Dictionary = _shrine_markers[sid]
+		var btn: Button = item["btn"]
+		var nome := String(item["name"])
+		var disc := profile != null and profile.discovered_shrines.has(String(sid))
+		if disc:
+			btn.tooltip_text = "%s (Santuário Descoberto)\nClique esquerdo: Viagem Rápida!\nBotão direito: marcar destino" % nome
+			btn.add_theme_color_override("font_color", Color(0.45, 0.98, 1.0))
+			item["always_visible_fog"] = true
+		else:
+			btn.tooltip_text = "%s (Santuário Antigo)\nVisite [E] para liberar Viagem Rápida · Clique para marcar destino" % nome
+			btn.add_theme_color_override("font_color", Color(0.55, 0.80, 0.88))
+
 func _add_poi_marker(pos: Vector2, nome: String, categoria: String, glyph: String,
-		col: Color, category: String, font_sz: int, min_label_zoom: float) -> Dictionary:
+		col: Color, category: String, font_sz: int, min_label_zoom: float,
+		connect_waypoint: bool = true) -> Dictionary:
 	var norm := _world_to_norm(pos)
 	var btn := Button.new()
 	btn.text = glyph
@@ -601,7 +1695,8 @@ func _add_poi_marker(pos: Vector2, nome: String, categoria: String, glyph: Strin
 	btn.add_theme_font_size_override("font_size", font_sz)
 	btn.add_theme_color_override("font_color", col)
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
-	btn.pressed.connect(set_waypoint.bind(pos, nome))
+	if connect_waypoint:
+		btn.pressed.connect(set_waypoint.bind(pos, nome))
 	_canvas.add_child(btn)
 
 	var lbl: Label = null
@@ -612,6 +1707,7 @@ func _add_poi_marker(pos: Vector2, nome: String, categoria: String, glyph: Strin
 	var item := {
 		"btn": btn, "lbl": lbl, "norm": norm, "world": pos, "name": nome,
 		"category": category, "min_label_zoom": min_label_zoom,
+		"always_visible_fog": false, "dim_in_fog": false,
 	}
 	_marker_items.append(item)
 	return item
@@ -628,7 +1724,82 @@ func _make_marker_label(text: String, font_sz: int, col: Color) -> Label:
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lbl
 
-# --- Estado dinâmico (Waypoint & Pontes) -------------------------------------
+# --- Pinos Personalizados do Jogador -----------------------------------------
+
+func _pin_color_for_icon(icon: String) -> Color:
+	for pr in PIN_PRESETS:
+		if String(pr["icon"]) == icon:
+			return pr["color"] as Color
+	return Color(0.50, 0.94, 0.84)
+
+func _add_custom_pin(world_pos: Vector2) -> void:
+	if profile == null:
+		return
+	if profile.map_pins.size() >= MAX_PINS:
+		if _status_label != null:
+			_status_label.text = "Limite de %d pinos atingido — remova algum na aba Pinos ou com clique direito." % MAX_PINS
+		return
+	var pr: Dictionary = PIN_PRESETS[clampi(_selected_pin_preset, 0, PIN_PRESETS.size() - 1)]
+	var icon := String(pr["icon"])
+	var custom_lbl := _pin_label_input.text.strip_edges() if (_pin_label_input != null and is_instance_valid(_pin_label_input)) else ""
+	var label := custom_lbl if custom_lbl != "" else ("%s (%s)" % [String(pr["name"]), _biome_name_at(world_pos.x, world_pos.y)])
+	_pin_seq += 1
+	var pid := "pin_%d_%d" % [Time.get_ticks_msec(), _pin_seq]
+	profile.map_pins.append({
+		"id": pid, "x": world_pos.x, "z": world_pos.y, "icon": icon, "label": label,
+	})
+	if _pin_label_input != null and is_instance_valid(_pin_label_input):
+		_pin_label_input.text = ""
+	_rebuild_pin_markers()
+	_rebuild_sidebar_list()
+	pins_changed.emit(get_pins())
+	profile_changed.emit()
+
+func _remove_pin_by_id(pid: String) -> void:
+	if profile == null:
+		return
+	for i in range(profile.map_pins.size() - 1, -1, -1):
+		var pd: Dictionary = profile.map_pins[i]
+		if String(pd.get("id", "")) == pid:
+			profile.map_pins.remove_at(i)
+			break
+	_rebuild_pin_markers()
+	_rebuild_sidebar_list()
+	pins_changed.emit(get_pins())
+	profile_changed.emit()
+
+func _rebuild_pin_markers() -> void:
+	for pm in _pin_markers:
+		_marker_items.erase(pm)
+		var btn: Button = pm.get("btn")
+		if btn != null and is_instance_valid(btn):
+			btn.queue_free()
+		var lbl = pm.get("lbl")
+		if lbl != null and is_instance_valid(lbl):
+			(lbl as Node).queue_free()
+	_pin_markers.clear()
+	if _canvas == null or profile == null:
+		return
+	for pd in profile.map_pins:
+		var pid := String(pd.get("id", ""))
+		var icon := String(pd.get("icon", "⭐"))
+		var lbl := String(pd.get("label", "Pino"))
+		var wpos := Vector2(float(pd.get("x", 0.0)), float(pd.get("z", 0.0)))
+		var pcol := _pin_color_for_icon(icon)
+		var item := _add_poi_marker(
+			wpos, lbl,
+			"Pino Personalizado · Clique esquerdo: marcar destino · Clique direito: remover",
+			icon, pcol, "pins", 14, 1.35)
+		item["pin_id"] = pid
+		item["always_visible_fog"] = true
+		_pin_markers.append(item)
+	if _event_marker != null:
+		_event_marker.move_to_front()
+	if _arrow != null:
+		_arrow.move_to_front()
+	_apply_transform()
+
+# --- Estado dinâmico (Waypoint, Pontes, Segredos, Eventos) -------------------
 
 func set_waypoint(world_pos: Vector2, label_name: String = "Marcador") -> void:
 	_has_waypoint = true
@@ -697,8 +1868,13 @@ func set_revealed_secrets(secrets: Array) -> void:
 			sc["pos"], String(sc["nome"]), tip,
 			"❖" if is_pz else "💎",
 			Color(0.86, 0.56, 1.0) if is_pz else Color(1.0, 0.88, 0.34),
-			"landmarks", 12, 1.65)
+			"secrets", 12, 1.65)
+		item["always_visible_fog"] = true
 		_secret_markers.append(item)
+	if _event_marker != null:
+		_event_marker.move_to_front()
+	if _arrow != null:
+		_arrow.move_to_front()
 	_apply_transform()
 
 func set_world_event(active: bool, world_pos: Vector2, title: String = "",
@@ -773,18 +1949,24 @@ func _reset_view() -> void:
 	_pan = Vector2.ZERO
 	_apply_transform()
 
-func _center_on_player() -> void:
-	if player == null:
-		return
-	var target_zoom := maxf(_zoom, 2.2)
-	_zoom = clampf(target_zoom, MIN_ZOOM, MAX_ZOOM)
+func _focus_on_world(world_pos: Vector2, target_zoom: float = 2.2) -> void:
+	_zoom = clampf(maxf(_zoom, target_zoom), MIN_ZOOM, MAX_ZOOM)
 	var vsz := _base_size()
 	var csz := vsz * _zoom
-	var p := player.global_position
-	var norm := _world_to_norm(Vector2(p.x, p.z))
+	var norm := _world_to_norm(world_pos)
 	_pan = vsz * 0.5 - norm * csz
 	_clamp_pan()
 	_apply_transform()
+
+func _focus_and_mark(world_pos: Vector2, label_name: String) -> void:
+	set_waypoint(world_pos, label_name)
+	_focus_on_world(world_pos, 2.3)
+
+func _center_on_player() -> void:
+	if player == null:
+		return
+	var p := player.global_position
+	_focus_on_world(Vector2(p.x, p.z), 2.2)
 
 func _on_viewport_resized() -> void:
 	_clamp_pan()
@@ -797,17 +1979,23 @@ func _apply_transform() -> void:
 	_canvas.position = _pan
 	_canvas.size = csz
 	_map_rect.size = csz
+	if _fog_rect != null:
+		_fog_rect.size = csz
+		_fog_rect.visible = _fog_enabled
 	if _vector_layer != null:
 		_vector_layer.size = csz
+	if _chrome_layer != null:
+		_chrome_layer.meters_per_px = _extent.x / maxf(csz.x, 1.0)
+		_chrome_layer.queue_redraw()
 	if _zoom_label != null:
 		_zoom_label.text = "%.1f×" % _zoom
 
-	var letter_alpha := lerpf(0.42, 0.14, clampf((_zoom - 1.0) / 2.2, 0.0, 1.0))
-	for item in _letter_items:
-		var l: Label = item["node"]
+	var realm_alpha := lerpf(0.92, 0.24, clampf((_zoom - 1.0) / 2.2, 0.0, 1.0))
+	for item in _realm_labels:
+		var box: VBoxContainer = item["node"]
 		var norm: Vector2 = item["norm"]
-		l.position = norm * csz - l.size * 0.5
-		l.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, letter_alpha))
+		box.position = norm * csz - box.size * 0.5
+		box.modulate.a = realm_alpha
 
 	for m in _marker_items:
 		var btn: Button = m["btn"]
@@ -826,12 +2014,23 @@ func _refresh_visibility() -> void:
 	for m in _marker_items:
 		var cat: String = String(m["category"])
 		var cat_on: bool = bool(_filters.get(cat, true))
+		var always_fog: bool = bool(m.get("always_visible_fog", false))
+		var explored := is_world_pos_explored(m["world"] as Vector2)
+		var fog_ok := (not _fog_enabled) or always_fog or explored
+		var show_btn := cat_on and fog_ok
 		var btn: Button = m["btn"]
-		btn.visible = cat_on
+		btn.visible = show_btn
+		if show_btn and bool(m.get("dim_in_fog", false)) and _fog_enabled and not explored:
+			btn.modulate.a = 0.58
+		else:
+			btn.modulate.a = 1.0
 		var lbl = m["lbl"]
 		if lbl != null:
 			var min_z: float = float(m.get("min_label_zoom", 1.0))
-			(lbl as Label).visible = cat_on and (_zoom >= min_z)
+			var show_lbl := show_btn and (_zoom >= min_z) and (not _fog_enabled or explored or always_fog)
+			if bool(m.get("dim_in_fog", false)) and _fog_enabled and not explored:
+				show_lbl = false
+			(lbl as Label).visible = show_lbl
 	_update_vector_overlay()
 
 func _update_dynamic_positions() -> void:
@@ -902,25 +2101,31 @@ func _update_vector_overlay() -> void:
 		for bid in _broken_bridges:
 			if bool(_broken_bridges[bid]) and _bridge_markers.has(bid):
 				var item: Dictionary = _bridge_markers[bid]
-				var norm: Vector2 = item["norm"]
-				_vector_layer.broken_bridge_pts.append(norm * csz)
+				if (item["btn"] as Button).visible:
+					var norm: Vector2 = item["norm"]
+					_vector_layer.broken_bridge_pts.append(norm * csz)
 	_vector_layer.queue_redraw()
 
-# --- Eventos de entrada (Zoom, Pan, Waypoint, Teclado) -----------------------
+# --- Eventos de entrada (Zoom, Pan, Waypoint, Pinos, Teclado) ----------------
 
 func _open_map() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_root.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	Sfx.play("book_open", Vector3.INF, -4.0)
+	_refresh_shrine_tooltips()
+	_update_exploration_labels()
+	_rebuild_sidebar_list()
 	_apply_transform()
 
 func _close_map() -> void:
-	if _root != null:
-		_root.visible = false
-	Sfx.play("book_close", Vector3.INF, -4.0)
+	_set_pin_place_mode(false)
+	_release_text_focus()
+	_root.visible = false
 	_drag_candidate = false
 	_drag_active = false
+	if _fog_dirty_save and profile != null:
+		_fog_dirty_save = false
+		profile_changed.emit()
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -928,44 +2133,18 @@ func _on_fast_travel(pos: Vector2, settlement_name: String) -> void:
 	_close_map()
 	fast_travel_requested.emit(pos, settlement_name)
 
-## Teletransporta para o ponto do mapa sob a posição local informada.
-## Público para permitir teste sem depender do layout da UI.
-func request_teleport_at(local_vp_pos: Vector2) -> Vector2:
-	var world_pos := _local_vp_to_world(local_vp_pos)
-	_close_map()
-	teleport_requested.emit(world_pos)
-	return world_pos
+func _is_typing_in_line_edit() -> bool:
+	var fo := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	return fo is LineEdit
 
-## Há um botão de marcador visível sob o ponto global? Evita que o clique em
-## uma cidade/boss dispare também o teletransporte do fundo do mapa.
-func _over_marker(global_pos: Vector2) -> bool:
-	if _canvas == null:
-		return false
-	for child in _canvas.get_children():
-		if child is Button:
-			var button := child as Button
-			if button.visible and button.get_global_rect().has_point(global_pos):
-				return true
-	for item in _marker_items:
-		var label = item.get("lbl")
-		if label is Label and (label as Label).visible \
-				and (label as Label).get_global_rect().has_point(global_pos):
-			return true
-	return false
-
-func _add_territory_legend(vb: VBoxContainer) -> void:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 16)
-	for b in world_map.config.biomes:
-		var l := Label.new()
-		l.text = "■ " + b.display_name
-		l.add_theme_color_override("font_color", b.color_primary.lightened(0.18))
-		l.add_theme_font_size_override("font_size", 13)
-		row.add_child(l)
-	vb.add_child(row)
+func _release_text_focus() -> void:
+	var fo := get_viewport().gui_get_focus_owner() if get_viewport() != null else null
+	if fo is LineEdit:
+		(fo as Control).release_focus()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_typing_in_line_edit():
+		return
 	if event.is_action_pressed("map"):
 		if _root.visible:
 			_close_map()
@@ -973,7 +2152,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_open_map()
 		get_viewport().set_input_as_handled()
 	elif _root.visible and event.is_action_pressed("ui_cancel"):
-		_close_map()
+		if _pin_place_mode:
+			_set_pin_place_mode(false)
+		else:
+			_close_map()
 		get_viewport().set_input_as_handled()
 
 func _input(event: InputEvent) -> void:
@@ -983,7 +2165,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
+			if _is_typing_in_line_edit():
+				if ke.keycode == KEY_ESCAPE:
+					_release_text_focus()
+					get_viewport().set_input_as_handled()
+				return
 			match ke.keycode:
+				KEY_ESCAPE:
+					if _pin_place_mode:
+						_set_pin_place_mode(false)
+						get_viewport().set_input_as_handled()
+						return
 				KEY_EQUAL, KEY_PLUS, KEY_KP_ADD:
 					_zoom_at(_zoom * ZOOM_STEP, _base_size() * 0.5)
 					get_viewport().set_input_as_handled()
@@ -1012,6 +2204,8 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		var inside := vp_rect.has_point(mb.global_position)
+		if mb.pressed and inside:
+			_release_text_focus()
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed and inside:
 			_zoom_at(_zoom * ZOOM_STEP, mb.global_position - vp_rect.position)
 			get_viewport().set_input_as_handled()
@@ -1021,11 +2215,20 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed and inside:
-			_handle_right_click(mb.global_position - vp_rect.position)
+			if mb.shift_pressed:
+				_add_custom_pin(_local_vp_to_world(mb.global_position - vp_rect.position))
+			else:
+				_handle_right_click(mb.global_position - vp_rect.position)
 			get_viewport().set_input_as_handled()
 			return
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed and inside:
+				if _pin_place_mode:
+					_add_custom_pin(_local_vp_to_world(mb.global_position - vp_rect.position))
+					if not mb.shift_pressed:
+						_set_pin_place_mode(false)
+					get_viewport().set_input_as_handled()
+					return
 				_drag_candidate = true
 				_drag_active = false
 				_drag_press_pos = mb.global_position
@@ -1058,7 +2261,16 @@ func _input(event: InputEvent) -> void:
 func _handle_right_click(local_vp_pos: Vector2) -> void:
 	var csz := _base_size() * _zoom
 	var canvas_pt := local_vp_pos - _pan
-	# Se clicou perto do marcador atual, remove o marcador.
+	# Se clicou com botão direito em cima de um Pino Personalizado, remove o pino.
+	for pm in _pin_markers:
+		var pbtn: Button = pm["btn"]
+		if not pbtn.visible:
+			continue
+		var pnorm: Vector2 = pm["norm"]
+		if canvas_pt.distance_to(pnorm * csz) <= 16.0:
+			_remove_pin_by_id(String(pm.get("pin_id", "")))
+			return
+	# Se clicou perto do marcador de destino atual, remove o marcador.
 	if _has_waypoint:
 		var wp_pt := _world_to_norm(_waypoint_world) * csz
 		if canvas_pt.distance_to(wp_pt) <= 18.0:
@@ -1088,8 +2300,9 @@ func _update_hover_status(local_vp_pos: Vector2) -> void:
 		return
 	var wpos := _local_vp_to_world(local_vp_pos)
 	var bname := _biome_name_at(wpos.x, wpos.y)
+	var explored := is_world_pos_explored(wpos)
 	var h: float = world_map.get_height_fast(wpos.x, wpos.y)
-	var alt_txt := "Oceano" if h < 0.0 else ("Alt: %.0f m" % h)
+	var alt_txt := "Inexplorado" if (_fog_enabled and not explored) else ("Oceano" if h < 0.0 else ("Alt: %.0f m" % h))
 	var parts: PackedStringArray = [
 		"Território: %s" % bname,
 		"X: %.0f  Z: %.0f" % [wpos.x, wpos.y],
@@ -1118,6 +2331,22 @@ static func _format_dist(meters: float) -> String:
 	return "%.0f m" % meters
 
 func _process(delta: float) -> void:
+	# Revelação contínua da Névoa de Exploração (mesmo com o mapamundi fechado!).
+	if player != null and world_map != null:
+		_fog_check_timer -= delta
+		if _fog_check_timer <= 0.0:
+			_fog_check_timer = 0.35
+			var p2 := Vector2(player.global_position.x, player.global_position.z)
+			if p2.distance_squared_to(_last_fog_pos) >= 900.0: # >= 30 m
+				_last_fog_pos = p2
+				reveal_circle(p2, PLAYER_REVEAL_RADIUS, false)
+		if _fog_dirty_save:
+			_fog_save_timer += delta
+			if _fog_save_timer >= 15.0:
+				_fog_save_timer = 0.0
+				_fog_dirty_save = false
+				profile_changed.emit()
+
 	if _root == null or not _root.visible:
 		return
 	_anim_time += delta

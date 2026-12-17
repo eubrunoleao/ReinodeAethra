@@ -15,11 +15,15 @@ static func update_wind_actor(world_pos: Vector3) -> void:
 		if is_instance_valid(mat):
 			mat.set_shader_parameter("actor_pos", world_pos)
 
-## Registra um material adicional (ex.: estandartes de cidade) para responder ao vento global do clima.
-static func register_wind_material(mat: ShaderMaterial, base_str: float, base_spd: float, base_fl: float = 0.0) -> void:
+## Registra um material adicional (ex.: estandartes, relva 3D, juncos) para responder ao vento global do clima
+## e, opcionalmente, à dobra interativa ao redor do jogador/montaria.
+static func register_wind_material(mat: ShaderMaterial, base_str: float, base_spd: float,
+		base_fl: float = 0.0, enable_actor_bend: bool = false) -> void:
 	_all_wind_materials.append({
 		"mat": mat, "base_str": base_str, "base_spd": base_spd, "base_fl": base_fl,
 	})
+	if enable_actor_bend:
+		_wind_materials.append(mat)
 
 ## Ajusta globalmente a força/velocidade do vento em toda a vegetação e estandartes (usado pelo clima).
 static func set_global_wind_scale(strength_mult: float, speed_mult: float = 1.0) -> void:
