@@ -357,6 +357,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_modal()
 			get_viewport().set_input_as_handled()
 		return
+	for node in get_tree().get_nodes_in_group("modal_ui"):
+		if node != self and node.has_method("is_open") and bool(node.call("is_open")):
+			return
 	if ke.keycode == KEY_5:
 		_use_potion("vida")
 		get_viewport().set_input_as_handled()

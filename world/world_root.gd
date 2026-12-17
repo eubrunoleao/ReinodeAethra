@@ -679,7 +679,7 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [%s] pescar" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [P] pescar · [J] eventos" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon"), Settings.key_label(&"fish")]
@@ -897,6 +897,8 @@ func _build_world_systems() -> void:
 	world_events.profile_changed.connect(_save_profile)
 	world_events.event_started.connect(_on_world_event_started)
 	world_events.event_ended.connect(_on_world_event_ended)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_events.waypoint_requested.connect(map_overlay.set_waypoint)
 
 	# Pacote F: Pesca, Mineração e Forja & Ferreiro
 	world_professions = WorldProfessionsScript.new()
