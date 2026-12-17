@@ -15,6 +15,8 @@ signal profile_changed
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
+const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
+const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MINIMAP_SIZE := 172.0
@@ -555,6 +557,12 @@ func _build_icon_catalog() -> void:
 		var lake_r: float = float(world_map.lake.get("raio", 420.0))
 		_map_icons.append({"pos": lake_c, "kind": &"landmark", "name": "Ilha de Aethra", "color": Color(0.55, 0.96, 1.0)})
 		_map_icons.append({"pos": Vector2(lake_c.x - lake_r - 10.0, lake_c.y), "kind": &"landmark", "name": "Cais de Aethra", "color": Color(0.68, 0.90, 1.0)})
+	for dg in WORLD_INTERIORS.dungeons():
+		_map_icons.append({"pos": dg["pos"], "kind": &"landmark", "name": String(dg["nome"]), "color": dg["accent"] as Color})
+	for isl in WorldMap.ocean_islands():
+		_map_icons.append({"pos": isl["pos"], "kind": &"landmark", "name": String(isl["nome"]), "color": Color(0.52, 0.96, 1.0)})
+	for rn in WORLD_MONUMENTS.monumental_ruins():
+		_map_icons.append({"pos": rn["pos"], "kind": &"landmark", "name": String(rn["nome"]), "color": rn["color"] as Color})
 
 func _build_minimap() -> void:
 	var frame := PanelContainer.new()

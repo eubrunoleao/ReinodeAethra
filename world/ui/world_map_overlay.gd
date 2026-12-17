@@ -15,6 +15,9 @@ signal profile_changed
 
 const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
+const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
+const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
+const WATERWAYS := preload("res://world/core/waterways_builder.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
@@ -46,12 +49,6 @@ const PIN_PRESETS := [
 	{"icon": "🏕", "name": "Acampamento", "color": Color(0.55, 0.96, 0.62)},
 	{"icon": "⭐", "name": "Favorito",    "color": Color(0.50, 0.90, 1.0)},
 	{"icon": "⚠", "name": "Perigo",      "color": Color(1.0, 0.62, 0.24)},
-]
-
-const DUNGEON_CATALOG := [
-	{"id": "mina_eldros",      "nome": "Mina Profunda de Eldros", "pos": Vector2(1920.0, -2440.0), "boss": "Golem de Granito",   "lv": 15, "color": Color(1.0, 0.72, 0.34)},
-	{"id": "cripta_samodyr",   "nome": "Cripta Sombria",          "pos": Vector2(3220.0, -1280.0), "boss": "Carcereiro do Véu",  "lv": 19, "color": Color(0.82, 0.48, 1.0)},
-	{"id": "santuario_aethra", "nome": "Santuário Submerso",      "pos": Vector2(18.0, -140.0),    "boss": "Sentinela das Águas","lv": 12, "color": Color(0.38, 0.92, 1.0)},
 ]
 
 const FILTER_DEFS := [
@@ -1031,12 +1028,12 @@ func _populate_bosses_tab() -> void:
 		_add_action_row("☠ " + nome, "Nv %d" % lv, Color(1.0, 0.36, 0.44),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
 
-	_add_sidebar_section("⛩ MASMORRAS ENTRÁVEIS")
-	for dg in DUNGEON_CATALOG:
+	_add_sidebar_section("⛩ MASMORRAS ENTRÁVEIS (7)")
+	for dg in WORLD_INTERIORS.dungeons():
 		var nome := String(dg["nome"])
 		var pos: Vector2 = dg["pos"]
 		var lv := int(dg["lv"])
-		_add_action_row("⛩ " + nome, "Nv %d" % lv, dg["color"] as Color,
+		_add_action_row("⛩ " + nome, "Nv %d" % lv, dg["accent"] as Color,
 			_focus_and_mark.bind(pos, nome), Callable(), false)
 
 func _populate_realms_tab() -> void:
@@ -1210,12 +1207,36 @@ func _populate_search_results(query: String) -> void:
 		_add_action_row("☠ " + nome, "Chefe", Color(1.0, 0.36, 0.44),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
 		shown += 1
-	for dg in DUNGEON_CATALOG:
+	for dg in WORLD_INTERIORS.dungeons():
 		var nome := String(dg["nome"])
 		if nome.to_lower().find(query) == -1 and "masmorra".find(query) == -1:
 			continue
 		var pos: Vector2 = dg["pos"]
-		_add_action_row("⛩ " + nome, "Masmorra", dg["color"] as Color,
+		_add_action_row("⛩ " + nome, "Masmorra Nv %d" % int(dg["lv"]), dg["accent"] as Color,
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for isl in WorldMap.ocean_islands():
+		var nome := String(isl["nome"])
+		if nome.to_lower().find(query) == -1 and "ilha".find(query) == -1 and "atol".find(query) == -1 and "farol".find(query) == -1:
+			continue
+		var pos: Vector2 = isl["pos"]
+		_add_action_row("⚓ " + nome, "Ilha Oceânica", Color(0.55, 0.94, 1.0),
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for rn in WORLD_MONUMENTS.monumental_ruins():
+		var nome := String(rn["nome"])
+		if nome.to_lower().find(query) == -1 and "ruina".find(query) == -1 and "ruína".find(query) == -1:
+			continue
+		var pos: Vector2 = rn["pos"]
+		_add_action_row("🏛 " + nome, "Ruína Monumental", rn["color"] as Color,
+			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for wf in WATERWAYS.waterfall_spots():
+		var nome := String(wf["nome"])
+		if nome.to_lower().find(query) == -1 and "cachoeira".find(query) == -1:
+			continue
+		var pos: Vector2 = wf["pos"]
+		_add_action_row("💧 " + nome, "Cachoeira", Color(0.45, 0.88, 1.0),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
 		shown += 1
 	for tw in WORLD_POIS.ruin_towers():
@@ -1575,12 +1596,38 @@ func _add_landmark_markers() -> void:
 		"Porto Neutro & Estaleiro do Lago Central\nClique para marcar destino",
 		"⚓", Color(0.68, 0.90, 1.0), "landmarks", 12, 1.85)
 
-	# Masmorras entráveis (categoria própria "dungeons")
-	for dg in DUNGEON_CATALOG:
+	# 4 Ilhas Oceânicas (navegação de barco [B] — visíveis como pontos misteriosos no mar!)
+	for isl in WorldMap.ocean_islands():
+		var kind: StringName = isl["kind"]
+		var glyph := "⚓" if kind == &"shipwreck" else ("💎" if kind == &"atoll" else ("🗼" if kind == &"lighthouse" else "🌋"))
+		var icol := Color(1.0, 0.86, 0.44) if kind == &"shipwreck" else (
+			Color(0.42, 0.98, 0.90) if kind == &"atoll" else (
+			Color(1.0, 0.92, 0.56) if kind == &"lighthouse" else Color(1.0, 0.48, 0.22)))
+		var item := _add_poi_marker(
+			isl["pos"], String(isl["nome"]),
+			"Ilha Oceânica Explorável (Barco [B]) · Baú Raro!\nClique para marcar destino",
+			glyph, icol, "landmarks", 13, 1.25)
+		item["always_visible_fog"] = true
+		item["dim_in_fog"] = true
+
+	# 4 Ruínas Monumentais e 4 Cachoeiras 3D
+	for rn in WORLD_MONUMENTS.monumental_ruins():
+		_add_poi_marker(
+			rn["pos"], String(rn["nome"]),
+			"%s\nClique para marcar destino" % String(rn["desc"]),
+			"🏛", rn["color"] as Color, "landmarks", 12, 1.65)
+	for wf in WATERWAYS.waterfall_spots():
+		_add_poi_marker(
+			wf["pos"], String(wf["nome"]),
+			"Cachoeira Monumental 3D · Margem Viva\nClique para marcar destino",
+			"💧", Color(0.46, 0.90, 1.0), "landmarks", 11, 1.85)
+
+	# 7 Masmorras entráveis (1 em cada reino + Ilha Central — categoria própria "dungeons")
+	for dg in WORLD_INTERIORS.dungeons():
 		_add_poi_marker(
 			dg["pos"], String(dg["nome"]),
-			"Masmorra Entrável (Nív. %d) · Mini-Chefe: %s\nClique para marcar destino" % [int(dg["lv"]), String(dg["boss"])],
-			"⛩", dg["color"] as Color, "dungeons", 12, 1.65)
+			"Masmorra Entrável (Nív. %d) · Mini-Chefe: %s\nClique para marcar destino" % [int(dg["lv"]), String(dg["boss_name"])],
+			"⛩", dg["accent"] as Color, "dungeons", 12, 1.55)
 
 	# Santuários antigos (categoria própria "shrines" + viagem rápida ao clicar quando descobertos!)
 	for sh in WORLD_POIS.shrines():
