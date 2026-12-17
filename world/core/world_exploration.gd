@@ -10,6 +10,8 @@ extends Node3D
 signal status_message(text: String)
 signal profile_changed
 signal secrets_updated
+signal tower_synced(world_pos: Vector2, tower_name: String)
+signal shrine_discovered(shrine_id: String, world_pos: Vector2, shrine_name: String)
 
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
@@ -463,8 +465,9 @@ func _open_shrine_modal(shrine: Dictionary) -> void:
 		profile.add_xp(80)
 		profile.add_gold(40)
 		profile_changed.emit()
+		shrine_discovered.emit(sid, shrine["pos"] as Vector2, String(shrine["nome"]))
 		SpellVFX.sparkle_burst(self, player.global_position + Vector3(0.0, 1.4, 0.0), Color(0.55, 0.94, 1.0), 22, "star")
-		status_message.emit("✦ Santuário Descoberto: %s! (+80 XP · +40 Ouro · Viagem Rápida liberada!)" % String(shrine["nome"]))
+		status_message.emit("✦ Santuário Descoberto: %s! (+80 XP · +40 Ouro · Viagem Rápida liberada no mapa [M]!)" % String(shrine["nome"]))
 
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -606,8 +609,9 @@ func _sync_tower(tower: Dictionary) -> void:
 	profile.add_gold(35)
 	profile_changed.emit()
 	secrets_updated.emit()
+	tower_synced.emit(tower["pos"] as Vector2, String(tower["nome"]))
 	SpellVFX.sparkle_burst(self, player.global_position + Vector3(0.0, 1.8, 0.0), Color(1.0, 0.88, 0.36), 26, "star")
-	status_message.emit("🔭 Mirante sincronizado (%s)! +75 XP · Baús e Puzzles da região revelados no mapa (M)!" % String(tower["nome"]))
+	status_message.emit("🔭 Mirante sincronizado (%s)! +75 XP · Névoa dissipada e Baús/Puzzles revelados no mapa (M)!" % String(tower["nome"]))
 
 func _open_chest(c: Dictionary) -> void:
 	var cid := String(c["id"])
