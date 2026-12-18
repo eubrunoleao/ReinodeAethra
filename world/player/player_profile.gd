@@ -57,7 +57,20 @@ const SLOT_LABELS := {
 @export var minimap_rotate: bool = false
 @export var house_data: Dictionary = {}
 @export var house_stash: Array = []
+@export var house_weapon_rack: Array = []
 @export var defeated_bosses: Array = []
+@export var reputation: Dictionary = {
+	"humano": 0, "elfo": 0, "anao": 0, "orc": 0, "sombrio": 0, "draconiano": 0,
+}
+@export var active_title: String = ""
+
+const REPUTATION_TIERS := [
+	{"tier": 0, "min": 0,   "rank": "Forasteiro", "discount": 0.00, "color": Color(0.68, 0.72, 0.78)},
+	{"tier": 1, "min": 100, "rank": "Conhecido",  "discount": 0.05, "color": Color(0.56, 0.90, 0.64)},
+	{"tier": 2, "min": 250, "rank": "Aliado",     "discount": 0.12, "color": Color(0.45, 0.84, 1.00)},
+	{"tier": 3, "min": 500, "rank": "Campeão",    "discount": 0.20, "color": Color(0.84, 0.56, 1.00)},
+	{"tier": 4, "min": 900, "rank": "Lenda",      "discount": 0.28, "color": Color(1.00, 0.86, 0.36)},
+]
 
 func _init() -> void:
 	for slot in SLOT_IDS:
@@ -154,6 +167,50 @@ func has_theme(theme_key: String) -> bool:
 func unlock_theme(theme_key: String) -> void:
 	if not unlocked_themes.has(theme_key):
 		unlocked_themes.append(theme_key)
+
+# --- Reputação por Reino (6 Facções de Aethra) -------------------------------
+
+func reputation_of(realm_id: String) -> int:
+	var k := realm_id.strip_edges().to_lower()
+	return int(reputation.get(k, 0))
+
+func reputation_rank_info(realm_id: String) -> Dictionary:
+	var val := reputation_of(realm_id)
+	var cur: Dictionary = REPUTATION_TIERS[0]
+	var next_min := -1
+	for i in REPUTATION_TIERS.size():
+		var t: Dictionary = REPUTATION_TIERS[i]
+		if val >= int(t["min"]):
+			cur = t
+			next_min = int((REPUTATION_TIERS[i + 1] as Dictionary)["min"]) if i + 1 < REPUTATION_TIERS.size() else -1
+	return {
+		"points": val,
+		"tier": int(cur["tier"]),
+		"rank": String(cur["rank"]),
+		"discount": float(cur["discount"]),
+		"color": cur["color"] as Color,
+		"min": int(cur["min"]),
+		"next_min": next_min,
+	}
+
+func reputation_discount(realm_id: String) -> float:
+	return float(reputation_rank_info(realm_id)["discount"])
+
+func add_reputation(realm_id: String, amount: int) -> Dictionary:
+	var k := realm_id.strip_edges().to_lower()
+	if not reputation.has(k) or amount == 0:
+		return {"promoted": false, "old_rank": "", "new_rank": "", "total": reputation_of(k)}
+	var old_info := reputation_rank_info(k)
+	reputation[k] = maxi(int(reputation[k]) + amount, 0)
+	var new_info := reputation_rank_info(k)
+	var promoted := int(new_info["tier"]) > int(old_info["tier"])
+	return {
+		"promoted": promoted,
+		"old_rank": String(old_info["rank"]),
+		"new_rank": String(new_info["rank"]),
+		"tier": int(new_info["tier"]),
+		"total": int(reputation[k]),
+	}
 
 # --- Classe e subclasse ------------------------------------------------------
 

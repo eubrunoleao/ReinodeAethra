@@ -18,6 +18,8 @@ signal damage_dealt(target: Node, amount: float, element: String, critical: bool
 signal healed(amount: float)
 signal combo_advanced(index: int)
 
+const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
+
 @export var weapon_id := "espada"
 @export var mana_regen := 5.0
 @export var combo_reset_time := 1.2
@@ -32,6 +34,7 @@ var _cooldowns: Dictionary = {}
 var _combo_index := 0
 var _combo_timer := 0.0
 var _attack_lock := 0.0
+var _applying_enchant_proc := false
 
 func _ready() -> void:
 	weapon_id = CombatData.resolve_weapon_id(weapon_id)
@@ -192,10 +195,20 @@ func use_basic_attack(aim_dir: Vector3) -> bool:
 func _combo_ability(entry: Dictionary) -> Dictionary:
 	var projectile := bool(entry.get("projetil", false))
 	var weapon_def := weapon()
+	var elem := str(entry.get("elemento", "fisico"))
+	var vfx_col := CombatData.element_color(elem)
+	var ench := _active_enchant()
+	if ench != "":
+		elem = ench
+		match ench:
+			"fogo":    vfx_col = Color(1.0, 0.44, 0.14)
+			"gelo":    vfx_col = Color(0.36, 0.88, 1.0)
+			"raio":    vfx_col = Color(1.0, 0.92, 0.30)
+			"sombrio": vfx_col = Color(0.76, 0.34, 1.0)
 	return {
 		"nome": "Combo de %s" % str(weapon_def.get("nome", weapon_id)),
 		"tipo": "ataque",
-		"elemento": str(entry.get("elemento", "fisico")),
+		"elemento": elem,
 		"forma": "projetil" if projectile else "cone",
 		"dano": float(entry.get("dano", 1.0)),
 		"golpes": int(entry.get("golpes", 1)),
@@ -205,12 +218,18 @@ func _combo_ability(entry: Dictionary) -> Dictionary:
 		"status": entry.get("status", []),
 		"vfx": {
 			"runa": "ring",
-			"cor": CombatData.element_color(str(entry.get("elemento", "fisico"))),
+			"cor": vfx_col,
 			"brilho": "spark",
-			"tamanho": 0.9,
+			"tamanho": 0.95 if ench != "" else 0.9,
 		},
 		"projetil": {"velocidade": 32.0, "vida": 1.0, "raio": 0.25},
 	}
+
+func _active_enchant() -> String:
+	if profile == null:
+		return ""
+	var mods := profile.weapon_combat_mods_for(weapon_id)
+	return String(mods.get("encantamento", ""))
 
 func _spawn_cast(ability: Dictionary, aim_dir: Vector3) -> void:
 	var cast := AbilityCast.new()
@@ -270,6 +289,50 @@ func on_damage_dealt(target: Node, amount: float, element: String, critical: boo
 	steal += CombatCalculator.passive_value(weapon(), "roubo_de_vida", 0.0)
 	if steal > 0.0:
 		heal(amount * steal / 100.0)
+	if not _applying_enchant_proc and amount > 0.0 and target != null and is_instance_valid(target):
+		_trigger_enchant_proc(target, amount)
+
+func _trigger_enchant_proc(target: Node, amount: float) -> void:
+	var ench := _active_enchant()
+	if ench == "":
+		return
+	_applying_enchant_proc = true
+	var tpos := (target as Node3D).global_position + Vector3(0.0, 1.1, 0.0) if target is Node3D else global_position
+	var vfx_parent: Node = get_tree().current_scene if get_tree().current_scene != null else get_parent()
+	match ench:
+		"fogo":
+			if target.has_method("take_damage"):
+				target.call("take_damage", {"dano": maxf(amount * 0.14, 3.0), "elemento": "fogo", "origem": _owner_actor()})
+			if vfx_parent != null:
+				SpellVFX.sparkle_burst(vfx_parent, tpos, Color(1.0, 0.44, 0.12), 8, "spark")
+		"gelo":
+			if target.has_method("take_damage"):
+				target.call("take_damage", {"dano": maxf(amount * 0.08, 2.0), "elemento": "gelo", "origem": _owner_actor()})
+			var tf = target.get("fighter")
+			if tf != null and tf.has_method("apply_status"):
+				tf.call("apply_status", "congelado", 2.8, 0.35)
+			if vfx_parent != null:
+				SpellVFX.sparkle_burst(vfx_parent, tpos, Color(0.38, 0.88, 1.0), 8, "star")
+		"raio":
+			if target.has_method("take_damage"):
+				target.call("take_damage", {"dano": maxf(amount * 0.16, 4.0), "elemento": "raio", "origem": _owner_actor()})
+			if vfx_parent != null:
+				SpellVFX.sparkle_burst(vfx_parent, tpos, Color(1.0, 0.92, 0.30), 10, "spark")
+			# Raio em cadeia para até 2 inimigos próximos (6,5 m)
+			var chained := 0
+			for node in get_tree().get_nodes_in_group("world_monster"):
+				if chained >= 2 or node == target or not (node is Node3D) or not is_instance_valid(node):
+					continue
+				if (node as Node3D).global_position.distance_to(tpos) <= 6.5 and node.has_method("take_damage"):
+					node.call("take_damage", {"dano": maxf(amount * 0.12, 3.0), "elemento": "raio", "origem": _owner_actor()})
+					if vfx_parent != null:
+						SpellVFX.sparkle_burst(vfx_parent, (node as Node3D).global_position + Vector3(0.0, 1.0, 0.0), Color(1.0, 0.92, 0.30), 6, "spark")
+					chained += 1
+		"sombrio":
+			heal(maxf(amount * 0.08, 2.0))
+			if vfx_parent != null:
+				SpellVFX.sparkle_burst(vfx_parent, tpos, Color(0.76, 0.36, 1.0), 8, "star")
+	_applying_enchant_proc = false
 
 ## Move o ator dono à frente, respeitando paredes e chão.
 func move_by(direction: Vector3, distance: float) -> void:

@@ -12,9 +12,10 @@ signal profile_changed
 signal waypoint_requested(world_pos: Vector2, label_name: String)
 
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
+const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
-const EVENT_CYCLE: Array[StringName] = [&"meteoro", &"caravana_emboscada", &"mercador_errante", &"incursao", &"erupcao", &"emboscada"]
+const EVENT_CYCLE: Array[StringName] = [&"meteoro", &"caravana_emboscada", &"mercador_errante", &"incursao", &"erupcao", &"emboscada", &"cerco_portao"]
 
 const ROAD_EVENT_SPOTS := [
 	{"nome": "Estrada Real (Campos de Asmeridios)", "pos": Vector2(-2820, 780),  "lv": 5},
@@ -186,7 +187,7 @@ func _build_hud() -> void:
 	active_row.add_child(_selector_stop_btn)
 
 	svb.add_child(AETHRA_THEME.divider())
-	var sub := AETHRA_THEME.dim("Escolha um evento para iniciar na sua região (clique ou teclas 1–6):", 11)
+	var sub := AETHRA_THEME.dim("Escolha um evento para iniciar na sua região (clique ou teclas 1–7):", 11)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	svb.add_child(sub)
 
@@ -196,6 +197,7 @@ func _build_hud() -> void:
 	_add_trader_btn(svb, "[4] 🔥 Incursão de Guerra — Pira de saqueadores + Campeão", Color(1.0, 0.44, 0.36), _launch_from_panel.bind(&"incursao"))
 	_add_trader_btn(svb, "[5] 🌋 Erupção do Vulcão de Ragnar — Meteoros + Cristal de Magma", Color(1.0, 0.48, 0.16), _launch_from_panel.bind(&"erupcao"))
 	_add_trader_btn(svb, "[6] 🌉 Emboscada em Ponte — Defenda uma ponte destrutível", Color(0.95, 0.80, 0.46), _launch_from_panel.bind(&"emboscada"))
+	_add_trader_btn(svb, "[7] 🏰 Cerco ao Portão de Fronteira — Defenda a fronteira (+150 Rep)", Color(0.96, 0.56, 0.86), _launch_from_panel.bind(&"cerco_portao"))
 
 	svb.add_child(AETHRA_THEME.divider())
 	var sclose := Button.new()
@@ -328,6 +330,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_launch_from_panel(&"erupcao")
 			KEY_6, KEY_KP_6:
 				_launch_from_panel(&"emboscada")
+			KEY_7, KEY_KP_7:
+				_launch_from_panel(&"cerco_portao")
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -382,6 +386,8 @@ func start_event(kind: StringName) -> void:
 			_start_caravan_ambush()
 		&"mercador_errante":
 			_start_wandering_trader()
+		&"cerco_portao":
+			_start_border_gate_siege()
 		_:
 			_start_shooting_star()
 
@@ -667,12 +673,12 @@ func _process(delta: float) -> void:
 		if pa != null:
 			WorldCaravans._ensure_anim(pa, "UAL1/Sitting_Idle", 0.92)
 
-	# 2. Spawna os monstros de incursão/emboscada quando o jogador chega dentro de 220 m (colisão ativa!).
-	if (kind == &"incursao" or kind == &"emboscada" or kind == &"caravana_emboscada") and not bool(_active.get("spawned_mobs", false)):
+	# 2. Spawna os monstros de incursão/emboscada/cerco quando o jogador chega dentro de 210 m (colisão ativa!).
+	if (kind == &"incursao" or kind == &"emboscada" or kind == &"caravana_emboscada" or kind == &"cerco_portao") and not bool(_active.get("spawned_mobs", false)):
 		if dist < 210.0:
 			_spawn_event_monsters()
 
-	# 3. Checa vitória em incursão/emboscada (todos os monstros derrotados) e dano periódico na ponte.
+	# 3. Checa vitória em incursão/emboscada/cerco (todos os monstros derrotados) e ondas de cerco.
 	if bool(_active.get("spawned_mobs", false)):
 		var alive := 0
 		for m in _monsters:
@@ -681,6 +687,11 @@ func _process(delta: float) -> void:
 				if mf == null or not bool(mf.get("dead")):
 					alive += 1
 		if alive == 0:
+			if kind == &"cerco_portao" and int(_active.get("wave", 1)) < 2:
+				_active["wave"] = 2
+				status_message.emit("🏰 ONDA 2 DO CERCO! O Comandante de Cerco avançou sobre o %s!" % String(_active.get("gate_name", "Portão")))
+				_spawn_siege_wave_2()
+				return
 			_grant_combat_event_victory()
 			return
 		if kind == &"emboscada":
@@ -807,13 +818,21 @@ func _collect_event_objective() -> void:
 
 func _grant_combat_event_victory() -> void:
 	var kind: StringName = _active["kind"]
-	var gold_r := 260 if kind == &"incursao" else 240
-	var xp_r := 150
+	var gold_r := 340 if kind == &"cerco_portao" else (260 if kind == &"incursao" else 240)
+	var xp_r := 220 if kind == &"cerco_portao" else 150
 	var drop_txt := ""
 	if profile != null:
 		profile.add_gold(gold_r)
 		profile.add_xp(xp_r)
-		if kind == &"caravana_emboscada":
+		if kind == &"cerco_portao":
+			profile.add_material("ferro", 3)
+			profile.add_material("cristal", 2)
+			var ra := String(_active.get("raca_a", "humano"))
+			var rb := String(_active.get("raca_b", "elfo"))
+			get_tree().call_group("reputation_sys", "grant_reputation", ra, 150, "Cerco de Fronteira")
+			if rb != "" and rb != ra:
+				get_tree().call_group("reputation_sys", "grant_reputation", rb, 150, "Cerco de Fronteira")
+		elif kind == &"caravana_emboscada":
 			profile.add_material("tecido", 3)
 			profile.add_potion("vida", 2)
 		else:
@@ -826,8 +845,88 @@ func _grant_combat_event_victory() -> void:
 			var def := ItemCatalog.definition(item_id)
 			drop_txt = " · Item: " + (def.nome if def != null else item_id)
 	profile_changed.emit()
-	var prefix := "Ponte salva!" if kind == &"emboscada" else ("Caravana salva!" if kind == &"caravana_emboscada" else "Bando de Guerra derrotado!")
+	var prefix := "🏰 Portão defendido (+150 Rep nos 2 reinos)!" if kind == &"cerco_portao" else ("Ponte salva!" if kind == &"emboscada" else ("Caravana salva!" if kind == &"caravana_emboscada" else "Bando de Guerra derrotado!"))
 	_clear_active_event("%s +%d Ouro · +%d XP%s" % [prefix, gold_r, xp_r, drop_txt])
+
+func _start_border_gate_siege() -> void:
+	var gates := WORLD_MONUMENTS.border_gates()
+	if gates.is_empty():
+		_start_warband_raid()
+		return
+	var gate: Dictionary = _pick_spot(gates)
+	var pos2: Vector2 = gate["pos"] as Vector2
+	var gh := world_map.get_height(pos2.x, pos2.y)
+	var gname := String(gate["nome"])
+	var ra := String(gate.get("raca_a", &"humano"))
+	var rb := String(gate.get("raca_b", &"elfo"))
+	_active = {
+		"kind": &"cerco_portao",
+		"title": "Cerco ao %s" % gname,
+		"gate_name": gname,
+		"raca_a": ra,
+		"raca_b": rb,
+		"pos": pos2,
+		"pos3": Vector3(pos2.x, gh, pos2.y),
+		"collectible": false,
+		"spawned_mobs": false,
+		"wave": 1,
+		"lv": 12,
+		"color": Color(0.96, 0.42, 0.82),
+	}
+	_remaining_time = 270.0
+
+	_event_node = Node3D.new()
+	_event_node.name = "EventoCercoPortao"
+	_event_node.position = Vector3(pos2.x, gh, pos2.y)
+	add_child(_event_node)
+
+	# Braseiros de cerco, barricadas de estacas e sinalizador de alerta carmesim
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color("#5a3b20"); wood_mat.roughness = 0.90
+	var fire_mat := StandardMaterial3D.new()
+	fire_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire_mat.albedo_color = Color(1.0, 0.36, 0.14)
+	fire_mat.emission_enabled = true; fire_mat.emission = Color(1.0, 0.32, 0.08); fire_mat.emission_energy_multiplier = 3.2
+	for sx in [-5.8, 5.8]:
+		var braz := MeshInstance3D.new()
+		var bm := CylinderMesh.new(); bm.top_radius = 0.55; bm.bottom_radius = 0.38; bm.height = 1.6; bm.radial_segments = 8
+		braz.mesh = bm; braz.material_override = wood_mat; braz.position = Vector3(sx, 0.8, 0.0)
+		_event_node.add_child(braz)
+		var fl := MeshInstance3D.new()
+		var fm := SphereMesh.new(); fm.radius = 0.48; fm.height = 0.85; fm.radial_segments = 7; fm.rings = 5
+		fl.mesh = fm; fl.material_override = fire_mat; fl.position = Vector3(sx, 1.85, 0.0)
+		_event_node.add_child(fl)
+
+	_add_sky_beacon(_event_node, Color(0.96, 0.34, 0.68, 0.34), 195.0, 2.5)
+	_add_event_light(_event_node, Color(1.0, 0.42, 0.24), 3.4, 38.0)
+	_add_event_label(_event_node, "🏰 CERCO AO %s — Defenda a Fronteira!" % gname.to_upper(), Color(1.0, 0.72, 0.88), 4.2)
+	_announce_event("Hordas sitiaram o %s! Defenda o portão em 2 ondas para ganhar +150 Reputação nos dois reinos!" % gname)
+
+func _spawn_siege_wave_2() -> void:
+	if _event_node == null or not is_instance_valid(_event_node):
+		return
+	_monsters.clear()
+	var center: Vector2 = _active["pos"] as Vector2
+	var lv: int = int(_active.get("lv", 12)) + 2
+	for i in 4:
+		var is_cmd := i == 3
+		var ang := TAU * float(i) / 4.0 + 0.5
+		var rad := 7.5 if is_cmd else 9.2
+		var mx := center.x + cos(ang) * rad
+		var mz := center.y + sin(ang) * rad
+		var my := world_map.get_height(mx, mz) + 1.2
+		var mob := WorldMonsterScript.new()
+		var sp := "Puglin" if (is_cmd or i % 2 == 0) else "Imp"
+		var mname := "Comandante de Cerco" if is_cmd else "Invasor de Elite"
+		mob.setup_monster(sp, mname, 3 if is_cmd else 2, lv + (4 if is_cmd else 1),
+			world_map, 155 if is_cmd else 56, 1.62 if is_cmd else 1.15)
+		if is_cmd:
+			mob.is_boss_tier = true
+			mob.boss_title = "Comandante do Cerco de Fronteira"
+		mob.respawn_time = 9999.0
+		mob.position = Vector3(mx, my, mz) - _event_node.position
+		_event_node.add_child(mob)
+		_monsters.append(mob)
 
 func _announce_event(msg: String) -> void:
 	event_started.emit(_active.duplicate())

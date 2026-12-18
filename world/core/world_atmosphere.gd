@@ -16,8 +16,11 @@ signal thunder_struck(intensity: float)
 @export var time_of_day := 0.37
 
 const WEATHER_ORDER: Array[StringName] = [&"limpo", &"nublado", &"nevoa", &"chuva", &"tempestade"]
-## Fator noturno global [0..1] acessível em O(1) por NPCs e fauna.
+## Fator noturno global [0..1] e clima atual acessíveis em O(1) por NPCs e fauna.
 static var global_night_factor: float = 0.0
+static var global_weather_id: StringName = &"limpo"
+static var global_is_raining: bool = false
+static var global_time_of_day: float = 0.37
 
 ## Parâmetros climáticos por estado: nuvens extras, multiplicador de neblina, escurecimento,
 ## chuva/precipitação, vento (força e velocidade) e intensidade de tempestade.
@@ -227,6 +230,7 @@ func _process(delta: float) -> void:
 	_clock_time += delta
 	if cycle_enabled and day_duration_seconds > 1.0:
 		time_of_day = fmod(time_of_day + delta / day_duration_seconds, 1.0)
+	global_time_of_day = time_of_day
 
 	var tp := target.global_position
 	_particles.global_position = tp + Vector3(0.0, 6.0, 0.0)
@@ -274,6 +278,8 @@ func set_weather(new_weather: StringName) -> void:
 		return
 	var changed := new_weather != _weather_id
 	_weather_id = new_weather
+	global_weather_id = new_weather
+	global_is_raining = (new_weather == &"chuva" or new_weather == &"tempestade")
 	_weather_timer = _rng.randf_range(95.0, 190.0)
 	_configure_weather_particles()
 	if changed:

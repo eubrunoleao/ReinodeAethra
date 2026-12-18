@@ -27,6 +27,11 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		var sdata := s_item as ItemData
 		if sdata != null:
 			stash_dicts.append(sdata.to_dict())
+	var rack_dicts: Array = []
+	for r_item in profile.house_weapon_rack:
+		var rdata := r_item as ItemData
+		if rdata != null:
+			rack_dicts.append(rdata.to_dict())
 	return {
 		"player_name": profile.player_name,
 		"race_id": profile.race_id,
@@ -57,7 +62,10 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"minimap_rotate": profile.minimap_rotate,
 		"house_data": profile.house_data.duplicate(true),
 		"house_stash": stash_dicts,
+		"house_weapon_rack": rack_dicts,
 		"defeated_bosses": profile.defeated_bosses.duplicate(),
+		"reputation": profile.reputation.duplicate(true),
+		"active_title": profile.active_title,
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -161,11 +169,26 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 				var inst := ItemData.from_dict(entry as Dictionary)
 				if inst != null:
 					profile.house_stash.append(inst)
+	profile.house_weapon_rack = []
+	var saved_rack = data.get("house_weapon_rack", [])
+	if saved_rack is Array:
+		for entry in saved_rack:
+			if entry is Dictionary:
+				var rinst := ItemData.from_dict(entry as Dictionary)
+				if rinst != null:
+					profile.house_weapon_rack.append(rinst)
 	profile.defeated_bosses = []
 	for bid in data.get("defeated_bosses", []):
 		var bs := str(bid)
 		if bs != "" and not profile.defeated_bosses.has(bs):
 			profile.defeated_bosses.append(bs)
+	var default_rep := {"humano": 0, "elfo": 0, "anao": 0, "orc": 0, "sombrio": 0, "draconiano": 0}
+	var saved_rep = data.get("reputation", {})
+	if saved_rep is Dictionary:
+		for rk in default_rep:
+			default_rep[rk] = maxi(int((saved_rep as Dictionary).get(rk, 0)), 0)
+	profile.reputation = default_rep
+	profile.active_title = str(data.get("active_title", ""))
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

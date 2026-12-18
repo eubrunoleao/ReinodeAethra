@@ -46,6 +46,15 @@ const REGIONAL_ITEMS := {
 	&"draconiano": [{"id": "espada_lendaria", "price": 560}, {"id": "livro_lendaria_04", "price": 620}],
 }
 
+const FACTION_CHAMPION_ITEMS := {
+	&"humano":     {"id": "espada_lendaria",   "nome": "Lâmina Real de Asmeridios", "price": 460},
+	&"elfo":       {"id": "arco_lendaria",     "nome": "Arco de Yggdrasil",         "price": 470},
+	&"anao":       {"id": "martelo_lendaria",  "nome": "Martelo Forja-Runa",        "price": 480},
+	&"orc":        {"id": "foice_lendaria",    "nome": "Foice do Clã do Brejo",     "price": 460},
+	&"sombrio":    {"id": "adagas_lendaria",   "nome": "Adagas do Véu Eterno",      "price": 490},
+	&"draconiano": {"id": "tridente_lendaria", "nome": "Lança-Chama de Ragnar",     "price": 520},
+}
+
 var world_map: WorldMap
 var player: Node3D
 var profile: PlayerProfile
@@ -86,6 +95,9 @@ func is_open() -> bool:
 
 ## Chamado automaticamente quando qualquer WorldMonster é derrotado!
 func on_monster_defeated(monster_name: String, biome_id: StringName, ancient_id: String) -> void:
+	if profile != null and biome_id != &"":
+		var rep_gain := 65 if ancient_id != "" else 10
+		get_tree().call_group("reputation_sys", "grant_reputation", String(biome_id), rep_gain, "")
 	if _active_bounty.is_empty():
 		return
 	var kind := String(_active_bounty.get("kind", ""))
@@ -121,6 +133,10 @@ func _complete_bounty() -> void:
 		profile.add_gold(gold_r)
 		profile.add_xp(xp_r)
 		profile.add_material(mat_id, mat_q)
+		var b_biome := String(b.get("biome", "humano"))
+		if b_biome == "":
+			b_biome = "humano"
+		get_tree().call_group("reputation_sys", "grant_reputation", b_biome, 80, "Caçada Concluída")
 		if String(b.get("kind", "")) == "boss":
 			var reward := RewardService.grant("evento", profile)
 			var granted: Array = reward.get("concedidos", [])
@@ -459,67 +475,87 @@ func _refresh_modal() -> void:
 		return
 
 	var m_name := String(_near_merchant.get("nome", "Capital"))
+	var m_raca := String(_near_merchant.get("raca", &"humano"))
+	var rinfo := profile.reputation_rank_info(m_raca)
+	var disc_pct := int(round(float(rinfo["discount"]) * 100.0))
 	_modal_title.text = "💰 Mercador Real · %s" % m_name
-	_modal_sub.text = "Seu Ouro: %d  ·  Poções: %d Vida / %d Mana  ·  Peixes: %d (%d Raro)" % [
-		profile.gold, profile.potion_count("vida"), profile.potion_count("mana"),
-		profile.material_count("peixe"), profile.material_count("peixe_raro")]
+	_modal_sub.text = "Ouro: %d  ·  Reputação: %s (-%d%%)  ·  Poções: %d/%d  ·  [Y] Facções" % [
+		profile.gold, String(rinfo["rank"]), disc_pct, profile.potion_count("vida"), profile.potion_count("mana")]
 
 	if _modal_mode == "shop_style":
 		_populate_cosmetics()
 	else:
 		_populate_shop_items()
 
+func _disc_price(base_price: int, realm_id: String) -> int:
+	if profile == null:
+		return base_price
+	var d := profile.reputation_discount(realm_id)
+	return maxi(int(round(float(base_price) * (1.0 - d))), 1)
+
 func _populate_shop_items() -> void:
-	_add_row_btn("🧪 Comprar Poção de Vida (40 Ouro)  [atalho 5]", profile.gold >= 40, Color(0.45, 0.96, 0.62), func():
-		if profile.spend_gold(40):
+	var raca: StringName = _near_merchant.get("raca", &"humano")
+	var rstr := String(raca)
+	var p_hp := _disc_price(40, rstr)
+	var p_mp := _disc_price(35, rstr)
+	var p_wd := _disc_price(55, rstr)
+	var p_st := _disc_price(55, rstr)
+	var p_cl := _disc_price(60, rstr)
+	var p_fe := _disc_price(75, rstr)
+
+	_add_row_btn("🧪 Comprar Poção de Vida (%d Ouro)  [atalho 5]" % p_hp, profile.gold >= p_hp, Color(0.45, 0.96, 0.62), func():
+		if profile.spend_gold(p_hp):
 			profile.add_potion("vida", 1)
 			profile_changed.emit()
 			status_message.emit("Comprou Poção de Vida! Use com a tecla [5].")
 			_refresh_modal()
 	)
-	_add_row_btn("🔮 Comprar Poção de Mana (35 Ouro)  [atalho 6]", profile.gold >= 35, Color(0.50, 0.80, 1.0), func():
-		if profile.spend_gold(35):
+	_add_row_btn("🔮 Comprar Poção de Mana (%d Ouro)  [atalho 6]" % p_mp, profile.gold >= p_mp, Color(0.50, 0.80, 1.0), func():
+		if profile.spend_gold(p_mp):
 			profile.add_potion("mana", 1)
 			profile_changed.emit()
 			status_message.emit("Comprou Poção de Mana! Use com a tecla [6].")
 			_refresh_modal()
 	)
 
-	# Pacotes de materiais de construção (Madeira, Pedra, Tecido e Ferro) para quem quiser acelerar a obra!
-	_add_row_btn("🪵 Comprar +5 Madeira (55 Ouro) — Você tem: %d" % profile.material_count("madeira"), profile.gold >= 55, Color(0.92, 0.76, 0.48), func():
-		if profile.spend_gold(55):
+	# Pacotes de materiais de construção (Madeira, Pedra, Tecido e Ferro) com desconto de reputação!
+	_add_row_btn("🪵 Comprar +5 Madeira (%d Ouro) — Você tem: %d" % [p_wd, profile.material_count("madeira")], profile.gold >= p_wd, Color(0.92, 0.76, 0.48), func():
+		if profile.spend_gold(p_wd):
 			profile.add_material("madeira", 5)
+			get_tree().call_group("reputation_sys", "grant_reputation", rstr, 8, "")
 			profile_changed.emit()
 			status_message.emit("Comprou +5 Madeira para sua construção!")
 			_refresh_modal()
 	)
-	_add_row_btn("🪨 Comprar +5 Pedra (55 Ouro) — Você tem: %d" % profile.material_count("pedra"), profile.gold >= 55, Color(0.82, 0.88, 0.96), func():
-		if profile.spend_gold(55):
+	_add_row_btn("🪨 Comprar +5 Pedra (%d Ouro) — Você tem: %d" % [p_st, profile.material_count("pedra")], profile.gold >= p_st, Color(0.82, 0.88, 0.96), func():
+		if profile.spend_gold(p_st):
 			profile.add_material("pedra", 5)
+			get_tree().call_group("reputation_sys", "grant_reputation", rstr, 8, "")
 			profile_changed.emit()
 			status_message.emit("Comprou +5 Pedra para sua construção!")
 			_refresh_modal()
 	)
-	_add_row_btn("🧵 Comprar +3 Tecido (60 Ouro) — Você tem: %d" % profile.material_count("tecido"), profile.gold >= 60, Color(0.88, 0.72, 1.0), func():
-		if profile.spend_gold(60):
+	_add_row_btn("🧵 Comprar +3 Tecido (%d Ouro) — Você tem: %d" % [p_cl, profile.material_count("tecido")], profile.gold >= p_cl, Color(0.88, 0.72, 1.0), func():
+		if profile.spend_gold(p_cl):
 			profile.add_material("tecido", 3)
+			get_tree().call_group("reputation_sys", "grant_reputation", rstr, 8, "")
 			profile_changed.emit()
 			status_message.emit("Comprou +3 Tecido!")
 			_refresh_modal()
 	)
-	_add_row_btn("🔩 Comprar +3 Ferro (75 Ouro) — Você tem: %d" % profile.material_count("ferro"), profile.gold >= 75, Color(0.74, 0.86, 0.98), func():
-		if profile.spend_gold(75):
+	_add_row_btn("🔩 Comprar +3 Ferro (%d Ouro) — Você tem: %d" % [p_fe, profile.material_count("ferro")], profile.gold >= p_fe, Color(0.74, 0.86, 0.98), func():
+		if profile.spend_gold(p_fe):
 			profile.add_material("ferro", 3)
+			get_tree().call_group("reputation_sys", "grant_reputation", rstr, 8, "")
 			profile_changed.emit()
 			status_message.emit("Comprou +3 Ferro!")
 			_refresh_modal()
 	)
 
-	var raca: StringName = _near_merchant.get("raca", &"humano")
 	var stock: Array = REGIONAL_ITEMS.get(raca, REGIONAL_ITEMS[&"humano"])
 	for entry in stock:
 		var item_id := String(entry["id"])
-		var price := int(entry["price"])
+		var price := _disc_price(int(entry["price"]), rstr)
 		var def := ItemCatalog.definition(item_id)
 		if def == null:
 			continue
@@ -531,10 +567,38 @@ func _populate_shop_items() -> void:
 				status_message.emit("Mochila cheia! Abra o Inventário [I] para liberar espaço.")
 				return
 			profile.spend_gold(price)
+			get_tree().call_group("reputation_sys", "grant_reputation", rstr, 15, "")
 			profile_changed.emit()
 			status_message.emit("Comprou %s! Veja na mochila [I]." % def.nome)
 			_refresh_modal()
 		)
+
+	# Relíquia exclusiva da facção (desbloqueada em Reputação Campeão = 500 pts!)
+	if FACTION_CHAMPION_ITEMS.has(raca):
+		var fdef: Dictionary = FACTION_CHAMPION_ITEMS[raca]
+		var fid := String(fdef["id"])
+		var fprice := _disc_price(int(fdef["price"]), rstr)
+		var ftitle := String(fdef["nome"])
+		var rtier := int(profile.reputation_rank_info(rstr)["tier"])
+		if rtier >= 3:
+			_add_row_btn("👑 [Campeão] %s — %d Ouro" % [ftitle, fprice], profile.gold >= fprice, Color(0.92, 0.62, 1.0), func():
+				if profile.gold < fprice:
+					return
+				var finst := ItemCatalog.create_instance(fid, 1)
+				if finst == null:
+					finst = ItemCatalog.create_instance("espada_lendaria", 1)
+				if finst == null or profile.inventory == null or profile.inventory.add_item(finst) < 0:
+					status_message.emit("Mochila cheia! Abra o Inventário [I] para liberar espaço.")
+					return
+				finst.nome = ftitle
+				profile.spend_gold(fprice)
+				profile_changed.emit()
+				status_message.emit("👑 Relíquia de Facção adquirida: %s!" % ftitle)
+				_refresh_modal()
+			)
+		else:
+			var need_pts := maxi(500 - profile.reputation_of(rstr), 0)
+			_add_row_btn("🔒 [Requer Campeão: +%d pts] %s (%d Ouro)" % [need_pts, ftitle, fprice], false, Color(0.56, 0.60, 0.68), Callable())
 
 	_content_box.add_child(AETHRA_THEME.divider())
 
@@ -670,5 +734,6 @@ func _add_row_btn(txt: String, enabled: bool, col: Color, cb: Callable) -> void:
 	btn.add_theme_color_override("font_hover_color", Color.WHITE)
 	btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, Color(col, 0.45), 8))
 	btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, col, 8))
-	btn.pressed.connect(cb)
+	if cb.is_valid():
+		btn.pressed.connect(cb)
 	_content_box.add_child(btn)

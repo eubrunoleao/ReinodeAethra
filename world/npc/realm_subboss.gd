@@ -1091,6 +1091,8 @@ func _on_died() -> void:
 		if not pprof.defeated_bosses.has(archetype):
 			pprof.defeated_bosses.append(archetype)
 			loot_text += "  ·  🏆 Troféu para sua Casa!"
+		var rep_bid: StringName = world_map.get_biome_id(global_position.x, global_position.z) if world_map != null else &"humano"
+		get_tree().call_group("reputation_sys", "grant_reputation", String(rep_bid), 180, "Sub-Chefe Derrotado")
 		var drop := RewardService.grant("sub_chefe", pprof, _rng)
 		var granted: Array = drop.get("concedidos", [])
 		if not granted.is_empty():

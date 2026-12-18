@@ -13,6 +13,7 @@ extends Node3D
 const WorldMonsterScript := preload("res://world/npc/world_monster.gd")
 const StoneGolemBossScript := preload("res://world/npc/stone_golem_boss.gd")
 const RealmSubBossScript := preload("res://world/npc/realm_subboss.gd")
+const AncientDragonBossScript := preload("res://world/npc/ancient_dragon_boss.gd")
 
 var world_map: WorldMap
 var target: Node3D
@@ -167,6 +168,15 @@ static func sub_bosses() -> Array[Dictionary]:
 		},
 	]
 
+## Chefe Final Épico de 3 Fases no platô da Ilha Central do Lago Aethra.
+static func final_boss() -> Dictionary:
+	return {
+		"id": "chefe_final_dragao", "tipo": "dragao_ancestral",
+		"pos": Vector2(-16.0, -172.0), "raca": &"humano",
+		"nome": "Dragão Ancestral de Aethra", "arena_nome": "Altar do Dragão Ancestral",
+		"level": 32, "xp": 900, "gold": 750,
+	}
+
 ## Catálogo estático dos 3 Moinhos de Vento + Campos de Trigo nas planícies humanas.
 static func windmills() -> Array[Dictionary]:
 	return [
@@ -228,6 +238,9 @@ func _build_poi_catalog() -> void:
 	# Sub-Chefes Regionais (1 por reino, todos com 2 fases).
 	for sb in sub_bosses():
 		_pois.append(sb.duplicate())
+
+	# Chefe Final Épico (Dragão Ancestral de 3 Fases na Ilha Central).
+	_pois.append(final_boss().duplicate())
 
 	# Moinhos de Vento giratórios + Campos de Trigo nas planícies humanas.
 	for wm in windmills():
@@ -359,6 +372,8 @@ func _spawn_poi(poi: Dictionary) -> void:
 			_build_golem_arena(root, placements, colliders, gfn, poi)
 		"sub_chefe_reino":
 			_build_realm_subboss_arena(root, placements, colliders, gfn, poi)
+		"dragao_ancestral":
+			_build_dragon_arena(root, placements, colliders, gfn, poi)
 		"moinho":
 			_build_windmill(root, placements, colliders, gfn, poi)
 		"placa":
@@ -710,6 +725,27 @@ func _build_realm_subboss_arena(root: Node3D, out: Array, cols: Array, gfn: Call
 		int(poi.get("xp", 320)), int(poi.get("gold", 210))
 	)
 	root.add_child(sb)
+
+func _build_dragon_arena(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
+	var g0: float = float(gfn.call(0.0, 0.0))
+	var aura_col := Color(0.45, 0.94, 1.0)
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var sx := cos(a) * 14.5
+		var sz := sin(a) * 14.5
+		var gy: float = float(gfn.call(sx, sz))
+		HouseFactory.place_scaled_xyz(out, "Corner_ExteriorWide_Brick",
+			Vector3(sx, gy - 0.5, sz), a, Vector3(1.5, 2.2, 1.5))
+		cols.append({"pos": Vector3(sx, gy + 2.8, sz), "size": Vector3(1.4, 5.6, 1.4), "rot": a})
+		if i % 2 == 0:
+			_campfire(root, Vector3(cos(a) * 12.2, float(gfn.call(cos(a) * 12.2, sin(a) * 12.2)), sin(a) * 12.2), aura_col)
+	_make_light(root, Vector3(0.0, g0 + 5.5, 0.0), aura_col, 3.4, 34.0)
+	_poi_label(root, String(poi.get("arena_nome", "Altar do Dragão Ancestral")), Vector3(0.0, g0 + 9.2, 0.0), Color(1.0, 0.90, 0.44))
+
+	var dragon := AncientDragonBossScript.new()
+	dragon.position = Vector3(0.0, g0 + 0.4, 0.0)
+	dragon.setup_dragon(world_map, int(poi.get("level", 32)))
+	root.add_child(dragon)
 
 func _build_windmill(root: Node3D, out: Array, cols: Array, gfn: Callable, poi: Dictionary) -> void:
 	var g0: float = float(gfn.call(0.0, 0.0))

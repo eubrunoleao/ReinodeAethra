@@ -27,6 +27,7 @@ const WorldExplorationScript := preload("res://world/core/world_exploration.gd")
 const WorldArchipelagoScript := preload("res://world/core/world_archipelago.gd")
 const WorldMonumentsScript := preload("res://world/core/world_monuments.gd")
 const PlayerHouseScript := preload("res://world/core/player_house.gd")
+const WorldReputationScript := preload("res://world/core/world_reputation.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -65,6 +66,7 @@ var world_exploration
 var world_archipelago
 var world_monuments
 var player_house
+var world_reputation
 var world_pois
 var world_enemies
 var world_fauna
@@ -685,7 +687,7 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [K] fogueira · [U] casa · [J] eventos" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon")]
@@ -774,6 +776,7 @@ func _build_player_panel() -> void:
 	player_panel = PlayerPanelUI.new()
 	add_child(player_panel)
 	player_panel.setup(player_profile, player)
+	player.set_meta("profile", player_profile)
 
 ## Kit de teste (apenas build de depuração): dá itens reais do catálogo para
 ## exercitar inventário, equipamento e consumo permanente sem esperar drops.
@@ -967,7 +970,7 @@ func _build_world_systems() -> void:
 	add_child(world_monuments)
 	world_monuments.setup(world_map, camera_rig)
 
-	# Construção de Casa do Jogador ([U]): posicionamento livre, 5 etapas 3D, interior com Baú/Cama/Troféus
+	# Construção de Casa do Jogador ([U]): posicionamento livre, 5 etapas 3D, anexos, interior com Baú/Cama/Troféus
 	player_house = PlayerHouseScript.new()
 	player_house.name = "CasaDoJogador"
 	add_child(player_house)
@@ -975,7 +978,17 @@ func _build_world_systems() -> void:
 	player_house.profile_changed.connect(_save_profile)
 	player_house.inventory_changed.connect(_on_house_inventory_changed)
 	player_house.house_updated.connect(_on_player_house_updated)
+	if world_professions != null and world_professions.has_method("open_remote_forge"):
+		player_house.forge_requested.connect(world_professions.open_remote_forge)
 	player_house.setup(world_map, camera_rig, player_profile, fighter, world_atmosphere, chunk_manager)
+
+	# Reputação dos 6 Reinos ([Y]): patentes, descontos em mercadores e títulos
+	world_reputation = WorldReputationScript.new()
+	world_reputation.name = "ReputacaoReinos"
+	add_child(world_reputation)
+	world_reputation.status_message.connect(_show_toast)
+	world_reputation.profile_changed.connect(_save_profile)
+	world_reputation.setup(player_profile)
 
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
@@ -986,7 +999,7 @@ func _on_world_event_started(info: Dictionary) -> void:
 	var title := String(info.get("title", "Evento Mundial"))
 	var col: Color = info.get("color", Color(1.0, 0.56, 0.16))
 	var kind: StringName = info.get("kind", &"meteoro")
-	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else ("✦" if kind == &"mercador_errante" else "⚔"))
+	var glyph := "★" if kind == &"meteoro" else ("🌋" if kind == &"erupcao" else ("✦" if kind == &"mercador_errante" else ("🏰" if kind == &"cerco_portao" else "⚔")))
 	if map_overlay != null and map_overlay.has_method("set_world_event"):
 		map_overlay.set_world_event(true, pos2, title, col, glyph)
 	if hud_extras != null and hud_extras.has_method("set_world_event"):

@@ -20,6 +20,30 @@ const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
 const VEIN_RESPAWN := 115.0
 const FORGE_INTERACT_RADIUS := 6.8
 const MAX_UPGRADE_RANK := 5
+
+const ENCHANT_ORDER := ["fogo", "gelo", "raio", "sombrio"]
+const ENCHANTS := {
+	"fogo": {
+		"id": "fogo", "nome": "Chama Dracônica", "tag": "🔥 Fogo",
+		"desc": "+14% dano ígneo extra + explosão de brasas",
+		"gold": 140, "ferro": 2, "cristal": 2, "color": Color(1.0, 0.46, 0.14),
+	},
+	"gelo": {
+		"id": "gelo", "nome": "Geada de Eldros", "tag": "❄ Gelo",
+		"desc": "+8% dano gélido + lentidão (-35% vel. por 3s)",
+		"gold": 140, "ferro": 2, "cristal": 2, "color": Color(0.38, 0.88, 1.0),
+	},
+	"raio": {
+		"id": "raio", "nome": "Tempestade Élfica", "tag": "⚡ Raio",
+		"desc": "+16% choque + raio em cadeia em inimigos próximos",
+		"gold": 180, "ferro": 2, "cristal": 3, "color": Color(1.0, 0.92, 0.34),
+	},
+	"sombrio": {
+		"id": "sombrio", "nome": "Véu de Samodyr", "tag": "☠ Sombrio",
+		"desc": "Roubo de Vida de 8% sobre todo dano causado",
+		"gold": 180, "ferro": 2, "cristal": 3, "color": Color(0.76, 0.38, 1.0),
+	},
+}
 const WOOD_ALBEDO := "res://assets/packs/medieval_village/glTF/T_WoodTrim_BaseColor.png"
 const ROCK_ALBEDO := "res://assets/packs/medieval_village/glTF/T_RockTrim_BaseColor.png"
 
@@ -720,10 +744,15 @@ func _spawn_forge_node(f: Dictionary) -> Node3D:
 func _open_forge() -> void:
 	if _near_forge.is_empty():
 		return
+	open_remote_forge("Forja Real · %s" % String(_near_forge["nome"]))
+
+## Permite abrir a Forja & Mesa de Encantamentos remotamente (ex.: Forja Pessoal da Casa).
+func open_remote_forge(custom_title: String = "Forja Pessoal") -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_prompt_panel.visible = false
-	_modal_title.text = "⚒ Forja Real · %s" % String(_near_forge["nome"])
+	if _prompt_panel != null:
+		_prompt_panel.visible = false
+	_modal_title.text = "⚒ %s" % custom_title
 	_refresh_forge_ui()
 	_modal_root.visible = true
 
@@ -775,6 +804,37 @@ func _refresh_forge_ui() -> void:
 		btn.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, AETHRA_THEME.GOLD_DIM, 8))
 		btn.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, AETHRA_THEME.GOLD, 8))
 		_forge_box.add_child(btn)
+
+		# Encantamento Elemental para esta arma (aura 3D na lâmina + efeito real em combate!)
+		var cur_ench := String(item.combat_mods.get("encantamento", ""))
+		var cur_tag := String((ENCHANTS.get(cur_ench, {}) as Dictionary).get("tag", "Nenhum"))
+		var elbl := AETHRA_THEME.dim("   ✦ Encantamento Elemental (%s): %s" % [PlayerProfile.SLOT_LABELS[slot_id], cur_tag], 11)
+		_forge_box.add_child(elbl)
+		var erow := HBoxContainer.new()
+		erow.add_theme_constant_override("separation", 5)
+		_forge_box.add_child(erow)
+		for eid in ENCHANT_ORDER:
+			var ed: Dictionary = ENCHANTS[eid]
+			var active_e := cur_ench == eid
+			var ecol: Color = ed["color"] as Color
+			var can_e := not active_e and profile.gold >= int(ed["gold"]) \
+				and profile.material_count("ferro") >= int(ed["ferro"]) \
+				and profile.material_count("cristal") >= int(ed["cristal"])
+			var eb := Button.new()
+			eb.text = ("%s ✓" % String(ed["tag"])) if active_e else ("%s (%dg/%dc)" % [String(ed["tag"]), int(ed["gold"]), int(ed["cristal"])])
+			eb.tooltip_text = "%s: %s\nCusto: %d Ouro + %d Ferro + %d Cristal" % [
+				String(ed["nome"]), String(ed["desc"]), int(ed["gold"]), int(ed["ferro"]), int(ed["cristal"])]
+			eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			eb.focus_mode = Control.FOCUS_NONE
+			eb.disabled = not can_e
+			eb.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			eb.add_theme_font_size_override("font_size", 10)
+			eb.add_theme_color_override("font_color", ecol if (active_e or can_e) else Color(0.46, 0.50, 0.56))
+			eb.add_theme_stylebox_override("normal", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT, Color(ecol, 0.72 if active_e else 0.42), 6))
+			eb.add_theme_stylebox_override("hover", AETHRA_THEME.button_box(AETHRA_THEME.BG_SLOT_HOVER, ecol, 6))
+			if can_e:
+				eb.pressed.connect(_enchant_weapon.bind(slot_id, eid))
+			erow.add_child(eb)
 
 	if not found_weapon:
 		var none_lbl := AETHRA_THEME.dim("Equipe uma instância de arma na ficha [Q] para aprimorá-la aqui.", 12)
@@ -869,4 +929,28 @@ func _upgrade_weapon(slot_id: String, gold_cost: int, iron_cost: int, cry_cost: 
 	profile_changed.emit()
 	equipment_upgraded.emit()
 	status_message.emit("⚒ Forjado com sucesso! %s está ainda mais letal!" % item.nome)
+	_refresh_forge_ui()
+
+func _enchant_weapon(slot_id: String, enchant_id: String) -> void:
+	if profile == null or not ENCHANTS.has(enchant_id):
+		return
+	var item := profile.equipped_item(slot_id)
+	if item == null:
+		return
+	var ed: Dictionary = ENCHANTS[enchant_id]
+	var gcost := int(ed["gold"])
+	var fcost := int(ed["ferro"])
+	var ccost := int(ed["cristal"])
+	var mcost := {"ferro": fcost, "cristal": ccost}
+	if profile.gold < gcost or not profile.has_materials(mcost):
+		status_message.emit("Recursos insuficientes para encantar!")
+		return
+	profile.spend_gold(gcost)
+	profile.consume_materials(mcost)
+	item.combat_mods["encantamento"] = enchant_id
+	profile_changed.emit()
+	equipment_upgraded.emit()
+	if player != null:
+		SpellVFX.sparkle_burst(self, player.global_position + Vector3(0.0, 1.3, 0.0), ed["color"] as Color, 22, "star")
+	status_message.emit("✨ %s encantada com %s! (%s)" % [item.nome, String(ed["nome"]), String(ed["desc"])])
 	_refresh_forge_ui()

@@ -378,6 +378,8 @@ func _try_open_dungeon_chest() -> void:
 		profile.add_xp(260)
 		profile.add_material(mat_id, mat_q)
 		profile.add_material("cristal", cry_q)
+		var dg_raca := String(_current_def.get("raca", "humano"))
+		get_tree().call_group("reputation_sys", "grant_reputation", dg_raca, 120, "Masmorra Concluída")
 		var reward := RewardService.grant("evento", profile)
 		var granted: Array = reward.get("concedidos", [])
 		if not granted.is_empty():

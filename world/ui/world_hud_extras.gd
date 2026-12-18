@@ -551,6 +551,10 @@ func _build_icon_catalog() -> void:
 		_map_icons.append({
 			"pos": sb["pos"], "kind": &"boss", "name": String(sb["nome"]), "id": String(sb["id"]),
 		})
+	var fb: Dictionary = WORLD_POIS.final_boss()
+	_map_icons.append({
+		"pos": fb["pos"], "kind": &"boss", "name": String(fb["nome"]), "id": String(fb["id"]),
+	})
 	for sh in WORLD_POIS.shrines():
 		_map_icons.append({
 			"pos": sh["pos"], "kind": &"shrine", "name": String(sh["nome"]), "id": String(sh["id"]),

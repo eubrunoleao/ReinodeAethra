@@ -1332,6 +1332,7 @@ func _grant_player_reward() -> void:
 		if not pprof.defeated_bosses.has("golem"):
 			pprof.defeated_bosses.append("golem")
 			loot_text += "  ·  🏆 Troféu para sua Casa!"
+		get_tree().call_group("reputation_sys", "grant_reputation", "humano", 180, "Sub-Chefe Derrotado")
 		var drop := RewardService.grant("sub_chefe", pprof, _rng)
 		var granted: Array = drop.get("concedidos", [])
 		if not granted.is_empty():
