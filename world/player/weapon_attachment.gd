@@ -175,7 +175,7 @@ func _attach_elemental_aura(model: Node3D, family: String) -> void:
 	var aura_col: Color = ENCHANT_COLORS.get(ench, Color(1.0, 0.88, 0.48)) as Color
 	var is_ench := ench != ""
 
-	# Núcleo luminoso沿 a lâmina + luz sutil elemental
+	# Núcleo luminoso ao longo da lâmina + luz sutil elemental
 	var core := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = 0.025 if is_ench else 0.016

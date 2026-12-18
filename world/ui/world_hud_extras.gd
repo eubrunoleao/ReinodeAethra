@@ -351,9 +351,6 @@ class CompassBar:
 	var has_event: bool = false
 	var event_pos: Vector2 = Vector2.ZERO
 	var event_color: Color = Color(1.0, 0.56, 0.16)
-	var has_house: bool = false
-	var house_pos: Vector2 = Vector2.ZERO
-	var house_stage: int = -1
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 

@@ -1056,12 +1056,6 @@ func _populate_bosses_tab() -> void:
 		_focus_and_mark.bind(fb["pos"] as Vector2, String(fb["nome"])), Callable(), false)
 
 	_add_sidebar_section("⛰ SUB-CHEFES (2 FASES)")
-	var fb: Dictionary = WORLD_POIS.final_boss()
-	var fb_nome := String(fb["nome"])
-	if fb_nome.to_lower().find(query) != -1 or "dragao".find(query) != -1 or "dragão".find(query) != -1 or "chefe".find(query) != -1:
-		_add_action_row("🐉 " + fb_nome, "Chefe Final Nv %d" % int(fb["level"]), Color(1.0, 0.88, 0.34),
-			_focus_and_mark.bind(fb["pos"] as Vector2, fb_nome), Callable(), false)
-		shown += 1
 	for sb in WORLD_POIS.sub_bosses():
 		var nome := String(sb["nome"])
 		var pos: Vector2 = sb["pos"]
@@ -1602,12 +1596,6 @@ func _add_boss_markers() -> void:
 			pos, nome,
 			"Monstro Antigo (Nív. %d) · Drop lendário!\nClique para marcar destino" % lv,
 			"☠", Color(1.0, 0.32, 0.42), "bosses", 14, 1.55)
-	var fb: Dictionary = WORLD_POIS.final_boss()
-	var fb_nome := String(fb["nome"])
-	if fb_nome.to_lower().find(query) != -1 or "dragao".find(query) != -1 or "dragão".find(query) != -1 or "chefe".find(query) != -1:
-		_add_action_row("🐉 " + fb_nome, "Chefe Final Nv %d" % int(fb["level"]), Color(1.0, 0.88, 0.34),
-			_focus_and_mark.bind(fb["pos"] as Vector2, fb_nome), Callable(), false)
-		shown += 1
 	for sb in WORLD_POIS.sub_bosses():
 		var pos: Vector2 = sb["pos"]
 		var nome: String = String(sb["nome"])
