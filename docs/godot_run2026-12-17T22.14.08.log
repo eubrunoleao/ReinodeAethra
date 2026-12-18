@@ -1,0 +1,55 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+D3D12 12_0 - Forward+ - Using Device #0: AMD - AMD Radeon RX 580 2048SP
+
+ERROR: Parameter "mem" is null.
+   at: alloc_static (core/os/memory.cpp:96)
+ERROR: Parameter "mem_new" is null.
+   at: _alloc_exact (./core/templates/cowdata.h:480)
+
+================================================================
+CrashHandlerException: Program crashed with signal 11
+Engine version: Godot Engine v4.8.stable.official (6b1d9928daae3867beddb1110a99468b4b09cf34)
+Dumping the backtrace. Please include this when reporting the bug on: https://github.com/godotengine/godot/issues
+Load address: 7ff4d3720000
+
+[1] 7ff617674921 (main+3f54921) - no debug info in PE/COFF executable
+[2] 7ffb5a97ce45 (ntdll.dll+8ce45) - no debug info in PE/COFF executable
+[3] 7ffb5a99296e (ntdll.dll+a296e) - no debug info in PE/COFF executable
+[4] 7ffb5a942553 (ntdll.dll+52553) - no debug info in PE/COFF executable
+[5] 7ffb5a99147d (ntdll.dll+a147d) - no debug info in PE/COFF executable
+[6] 7ff6173a8793 (main+3c88793) - no debug info in PE/COFF executable
+[7] 7ff613cd9c6d (main+5b9c6d) - no debug info in PE/COFF executable
+[8] 7ff613cda0cc (main+5ba0cc) - no debug info in PE/COFF executable
+[9] 7ff613cda4d8 (main+5ba4d8) - no debug info in PE/COFF executable
+[10] 7ff613cdae48 (main+5bae48) - no debug info in PE/COFF executable
+[11] 7ff613c987c8 (main+5787c8) - no debug info in PE/COFF executable
+[12] 7ff613cc586a (main+5a586a) - no debug info in PE/COFF executable
+[13] 7ff613ca9c27 (main+589c27) - no debug info in PE/COFF executable
+[14] 7ff613ccbc8b (main+5abc8b) - no debug info in PE/COFF executable
+[15] 7ff613ccd54b (main+5ad54b) - no debug info in PE/COFF executable
+[16] 7ff613cad434 (main+58d434) - no debug info in PE/COFF executable
+[17] 7ff613cd1bf0 (main+5b1bf0) - no debug info in PE/COFF executable
+[18] 7ff613cd213b (main+5b213b) - no debug info in PE/COFF executable
+[19] 7ff613cd4abd (main+5b4abd) - no debug info in PE/COFF executable
+[20] 7ff613c948cc (main+5748cc) - no debug info in PE/COFF executable
+[21] 7ff613cdb391 (main+5bb391) - no debug info in PE/COFF executable
+[22] 7ff613d574bb (main+6374bb) - no debug info in PE/COFF executable
+[23] 7ff616ffbf0a (main+38dbf0a) - no debug info in PE/COFF executable
+[24] 7ff616ffc9f5 (main+38dc9f5) - no debug info in PE/COFF executable
+[25] 7ff6170039e9 (main+38e39e9) - no debug info in PE/COFF executable
+[26] 7ff61659b002 (main+2e7b002) - no debug info in PE/COFF executable
+[27] 7ff61659db06 (main+2e7db06) - no debug info in PE/COFF executable
+[28] 7ff616ffbf0a (main+38dbf0a) - no debug info in PE/COFF executable
+[29] 7ff616ffc9f5 (main+38dc9f5) - no debug info in PE/COFF executable
+[30] 7ff6170039e9 (main+38e39e9) - no debug info in PE/COFF executable
+[31] 7ff617003e9c (main+38e3e9c) - no debug info in PE/COFF executable
+[32] 7ff6137c0d92 (main+a0d92) - no debug info in PE/COFF executable
+[33] 7ff613794c4e (main+74c4e) - no debug info in PE/COFF executable
+[34] 7ff619a239f2 (main+63039f2) - no debug info in PE/COFF executable
+[35] 7ff6137210c8 (main+10c8) - no debug info in PE/COFF executable
+[36] 7ff6137213f5 (main+13f5) - no debug info in PE/COFF executable
+[37] 7ffb58bf7373 (kernel32.dll+17373) - no debug info in PE/COFF executable
+[38] 7ffb5a93cc90 (ntdll.dll+4cc90) - no debug info in PE/COFF executable
+[39] -1 (main+-7ff613720001) - no debug info in PE/COFF executable
+-- END OF C++ BACKTRACE --
+================================================================
