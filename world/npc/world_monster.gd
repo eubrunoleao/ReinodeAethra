@@ -530,7 +530,13 @@ func _grant_player_reward() -> void:
 		var world := get_tree().current_scene
 		if world != null and world.get("player_profile") != null:
 			var pprof: PlayerProfile = world.get("player_profile")
-			var lvls := pprof.add_xp(xp_reward)
+			var is_bm := WorldAtmosphere.global_blood_moon
+			var eff_xp := xp_reward * (2 if is_bm else 1)
+			var lvls := pprof.add_xp(eff_xp)
+			if is_bm:
+				var bm_gold := maxi(18 + monster_level * 3, 25)
+				pprof.add_gold(bm_gold)
+				loot_text += "  ·  🩸 +%d Ouro (Lua de Sangue 2×!)" % bm_gold
 			if custom_drop_enabled:
 				var drop := RewardService.grant_ancient(ancient_id, pprof, _rng) if ancient_id != "" else RewardService.grant("monstro_comum", pprof, _rng)
 				var granted: Array = drop.get("concedidos", [])
@@ -539,11 +545,11 @@ func _grant_player_reward() -> void:
 					for g in granted:
 						var gd: Dictionary = g
 						names.append(String(gd.get("item", "")))
-					loot_text = "  ·  Drop: " + ", ".join(names)
+					loot_text += "  ·  Drop: " + ", ".join(names)
 			if lvls > 0:
 				loot_text += "  ·  SUBIU PARA NV. %d!" % pprof.level
 			if world.has_method("_show_toast"):
-				world.call("_show_toast", "+%d XP (%s)%s" % [xp_reward, display_name, loot_text])
+				world.call("_show_toast", "+%d XP (%s)%s" % [eff_xp, display_name, loot_text])
 	var bid: StringName = world_map.get_biome_id(global_position.x, global_position.z) if world_map != null else &""
 	get_tree().call_group("bounty_listener", "on_monster_defeated", display_name, bid, ancient_id)
 	defeated.emit(display_name, xp_reward, loot_text)

@@ -200,6 +200,7 @@ const TROPHY_DEFS := [
 	{"id": "eclipse", "nome": "Cavaleiro do Eclipse", "reino": "Terras Sombrias", "color": Color(0.78, 0.36, 1.0), "shape": "eclipse"},
 	{"id": "wyvern", "nome": "Wyvern de Magma", "reino": "Vulcão Draconiano", "color": Color(1.0, 0.38, 0.14), "shape": "wyvern"},
 	{"id": "ancient_dragon", "nome": "Dragão Ancestral", "reino": "Ilha Central", "color": Color(1.0, 0.90, 0.32), "shape": "dragon"},
+	{"id": "sea_serpent", "nome": "Leviatã dos Mares", "reino": "Oceano Oeste", "color": Color(0.32, 0.96, 1.0), "shape": "serpent"},
 ]
 
 const ANNEX_ORDER := ["forja", "alquimia", "estabulo", "horta"]
@@ -1736,7 +1737,7 @@ func _build_interior_trophy_wall(root: Node3D, wall_x: float, mat_wood: Standard
 		var td: Dictionary = TROPHY_DEFS[i]
 		var tid := String(td["id"])
 		var unlocked := _has_trophy(tid)
-		var pz := -4.05 + float(i) * 1.35
+		var pz := -4.35 + float(i) * 1.24
 		var base_pos := Vector3(wall_x + 0.02, 1.44, pz)
 
 		# Pedestal individual
@@ -1778,6 +1779,10 @@ func _build_interior_trophy_wall(root: Node3D, wall_x: float, mat_wood: Standard
 				_add_box(root, sp + Vector3(0.16, 0.02, 0.0), Vector3(0.24, 0.18, 0.26), tmat, false)
 				_add_beam(root, sp + Vector3(-0.08, 0.22, -0.14), sp + Vector3(-0.22, 0.56, -0.28), 0.075, mat_gold if unlocked else locked_mat)
 				_add_beam(root, sp + Vector3(-0.08, 0.22, 0.14), sp + Vector3(-0.22, 0.56, 0.28), 0.075, mat_gold if unlocked else locked_mat)
+			"serpent":
+				# Presa & Crista do Leviatã Marinho
+				_add_cyl(root, sp + Vector3(0.0, 0.06, 0.0), 0.12, 0.56, tmat, false)
+				_add_box(root, sp + Vector3(0.0, 0.24, 0.0), Vector3(0.10, 0.34, 0.42), mat_gold if unlocked else locked_mat, false)
 			_:
 				# Wyvern de Magma
 				_add_box(root, sp, Vector3(0.26, 0.36, 0.30), tmat, false)

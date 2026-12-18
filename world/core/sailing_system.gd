@@ -250,6 +250,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if is_sailing:
+		if ke.keycode == KEY_E:
+			for oi in get_tree().get_nodes_in_group("ocean_interact"):
+				if oi.has_method("try_interact_from_boat") and bool(oi.call("try_interact_from_boat")):
+					get_viewport().set_input_as_handled()
+					return
 		if ke.keycode == KEY_B or ke.keycode == KEY_E:
 			_exit_sailing()
 			get_viewport().set_input_as_handled()

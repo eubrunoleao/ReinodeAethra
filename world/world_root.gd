@@ -28,6 +28,8 @@ const WorldArchipelagoScript := preload("res://world/core/world_archipelago.gd")
 const WorldMonumentsScript := preload("res://world/core/world_monuments.gd")
 const PlayerHouseScript := preload("res://world/core/player_house.gd")
 const WorldReputationScript := preload("res://world/core/world_reputation.gd")
+const WorldSecretsNightScript := preload("res://world/core/world_secrets_night.gd")
+const WorldOceansScript := preload("res://world/core/world_oceans.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -67,6 +69,8 @@ var world_archipelago
 var world_monuments
 var player_house
 var world_reputation
+var world_secrets_night
+var world_oceans
 var world_pois
 var world_enemies
 var world_fauna
@@ -653,6 +657,8 @@ func _build_hud() -> void:
 		world_landmarks.bridge_event.connect(_show_toast)
 	if world_atmosphere != null and world_atmosphere.has_signal("weather_changed"):
 		world_atmosphere.weather_changed.connect(func(_wid: StringName, wlabel: String): _show_toast("Clima: " + wlabel))
+	if world_atmosphere != null and world_atmosphere.has_signal("sky_phenomenon_changed"):
+		world_atmosphere.sky_phenomenon_changed.connect(_on_sky_phenomenon_changed)
 	if player != null:
 		_show_toast("Seu Cavalo e Carroça estão na praça de Asmeridios à frente! ([E]/[G] Carroça · [H] Cavalo)")
 
@@ -685,9 +691,12 @@ func _process(delta: float) -> void:
 		if b.id == biome:
 			biome_nome = b.display_name
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
+	var sky_txt: String = world_atmosphere.sky_phenomenon_label() if (world_atmosphere != null and world_atmosphere.has_method("sky_phenomenon_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
+	if sky_txt != "":
+		region_txt += " · " + sky_txt
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos · [F8] céu" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon")]
@@ -739,6 +748,8 @@ func _fast_travel_to(pos2: Vector2, settlement_name: String) -> void:
 		world_interiors.force_exit_interior()
 	if player_house != null and player_house.is_inside_house():
 		player_house.force_exit_house()
+	if world_secrets_night != null and world_secrets_night.is_inside_grotto():
+		world_secrets_night.force_exit_grotto()
 	var dest_x := pos2.x + 11.0
 	var dest_z := pos2.y + 11.0
 	if settlement_name == "Minha Casa" and player_house != null and player_house.has_house():
@@ -990,6 +1001,23 @@ func _build_world_systems() -> void:
 	world_reputation.profile_changed.connect(_save_profile)
 	world_reputation.setup(player_profile)
 
+	# Pacote 1: 4 Grutas Secretas atrás das Cachoeiras & Feira Noturna das Lanternas
+	world_secrets_night = WorldSecretsNightScript.new()
+	world_secrets_night.name = "GrutasEFeiraNoturna"
+	add_child(world_secrets_night)
+	world_secrets_night.status_message.connect(_show_toast)
+	world_secrets_night.profile_changed.connect(_save_profile)
+	world_secrets_night.night_fair_updated.connect(_on_night_fair_updated)
+	world_secrets_night.setup(world_map, camera_rig, player_profile, world_atmosphere, chunk_manager)
+
+	# Pacote 3: Oceanos Vivos — 8 Naufrágios Submersos, 6 Cardumes Raros e Leviatã dos Mares
+	world_oceans = WorldOceansScript.new()
+	world_oceans.name = "OceanosVivos"
+	add_child(world_oceans)
+	world_oceans.status_message.connect(_show_toast)
+	world_oceans.profile_changed.connect(_save_profile)
+	world_oceans.setup(world_map, camera_rig, player_profile)
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -1024,6 +1052,20 @@ func _on_house_inventory_changed() -> void:
 	if player_panel != null:
 		player_panel._refresh_all()
 	_save_profile()
+
+func _on_night_fair_updated(active: bool, pos2: Vector2, label_name: String) -> void:
+	if map_overlay != null and map_overlay.has_method("set_night_fair"):
+		map_overlay.set_night_fair(active, pos2, label_name)
+	if hud_extras != null and hud_extras.has_method("set_night_fair"):
+		hud_extras.set_night_fair(active, pos2)
+
+func _on_sky_phenomenon_changed(phenom_id: StringName, display_label: String) -> void:
+	if phenom_id == &"aurora":
+		_show_toast("🌌 A Grande Aurora Boreal ilumina os céus de Aethra!")
+	elif phenom_id == &"lua_sangue":
+		_show_toast("🩸 LUA DE SANGUE! Monstros concedem 2× XP e Ouro extra esta noite!")
+	elif display_label != "":
+		_show_toast("✨ Céu: " + display_label)
 
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:

@@ -7,6 +7,7 @@ extends Node3D
 signal region_changed(title: String, subtitle: String, is_safe: bool)
 signal weather_changed(weather_id: StringName, display_label: String)
 signal thunder_struck(intensity: float)
+signal sky_phenomenon_changed(phenom_id: StringName, display_label: String)
 
 @export var cycle_enabled := true
 @export var dynamic_weather_enabled := true
@@ -21,6 +22,13 @@ static var global_night_factor: float = 0.0
 static var global_weather_id: StringName = &"limpo"
 static var global_is_raining: bool = false
 static var global_time_of_day: float = 0.37
+static var global_blood_moon: bool = false
+static var global_sky_phenomenon: StringName = &"normal"
+
+var _sky_phenomenon: StringName = &"normal"
+var _cur_blood_moon: float = 0.0
+var _cur_aurora_boost: float = 1.0
+var _night_rolled: bool = false
 
 ## Parâmetros climáticos por estado: nuvens extras, multiplicador de neblina, escurecimento,
 ## chuva/precipitação, vento (força e velocidade) e intensidade de tempestade.
@@ -220,9 +228,13 @@ static func _soft_dot_texture() -> Texture2D:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and ke.keycode == KEY_F6:
-			cycle_weather()
-			get_viewport().set_input_as_handled()
+		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_F6:
+				cycle_weather()
+				get_viewport().set_input_as_handled()
+			elif ke.keycode == KEY_F8:
+				cycle_sky_phenomenon()
+				get_viewport().set_input_as_handled()
 
 func _process(delta: float) -> void:
 	if target == null or world_map == null:
@@ -290,6 +302,32 @@ func cycle_weather() -> void:
 	var idx := WEATHER_ORDER.find(_weather_id)
 	var next_id: StringName = WEATHER_ORDER[(idx + 1) % WEATHER_ORDER.size()]
 	set_weather(next_id)
+
+func sky_phenomenon_label() -> String:
+	match _sky_phenomenon:
+		&"aurora":
+			return "🌌 Grande Aurora Boreal"
+		&"lua_sangue":
+			return "🩸 Lua de Sangue (2× Ouro/XP)"
+	return ""
+
+func set_sky_phenomenon(phenom_id: StringName, force_night: bool = false) -> void:
+	_sky_phenomenon = phenom_id
+	global_sky_phenomenon = phenom_id
+	global_blood_moon = (phenom_id == &"lua_sangue")
+	_night_rolled = true
+	if force_night and phenom_id != &"normal" and global_night_factor < 0.45:
+		time_of_day = 0.93
+	sky_phenomenon_changed.emit(phenom_id, sky_phenomenon_label())
+
+func cycle_sky_phenomenon() -> void:
+	match _sky_phenomenon:
+		&"normal":
+			set_sky_phenomenon(&"aurora", true)
+		&"aurora":
+			set_sky_phenomenon(&"lua_sangue", true)
+		_:
+			set_sky_phenomenon(&"normal", false)
 
 func _configure_weather_particles() -> void:
 	if _weather_particles == null:
@@ -461,6 +499,26 @@ func _apply_atmosphere(t: float) -> void:
 	var night := 1.0 - smoothstep(-0.12, 0.16, day_height)
 	_cur_night = night
 	global_night_factor = night
+	# Sorteio automático de fenômeno celeste ao cair da noite (e limpeza ao amanhecer).
+	if night >= 0.48 and not _night_rolled:
+		_night_rolled = true
+		var r := _rng.randf()
+		if r < 0.38:
+			set_sky_phenomenon(&"aurora", false)
+		elif r < 0.64:
+			set_sky_phenomenon(&"lua_sangue", false)
+		else:
+			set_sky_phenomenon(&"normal", false)
+	elif night < 0.14 and _night_rolled:
+		_night_rolled = false
+		if _sky_phenomenon != &"normal":
+			set_sky_phenomenon(&"normal", false)
+
+	var target_bm := 1.0 if (_sky_phenomenon == &"lua_sangue" and night > 0.25) else 0.0
+	var target_ab := 1.95 if _sky_phenomenon == &"aurora" else 1.0
+	_cur_blood_moon = lerpf(_cur_blood_moon, target_bm, clampf(t * 0.9, 0.0, 1.0))
+	_cur_aurora_boost = lerpf(_cur_aurora_boost, target_ab, clampf(t * 0.9, 0.0, 1.0))
+	global_blood_moon = _cur_blood_moon > 0.35
 	var sunset := clampf(1.0 - absf(day_height - 0.06) / 0.22, 0.0, 1.0) * (1.0 - night * 0.6) * (1.0 - _cur_w_darken * 0.8)
 
 	var night_top := Color(0.03, 0.05, 0.14)
@@ -489,9 +547,11 @@ func _apply_atmosphere(t: float) -> void:
 	sky_mat.set_shader_parameter("sun_color", final_sun)
 	sky_mat.set_shader_parameter("cloud_amount", clouds)
 	sky_mat.set_shader_parameter("night_factor", night)
-	var aurora := 0.88 if (_biome_id == &"anao" or _biome_id == &"elfo") else (
-		0.58 if _biome_id == &"sombrio" else (0.14 if _biome_id == &"draconiano" else 0.32))
+	var aurora := 0.96 if (_biome_id == &"anao" or _biome_id == &"elfo" or _sky_phenomenon == &"aurora") else (
+		0.58 if _biome_id == &"sombrio" else (0.14 if _biome_id == &"draconiano" else 0.34))
 	sky_mat.set_shader_parameter("aurora_intensity", aurora * (1.0 - _cur_w_darken * 0.7))
+	sky_mat.set_shader_parameter("aurora_boost", _cur_aurora_boost)
+	sky_mat.set_shader_parameter("blood_moon_factor", _cur_blood_moon)
 
 	for wm in _water_mats:
 		if is_instance_valid(wm):
@@ -508,8 +568,8 @@ func _apply_atmosphere(t: float) -> void:
 		sun.light_color = final_sun
 		sun.light_energy = lerpf(0.35, 1.35, smoothstep(0.02, 0.38, day_height)) * weather_sun_mul
 	else:
-		sun.light_color = Color(0.46, 0.60, 0.86)
-		sun.light_energy = lerpf(0.10, 0.22, smoothstep(-0.02, -0.25, day_height)) * lerpf(1.0, 0.65, _cur_w_darken)
+		sun.light_color = Color(0.46, 0.60, 0.86).lerp(Color(0.95, 0.26, 0.22), _cur_blood_moon * 0.85)
+		sun.light_energy = lerpf(0.10, 0.24, smoothstep(-0.02, -0.25, day_height)) * lerpf(1.0, 0.65, _cur_w_darken) * (1.0 + _cur_blood_moon * 0.35)
 	if _lightning_flash > 0.02:
 		sun.light_energy += _lightning_flash * 1.45
 		sun.light_color = sun.light_color.lerp(Color(0.86, 0.94, 1.0), _lightning_flash * 0.75)

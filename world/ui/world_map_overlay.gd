@@ -19,6 +19,8 @@ const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
 const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const WATERWAYS := preload("res://world/core/waterways_builder.gd")
 const PLAYER_HOUSE := preload("res://world/core/player_house.gd")
+const WORLD_SECRETS_NIGHT := preload("res://world/core/world_secrets_night.gd")
+const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
@@ -89,6 +91,10 @@ var _has_house: bool = false
 var _house_world: Vector2 = Vector2.ZERO
 var _house_stage: int = -1
 var _house_label: String = ""
+var _fair_marker: Button
+var _has_fair: bool = false
+var _fair_world: Vector2 = Vector2.ZERO
+var _fair_label: String = ""
 var _status_label: Label
 var _zoom_label: Label
 var _explore_badge: Label
@@ -815,6 +821,20 @@ func _build_ui() -> void:
 	_house_marker.visible = false
 	_canvas.add_child(_house_marker)
 
+	_fair_marker = Button.new()
+	_fair_marker.text = "🏮"
+	_fair_marker.custom_minimum_size = Vector2(26, 26)
+	_fair_marker.size = Vector2(26, 26)
+	_fair_marker.flat = true
+	_fair_marker.focus_mode = Control.FOCUS_NONE
+	_fair_marker.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_fair_marker.add_theme_font_size_override("font_size", 18)
+	_fair_marker.add_theme_color_override("font_color", Color(1.0, 0.78, 0.34))
+	_fair_marker.add_theme_color_override("font_hover_color", Color.WHITE)
+	_fair_marker.pressed.connect(_on_fair_clicked)
+	_fair_marker.visible = false
+	_canvas.add_child(_fair_marker)
+
 	_arrow = Arrow.new()
 	_arrow.custom_minimum_size = Vector2.ZERO
 	_canvas.add_child(_arrow)
@@ -1063,6 +1083,10 @@ func _populate_bosses_tab() -> void:
 		_add_action_row("⛰ " + nome, "Nv %d" % lv, Color(1.0, 0.72, 0.28),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
 
+	var lev: Dictionary = WORLD_OCEANS.sea_serpent_spot()
+	_add_action_row("🌊 " + String(lev["nome"]), "Mar · Nv %d" % int(lev["level"]), Color(0.36, 0.96, 1.0),
+		_focus_and_mark.bind(lev["pos"] as Vector2, String(lev["nome"])), Callable(), false)
+
 	_add_sidebar_section("☠ MONSTROS ANTIGOS")
 	for boss in WORLD_POIS.ancient_bosses():
 		var nome := String(boss["nome"])
@@ -1240,6 +1264,12 @@ func _populate_search_results(query: String) -> void:
 		_add_action_row("🐉 " + fb_nome, "Chefe Final Nv %d" % int(fb["level"]), Color(1.0, 0.88, 0.34),
 			_focus_and_mark.bind(fb["pos"] as Vector2, fb_nome), Callable(), false)
 		shown += 1
+	var lev: Dictionary = WORLD_OCEANS.sea_serpent_spot()
+	var lev_nome := String(lev["nome"])
+	if lev_nome.to_lower().find(query) != -1 or "leviata".find(query) != -1 or "leviatã".find(query) != -1 or "serpente".find(query) != -1 or "mar".find(query) != -1 or "chefe".find(query) != -1:
+		_add_action_row("🌊 " + lev_nome, "Chefe Marinho Nv %d" % int(lev["level"]), Color(0.36, 0.96, 1.0),
+			_focus_and_mark.bind(lev["pos"] as Vector2, lev_nome), Callable(), false)
+		shown += 1
 	for sb in WORLD_POIS.sub_bosses():
 		var nome := String(sb["nome"])
 		if nome.to_lower().find(query) == -1 and "sub".find(query) == -1 and "chefe".find(query) == -1:
@@ -1282,11 +1312,31 @@ func _populate_search_results(query: String) -> void:
 		shown += 1
 	for wf in WATERWAYS.waterfall_spots():
 		var nome := String(wf["nome"])
-		if nome.to_lower().find(query) == -1 and "cachoeira".find(query) == -1:
+		if nome.to_lower().find(query) == -1 and "cachoeira".find(query) == -1 and "gruta".find(query) == -1:
 			continue
 		var pos: Vector2 = wf["pos"]
-		_add_action_row("💧 " + nome, "Cachoeira", Color(0.45, 0.88, 1.0),
+		_add_action_row("💧 " + nome, "Cachoeira & Gruta", Color(0.45, 0.88, 1.0),
 			_focus_and_mark.bind(pos, nome), Callable(), false)
+		shown += 1
+	for wr_any in WORLD_OCEANS.shipwrecks():
+		var wr: Dictionary = wr_any
+		var wnome := String(wr["nome"])
+		if wnome.to_lower().find(query) == -1 and "naufragio".find(query) == -1 and "naufrágio".find(query) == -1 and "tesouro".find(query) == -1:
+			continue
+		_add_action_row("⚓ " + wnome, "Naufrágio Submerso", Color(0.36, 0.94, 1.0),
+			_focus_and_mark.bind(wr["pos"] as Vector2, wnome), Callable(), false)
+		shown += 1
+	for sh_any in WORLD_OCEANS.fish_shoals():
+		var shd: Dictionary = sh_any
+		var snome := String(shd["nome"])
+		if snome.to_lower().find(query) == -1 and "peixe".find(query) == -1 and "cardume".find(query) == -1 and "recife".find(query) == -1:
+			continue
+		_add_action_row("🐟 " + snome, "Peixes Raros", Color(1.0, 0.88, 0.42),
+			_focus_and_mark.bind(shd["pos"] as Vector2, snome), Callable(), false)
+		shown += 1
+	if _has_fair and (_fair_label.to_lower().find(query) != -1 or "feira".find(query) != -1 or "lanterna".find(query) != -1 or "noite".find(query) != -1):
+		_add_action_row("🏮 " + _fair_label, "Aberta Agora!", Color(1.0, 0.78, 0.34),
+			_focus_and_mark.bind(_fair_world, _fair_label), Callable(), false)
 		shown += 1
 	for tw in WORLD_POIS.ruin_towers():
 		var nome := String(tw["nome"])
@@ -1611,6 +1661,13 @@ func _add_boss_markers() -> void:
 		"CHEFE FINAL · 3 Fases (Nív. %d) · Ilha Central\nVoo, Meteoros Elementais & Troféu Lendário! Clique para marcar destino" % int(fb["level"]),
 		"🐉", Color(1.0, 0.90, 0.34), "bosses", 16, 1.15)
 	fb_item["always_visible_fog"] = true
+	var lev: Dictionary = WORLD_OCEANS.sea_serpent_spot()
+	var lev_item := _add_poi_marker(
+		lev["pos"] as Vector2, String(lev["nome"]),
+		"CHEFE MARINHO · 2 Fases (Nív. %d) · Oceano Oeste (Barco [B])\nRedemoinho, Gêiseres & 8º Troféu da Casa! Clique para marcar destino" % int(lev["level"]),
+		"🌊", Color(0.32, 0.96, 1.0), "bosses", 15, 1.20)
+	lev_item["always_visible_fog"] = true
+	lev_item["dim_in_fog"] = true
 
 func _add_camp_markers() -> void:
 	for gc in WORLD_POIS.guard_camps():
@@ -1690,8 +1747,24 @@ func _add_landmark_markers() -> void:
 	for wf in WATERWAYS.waterfall_spots():
 		_add_poi_marker(
 			wf["pos"], String(wf["nome"]),
-			"Cachoeira Monumental 3D · Margem Viva\nClique para marcar destino",
+			"Cachoeira Monumental 3D · 💎 Gruta Secreta Entrável ([E]) atrás da queda!\nClique para marcar destino",
 			"💧", Color(0.46, 0.90, 1.0), "landmarks", 11, 1.85)
+
+	# 8 Naufrágios Submersos Resgatáveis & 6 Bancos de Peixes Raros (Barco [B] + [E])
+	for wr_any in WORLD_OCEANS.shipwrecks():
+		var wr: Dictionary = wr_any
+		var w_item := _add_poi_marker(
+			wr["pos"] as Vector2, String(wr["nome"]),
+			"Naufrágio Submerso · Resgate direto do Barco ([B] + [E]) por Ouro, Cristais e Relíquia!\nClique para marcar destino",
+			"⚓", Color(0.34, 0.94, 1.0), "secrets", 11, 1.95)
+		w_item["always_visible_fog"] = true
+		w_item["dim_in_fog"] = true
+	for sh_any in WORLD_OCEANS.fish_shoals():
+		var shd: Dictionary = sh_any
+		_add_poi_marker(
+			shd["pos"] as Vector2, String(shd["nome"]),
+			"Banco de Peixes Raros · Pesque direto do Barco ([B] + [E])!\nClique para marcar destino",
+			"🐟", Color(1.0, 0.88, 0.40), "landmarks", 11, 2.10)
 
 	# 7 Masmorras entráveis (1 em cada reino + Ilha Central — categoria própria "dungeons")
 	for dg in WORLD_INTERIORS.dungeons():
@@ -2008,6 +2081,19 @@ func _on_house_clicked() -> void:
 	else:
 		set_waypoint(_house_world, _house_label)
 
+func set_night_fair(active: bool, world_pos: Vector2, label_name: String = "Feira Noturna das Lanternas") -> void:
+	_has_fair = active
+	_fair_world = world_pos
+	_fair_label = label_name
+	if _fair_marker != null:
+		_fair_marker.visible = active
+		_fair_marker.tooltip_text = "🏮 %s (Aberta à Noite!)\nItens exclusivos noturnos & invocação de Aurora / Lua de Sangue\nClique para marcar destino" % label_name
+	_update_dynamic_positions()
+
+func _on_fair_clicked() -> void:
+	if _has_fair:
+		set_waypoint(_fair_world, _fair_label)
+
 # --- Layout, Zoom e Pan ------------------------------------------------------
 
 func is_open() -> bool:
@@ -2193,6 +2279,13 @@ func _update_dynamic_positions() -> void:
 			var hnorm := _world_to_norm(_house_world)
 			_house_marker.position = hnorm * csz - _house_marker.size * 0.5
 			_house_marker.move_to_front()
+
+	if _fair_marker != null:
+		_fair_marker.visible = _has_fair
+		if _has_fair:
+			var fnorm := _world_to_norm(_fair_world)
+			_fair_marker.position = fnorm * csz - _fair_marker.size * 0.5
+			_fair_marker.move_to_front()
 
 	_update_vector_overlay()
 

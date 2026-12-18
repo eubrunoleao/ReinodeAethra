@@ -17,6 +17,7 @@ const SETTLEMENTS := preload("res://world/settlements/settlement_data.gd")
 const WORLD_POIS := preload("res://world/core/world_pois.gd")
 const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
 const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
+const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MINIMAP_SIZE := 172.0
@@ -60,6 +61,8 @@ var _event_color: Color = Color(1.0, 0.56, 0.16)
 var _has_house: bool = false
 var _house_world: Vector2 = Vector2.ZERO
 var _house_stage: int = -1
+var _has_fair: bool = false
+var _fair_world: Vector2 = Vector2.ZERO
 var _map_icons: Array[Dictionary] = []
 var _broken_bridges: Dictionary = {}
 var _custom_pins: Array[Dictionary] = []
@@ -92,6 +95,8 @@ class MinimapOverlay:
 	var has_house: bool = false
 	var house_pos: Vector2 = Vector2.ZERO
 	var house_stage: int = -1
+	var has_fair: bool = false
+	var fair_pos: Vector2 = Vector2.ZERO
 	var has_waypoint: bool = false
 	var waypoint_pos: Vector2 = Vector2.ZERO
 	var pulse_time: float = 0.0
@@ -250,6 +255,14 @@ class MinimapOverlay:
 				draw_colored_polygon(roof, hcol)
 				draw_rect(Rect2(hp + Vector2(-3.8, -0.8), Vector2(7.6, 5.2)), hcol.darkened(0.15), true)
 				draw_rect(Rect2(hp + Vector2(-3.8, -0.8), Vector2(7.6, 5.2)), Color(0.05, 0.08, 0.10, 0.95), false, 1.1)
+
+		# Marcador pulsante da Feira Noturna das Lanternas quando ativa à noite.
+		if has_fair:
+			var frel := _to_screen_rel(fair_pos)
+			if absf(frel.x) <= half.x - 4.0 and absf(frel.y) <= half.y - 4.0:
+				var fp := ctr + frel
+				draw_arc(fp, 4.6 + pulse * 3.0, 0.0, TAU, 16, Color(1.0, 0.72, 0.24, 0.85 - pulse * 0.42), 1.4, true)
+				_draw_diamond(fp, 3.8, Color(1.0, 0.80, 0.30), Color(0.18, 0.06, 0.02, 0.95))
 
 		# Marcador de destino (Waypoint): linha + ponto pulsante ou seta presa na borda.
 		if has_waypoint:
@@ -552,6 +565,10 @@ func _build_icon_catalog() -> void:
 	_map_icons.append({
 		"pos": fb["pos"], "kind": &"boss", "name": String(fb["nome"]), "id": String(fb["id"]),
 	})
+	var lev: Dictionary = WORLD_OCEANS.sea_serpent_spot()
+	_map_icons.append({
+		"pos": lev["pos"], "kind": &"boss", "name": String(lev["nome"]), "id": String(lev["id"]),
+	})
 	for sh in WORLD_POIS.shrines():
 		_map_icons.append({
 			"pos": sh["pos"], "kind": &"shrine", "name": String(sh["nome"]), "id": String(sh["id"]),
@@ -584,6 +601,9 @@ func _build_icon_catalog() -> void:
 		_map_icons.append({"pos": isl["pos"], "kind": &"landmark", "name": String(isl["nome"]), "color": Color(0.52, 0.96, 1.0)})
 	for rn in WORLD_MONUMENTS.monumental_ruins():
 		_map_icons.append({"pos": rn["pos"], "kind": &"landmark", "name": String(rn["nome"]), "color": rn["color"] as Color})
+	for wr_any in WORLD_OCEANS.shipwrecks():
+		var wr: Dictionary = wr_any
+		_map_icons.append({"pos": wr["pos"], "kind": &"landmark", "name": String(wr["nome"]), "color": Color(0.32, 0.94, 1.0)})
 
 func _build_minimap() -> void:
 	var frame := PanelContainer.new()
@@ -824,6 +844,10 @@ func set_player_house(placed: bool, world_pos: Vector2, stage: int) -> void:
 	_house_world = world_pos
 	_house_stage = stage
 
+func set_night_fair(active: bool, world_pos: Vector2) -> void:
+	_has_fair = active
+	_fair_world = world_pos
+
 func _on_region_changed(title: String, subtitle: String, is_safe: bool) -> void:
 	if _zone_label != null:
 		_zone_label.text = "Zona Segura" if is_safe else "Zona PvP"
@@ -969,6 +993,8 @@ func _process(delta: float) -> void:
 		_mini_overlay.has_house = _has_house
 		_mini_overlay.house_pos = _house_world
 		_mini_overlay.house_stage = _house_stage
+		_mini_overlay.has_fair = _has_fair
+		_mini_overlay.fair_pos = _fair_world
 		_mini_overlay.has_waypoint = _has_waypoint
 		_mini_overlay.waypoint_pos = _waypoint_world
 		_mini_overlay.pulse_time = _anim_time

@@ -15,6 +15,8 @@ uniform float cloud_scale = 3.0;
 uniform float cloud_speed = 0.015;
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float aurora_intensity : hint_range(0.0, 1.0) = 0.40;
+uniform float aurora_boost : hint_range(0.0, 2.2) = 1.0;
+uniform float blood_moon_factor : hint_range(0.0, 1.0) = 0.0;
 
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -42,11 +44,16 @@ void sky() {
 	col += sun_color * smoothstep(sun_size, 1.0, s) * 1.35 * sun_vis;
 	col += sun_color * pow(s, 24.0) * 0.35 * sun_vis;
 
-	// Lua Maior prateada no lado oposto do sol.
+	// Lua Maior prateada (ou Lua de Sangue carmesim ampliada durante o fenômeno!).
 	vec3 m1_dir = -sd;
 	float m1 = max(dot(EYEDIR, m1_dir), 0.0);
-	col += vec3(0.84, 0.90, 1.0) * smoothstep(0.9991, 0.9996, m1) * 1.05 * night_factor;
-	col += vec3(0.45, 0.60, 0.90) * pow(m1, 34.0) * 0.28 * night_factor;
+	float m1_edge = mix(0.9991, 0.9980, blood_moon_factor);
+	vec3 m1_disk_col = mix(vec3(0.84, 0.90, 1.0), vec3(1.0, 0.14, 0.10), blood_moon_factor);
+	vec3 m1_halo_col = mix(vec3(0.45, 0.60, 0.90), vec3(0.95, 0.12, 0.08), blood_moon_factor);
+	col += m1_disk_col * smoothstep(m1_edge, m1_edge + 0.0005, m1) * mix(1.05, 1.65, blood_moon_factor) * night_factor;
+	col += m1_halo_col * pow(m1, mix(34.0, 14.0, blood_moon_factor)) * mix(0.28, 0.62, blood_moon_factor) * night_factor;
+	// Rubor carmesim sutil no horizonte durante a Lua de Sangue.
+	col += vec3(0.32, 0.03, 0.04) * blood_moon_factor * night_factor * (1.0 - smoothstep(-0.02, 0.55, h));
 
 	// Segunda Lua menor (Lua Arcana azul-turquesa) em órbita deslocada.
 	vec3 m2_dir = normalize(vec3(m1_dir.x * 0.68 + m1_dir.z * 0.62, max(m1_dir.y * 0.72, 0.0) + 0.28, m1_dir.z * 0.68 - m1_dir.x * 0.62));
@@ -67,16 +74,19 @@ void sky() {
 				col += scol * twinkle * night_factor * smoothstep(0.06, 0.32, h);
 			}
 
-			// Aurora Boreal estilizada ondulando no céu norte (-Z).
-			float north_mask = smoothstep(0.35, -0.35, EYEDIR.z) * smoothstep(0.08, 0.28, h) * (1.0 - smoothstep(0.52, 0.85, h));
-			if (aurora_intensity > 0.02 && north_mask > 0.01) {
+			// Aurora Boreal estilizada em duas cortinas ondulando no céu norte (-Z).
+			float north_mask = smoothstep(0.38, -0.32, EYEDIR.z) * smoothstep(0.06, 0.26, h) * (1.0 - smoothstep(0.58, 0.90, h));
+			float eff_aurora = aurora_intensity * aurora_boost * (1.0 - blood_moon_factor * 0.85);
+			if (eff_aurora > 0.02 && north_mask > 0.01) {
 				vec2 auv = vec2(EYEDIR.x / (h + 0.25) * 2.1, h * 3.8);
 				float wave = sin(auv.x * 2.4 + TIME * 0.28 + noise(vec2(auv.x * 1.5, TIME * 0.12)) * 3.5);
-				float ribbon = exp(-pow(abs(auv.y - 1.35 - wave * 0.32), 2.0) * 7.5);
+				float ribbon1 = exp(-pow(abs(auv.y - 1.35 - wave * 0.32), 2.0) * 7.0);
+				float wave2 = cos(auv.x * 3.1 - TIME * 0.22 + noise(vec2(auv.x * 2.0, TIME * 0.16)) * 2.8);
+				float ribbon2 = exp(-pow(abs(auv.y - 1.88 - wave2 * 0.28), 2.0) * 9.0) * max(aurora_boost - 0.7, 0.0);
 				float rays = 0.55 + 0.45 * noise(vec2(auv.x * 7.5 + TIME * 0.35, auv.y * 1.4));
-				float a_mask = ribbon * rays * north_mask * night_factor * aurora_intensity;
-				vec3 a_col = mix(vec3(0.18, 0.96, 0.68), vec3(0.62, 0.36, 0.98), clamp(auv.y - 0.85, 0.0, 1.0));
-				col += a_col * a_mask * 0.62;
+				float a_mask = (ribbon1 + ribbon2 * 0.75) * rays * north_mask * night_factor * eff_aurora;
+				vec3 a_col = mix(vec3(0.16, 0.98, 0.72), vec3(0.66, 0.34, 1.0), clamp(auv.y - 0.85, 0.0, 1.0));
+				col += a_col * a_mask * 0.68;
 			}
 
 			// Estrela cadente sutil a cada ~9 segundos no céu alto.
