@@ -20,6 +20,8 @@ const COMP_DEFS := {
 	"guerreiro": {
 		"id": "guerreiro", "nome": "Thorin, Cavaleiro da Guarda", "short": "Thorin",
 		"role": "Guerreiro Corpo-a-Corpo", "icon": "🛡", "cost": 220,
+		"race": "anao", "gender": "masculino", "weapon": "espada", "scale": 1.16,
+		"idle_anim": "UAL2/Idle_Shield", "atk_anim": "UAL2/Sword_Regular_A",
 		"color": Color(1.0, 0.78, 0.34), "cloak": Color("#2a4a7c"), "armor": Color("#9ca6b4"),
 		"range": 3.2, "cd": 1.35, "base_dmg": 20.0, "lv_scale": 2.6, "ranged": false, "elem": "fisico",
 		"desc": "Avança contra inimigos próximos com espada e escudo, causando alto dano físico.",
@@ -27,6 +29,8 @@ const COMP_DEFS := {
 	"arqueira": {
 		"id": "arqueira", "nome": "Sylphie, Arqueira Élfica", "short": "Sylphie",
 		"role": "Atiradora à Distância", "icon": "🏹", "cost": 250,
+		"race": "elfo", "gender": "feminino", "weapon": "arco", "scale": 1.02,
+		"idle_anim": "UAL1/Idle", "atk_anim": "UAL1/Spell_Simple_Shoot",
 		"color": Color(0.42, 0.98, 0.68), "cloak": Color("#266b46"), "armor": Color("#7c5c38"),
 		"range": 22.0, "cd": 1.25, "base_dmg": 18.0, "lv_scale": 2.4, "ranged": true, "elem": "fisico",
 		"desc": "Dispara flechas esmeralda precisas de longe contra monstros e chefes.",
@@ -34,6 +38,8 @@ const COMP_DEFS := {
 	"mago": {
 		"id": "mago", "nome": "Orin, Mago Arcano", "short": "Orin",
 		"role": "Mago & Curandeiro", "icon": "🔮", "cost": 280,
+		"race": "humano", "gender": "masculino", "weapon": "cajado", "scale": 1.02,
+		"idle_anim": "UAL1/Spell_Simple_Idle", "atk_anim": "UAL1/Spell_Simple_Shoot",
 		"color": Color(0.56, 0.80, 1.0), "cloak": Color("#3c2874"), "armor": Color("#544684"),
 		"range": 21.0, "cd": 1.50, "base_dmg": 16.0, "lv_scale": 2.2, "ranged": true, "elem": "arcano",
 		"desc": "Lança projéteis arcanos nos inimigos e cura +18% da sua Vida periodicamente!",
@@ -48,12 +54,14 @@ var fighter: Fighter
 var _comp_root: Node3D
 var _body_pivot: Node3D
 var _weapon_pivot: Node3D
+var _comp_anim: AnimationPlayer
 var _comp_id: String = ""
 var _comp_pos: Vector3 = Vector3.ZERO
 var _comp_yaw: float = 0.0
 var _atk_cd: float = 0.0
 var _heal_cd: float = 4.0
 var _swing_t: float = 0.0
+var _atk_anim_t: float = 0.0
 var _walk_t: float = 0.0
 var _scan_t: float = 0.0
 var _target_mob: Node3D
@@ -148,6 +156,7 @@ func _process(delta: float) -> void:
 			_heal_cd = 14.0
 			var heal_amt := fighter.max_health * 0.18
 			fighter.heal(heal_amt)
+			_trigger_companion_action_anim("UAL1/Spell_Simple_Shoot", 0.65)
 			SpellVFX.sparkle_burst(self, p + Vector3(0.0, 1.3, 0.0), Color(0.45, 0.96, 0.72), 18, "heal_ring")
 			status_message.emit("🔮 Orin lançou Cura Arcana em você (+%.0f Vida)!" % heal_amt)
 
@@ -188,10 +197,11 @@ func _process(delta: float) -> void:
 	var to_g := Vector3(move_goal.x - _comp_pos.x, 0.0, move_goal.z - _comp_pos.z)
 	var gdist := to_g.length()
 	var moving := false
+	var cur_spd := 0.0
 	if gdist > (0.6 if in_combat else 2.2):
 		moving = true
-		var spd := move_spd if gdist < 14.0 else 16.5
-		var step_v := to_g.normalized() * minf(spd * delta, gdist)
+		cur_spd = move_spd if gdist < 14.0 else 16.5
+		var step_v := to_g.normalized() * minf(cur_spd * delta, gdist)
 		_comp_pos.x += step_v.x
 		_comp_pos.z += step_v.z
 		_comp_yaw = lerp_angle(_comp_yaw, atan2(step_v.x, step_v.z), clampf(delta * 9.0, 0.0, 1.0))
@@ -201,21 +211,33 @@ func _process(delta: float) -> void:
 	_comp_root.position = _comp_pos
 	_comp_root.rotation.y = _comp_yaw
 
-	if _body_pivot != null:
-		if moving:
-			_walk_t += delta * 10.0
-			_body_pivot.position.y = absf(sin(_walk_t)) * 0.14
-			_body_pivot.rotation.z = sin(_walk_t) * 0.06
+	# Animação real do esqueleto UAL1/UAL2 (ou fallback procedural caso o preset não carregue)
+	if _comp_anim != null and is_instance_valid(_comp_anim):
+		if _atk_anim_t > 0.0:
+			_atk_anim_t = maxf(_atk_anim_t - delta, 0.0)
 		else:
-			_body_pivot.position.y = lerpf(_body_pivot.position.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-			_body_pivot.rotation.z = lerpf(_body_pivot.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-
-	if _weapon_pivot != null:
-		if _swing_t > 0.0:
-			_swing_t = maxf(_swing_t - delta * 4.5, 0.0)
-			_weapon_pivot.rotation.x = sin(_swing_t * PI) * 1.25
-		else:
-			_weapon_pivot.rotation.x = 0.0
+			if moving:
+				var move_clip := "UAL1/Sprint" if cur_spd >= 13.0 else ("UAL1/Jog_Fwd" if cur_spd >= 6.5 else "UAL1/Walk")
+				var sp_sc := clampf(cur_spd / 9.5, 0.85, 1.45) if move_clip == "UAL1/Sprint" else clampf(cur_spd / 6.2, 0.85, 1.55)
+				WorldPresets.play_safe(_comp_anim, move_clip, 0.16, sp_sc)
+			else:
+				var idle_c := String(def.get("idle_anim", "UAL1/Idle"))
+				WorldPresets.play_safe(_comp_anim, idle_c, 0.20, 1.0)
+	else:
+		if _body_pivot != null:
+			if moving:
+				_walk_t += delta * 10.0
+				_body_pivot.position.y = absf(sin(_walk_t)) * 0.14
+				_body_pivot.rotation.z = sin(_walk_t) * 0.06
+			else:
+				_body_pivot.position.y = lerpf(_body_pivot.position.y, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+				_body_pivot.rotation.z = lerpf(_body_pivot.rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
+		if _weapon_pivot != null:
+			if _swing_t > 0.0:
+				_swing_t = maxf(_swing_t - delta * 4.5, 0.0)
+				_weapon_pivot.rotation.x = sin(_swing_t * PI) * 1.25
+			else:
+				_weapon_pivot.rotation.x = 0.0
 
 func _sample_ground(x: float, z: float) -> float:
 	var h := world_map.get_height(x, z)
@@ -240,6 +262,7 @@ func _find_nearest_enemy(ref_p: Vector3, max_r: float) -> Node3D:
 
 func _perform_attack(def: Dictionary, target: Node3D) -> void:
 	_swing_t = 1.0
+	_trigger_companion_action_anim(String(def.get("atk_anim", "UAL1/Sword_Attack")), 0.55)
 	var plv := profile.level if profile != null else 1
 	var dmg := float(def["base_dmg"]) + float(plv) * float(def["lv_scale"])
 	var col: Color = def["color"] as Color
@@ -249,6 +272,14 @@ func _perform_attack(def: Dictionary, target: Node3D) -> void:
 	else:
 		_deal_companion_damage(target, dmg, elem)
 		SpellVFX.sparkle_burst(self, target.global_position + Vector3(0.0, 1.3, 0.0), col, 12, "spark")
+
+func _trigger_companion_action_anim(clip: String, duration: float) -> void:
+	if _comp_anim == null or not is_instance_valid(_comp_anim):
+		return
+	var chosen := WorldPresets.resolve_anim(_comp_anim, [clip, "UAL1/Sword_Attack", "UAL2/Melee_Hook", "UAL1/Punch_Cross"])
+	if chosen != "":
+		_atk_anim_t = duration
+		_comp_anim.play(chosen, 0.08, 1.25)
 
 func _deal_companion_damage(target: Node3D, dmg: float, elem: String) -> void:
 	if target == null or not is_instance_valid(target):
@@ -313,6 +344,8 @@ func _despawn_companion() -> void:
 	_comp_root = null
 	_body_pivot = null
 	_weapon_pivot = null
+	_comp_anim = null
+	_atk_anim_t = 0.0
 	_refresh_badge()
 
 func _spawn_companion(cid: String) -> void:
@@ -332,51 +365,70 @@ func _spawn_companion(cid: String) -> void:
 	_comp_root.position = _comp_pos
 	add_child(_comp_root)
 
-	_body_pivot = Node3D.new()
-	_comp_root.add_child(_body_pivot)
-
-	var cloak_m := _make_mat(def["cloak"] as Color, 0.82)
-	var armor_m := _make_mat(def["armor"] as Color, 0.45, 0.45)
-	var skin_m := _make_mat(Color("#e8c39e"), 0.72)
-	var gold_m := _make_mat(Color("#dfb03e"), 0.34, 0.72)
+	# Usa o preset oficial rigged do projeto + arma 3D real KayKit no osso da mão!
+	var npc_res := WorldPresets.spawn_npc(
+		_comp_root,
+		String(def.get("race", "humano")),
+		String(def.get("gender", "masculino")),
+		Vector3.ZERO, 0.0,
+		String(def.get("idle_anim", "UAL1/Idle")),
+		String(def.get("weapon", "espada")),
+		float(def.get("scale", 1.0))
+	)
+	var gold_m := WorldPBR.make("metal", Color("#dfb03e"), 0.34, 0.72, 0.38)
 	var glow_m := StandardMaterial3D.new()
 	glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_m.albedo_color = acc
 	glow_m.emission_enabled = true; glow_m.emission = acc; glow_m.emission_energy_multiplier = 3.2
 
-	# Pernas, tronco, capa e cabeça
-	for lx in [-0.14, 0.14]:
-		_add_box(_body_pivot, Vector3(lx, 0.40, 0.0), Vector3(0.16, 0.78, 0.18), armor_m)
-	_add_box(_body_pivot, Vector3(0.0, 1.12, 0.0), Vector3(0.50, 0.72, 0.32), cloak_m)
-	_add_box(_body_pivot, Vector3(0.0, 1.05, -0.20), Vector3(0.48, 0.85, 0.08), cloak_m)
-	_add_cyl(_body_pivot, Vector3(0.0, 1.68, 0.0), 0.18, 0.18, 0.34, skin_m)
-
-	_weapon_pivot = Node3D.new()
-	_weapon_pivot.position = Vector3(0.32, 1.25, 0.08)
-	_body_pivot.add_child(_weapon_pivot)
-
-	if cid == "guerreiro":
-		# Elmo + Espada Longa + Escudo Dourado
-		_add_cyl(_body_pivot, Vector3(0.0, 1.84, 0.0), 0.20, 0.22, 0.24, armor_m)
-		_add_box(_weapon_pivot, Vector3(0.0, 0.42, 0.34), Vector3(0.08, 1.15, 0.14), armor_m)
-		_add_box(_weapon_pivot, Vector3(0.0, -0.04, 0.34), Vector3(0.34, 0.08, 0.10), gold_m)
-		_add_box(_body_pivot, Vector3(-0.36, 1.15, 0.24), Vector3(0.12, 0.72, 0.56), gold_m)
-	elif cid == "arqueira":
-		# Capuz élfico + Arco Longo + Aljava
-		_add_cyl(_body_pivot, Vector3(0.0, 1.88, 0.0), 0.06, 0.24, 0.32, cloak_m)
-		_add_box(_weapon_pivot, Vector3(0.0, 0.15, 0.38), Vector3(0.08, 1.15, 0.10), gold_m)
-		_add_box(_weapon_pivot, Vector3(0.0, 0.15, 0.45), Vector3(0.05, 0.05, 0.65), glow_m)
+	if not npc_res.is_empty():
+		_comp_anim = npc_res.get("anim") as AnimationPlayer
+		var skel := npc_res.get("skeleton") as Skeleton3D
+		if skel != null:
+			if cid == "guerreiro" and skel.find_bone("hand_l") != -1:
+				# Escudo heráldico real preso à mão esquerda de Thorin!
+				var ba := BoneAttachment3D.new()
+				ba.bone_name = "hand_l"
+				skel.add_child(ba)
+				var shield_m := WorldPBR.make("metal", Color("#3a5a8c"), 0.42, 0.55, 0.45)
+				_add_box(ba, Vector3(0.0, 0.04, 0.14), Vector3(0.46, 0.62, 0.08), shield_m)
+				_add_box(ba, Vector3(0.0, 0.04, 0.18), Vector3(0.18, 0.24, 0.04), gold_m)
+			elif cid == "mago":
+				var w_nd := npc_res.get("weapon") as Node3D
+				if w_nd != null:
+					# Orbe arcano luminoso no topo do cajado KayKit de Orin!
+					var orb := MeshInstance3D.new()
+					var sp := SphereMesh.new(); sp.radius = 0.16; sp.height = 0.32
+					orb.mesh = sp; orb.material_override = glow_m
+					orb.position = Vector3(0.0, 1.68, 0.0)
+					orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					w_nd.add_child(orb)
+		# Aura discreta sob os pés indicando aliado recrutado
+		var aura_m := StandardMaterial3D.new()
+		aura_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		aura_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		aura_m.albedo_color = Color(acc.r, acc.g, acc.b, 0.26)
+		_add_cyl(_comp_root, Vector3(0.0, 0.05, 0.0), 0.58, 0.58, 0.03, aura_m)
 	else:
-		# Chapéu pontudo de mago + Cajado Arcano luminoso
-		_add_cyl(_body_pivot, Vector3(0.0, 2.02, 0.0), 0.04, 0.28, 0.55, cloak_m)
-		_add_cyl(_weapon_pivot, Vector3(0.0, 0.22, 0.28), 0.05, 0.06, 1.65, gold_m)
-		_add_cyl(_weapon_pivot, Vector3(0.0, 1.14, 0.28), 0.16, 0.16, 0.28, glow_m)
+		# Fallback seguro caso cena não carregue
+		_body_pivot = Node3D.new()
+		_comp_root.add_child(_body_pivot)
+		var cloak_m := _make_mat(def["cloak"] as Color, 0.82)
+		var armor_m := _make_mat(def["armor"] as Color, 0.45, 0.45)
+		var skin_m := _make_mat(Color("#e8c39e"), 0.72)
+		for lx in [-0.14, 0.14]:
+			_add_box(_body_pivot, Vector3(lx, 0.40, 0.0), Vector3(0.16, 0.78, 0.18), armor_m)
+		_add_box(_body_pivot, Vector3(0.0, 1.12, 0.0), Vector3(0.50, 0.72, 0.32), cloak_m)
+		_add_cyl(_body_pivot, Vector3(0.0, 1.68, 0.0), 0.18, 0.18, 0.34, skin_m)
+		_weapon_pivot = Node3D.new()
+		_weapon_pivot.position = Vector3(0.32, 1.25, 0.08)
+		_body_pivot.add_child(_weapon_pivot)
 
 	var lbl := Label3D.new()
 	lbl.text = "%s %s" % [String(def["icon"]), String(def["short"])]
 	lbl.pixel_size = 0.0078; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.modulate = acc.lightened(0.22); lbl.outline_size = 5
-	lbl.position = Vector3(0.0, 2.45, 0.0); lbl.visibility_range_end = 45.0
+	lbl.position = Vector3(0.0, 2.38, 0.0); lbl.visibility_range_end = 45.0
 	_comp_root.add_child(lbl)
 	_refresh_badge()
 

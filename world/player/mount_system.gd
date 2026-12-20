@@ -87,6 +87,39 @@ func setup(p_map: WorldMap) -> void:
 	_build_wagon()
 	set_mounted(false, false)
 
+## Modo selvagem (santuários de doma): monta apenas a criatura articulada completa, sem carroça nem física.
+func setup_wild(sp_id: String) -> void:
+	_build_horse()
+	set_mount_species(sp_id)
+	active = false
+	parked = false
+	if _horse_root != null:
+		_horse_root.top_level = false
+		_horse_root.position = Vector3.ZERO
+		_horse_root.rotation = Vector3.ZERO
+		_horse_root.visible = true
+	if _harness_bars != null:
+		_harness_bars.visible = false
+	if _park_label != null:
+		_park_label.visible = false
+
+## Animação orgânica da criatura selvagem aguardando doma (respiração, cabeça, cauda e asas do Grifo).
+func update_wild(delta: float) -> void:
+	if _body_pivot == null:
+		return
+	_idle_t += delta
+	_body_pivot.position.y = 1.24 + sin(_idle_t * 2.2) * 0.025
+	if _neck_pivot != null:
+		_neck_pivot.rotation.x = sin(_idle_t * 1.45) * 0.08
+		_neck_pivot.rotation.y = sin(_idle_t * 0.72) * 0.22
+	if _tail_pivot != null:
+		_tail_pivot.rotation.z = sin(_idle_t * 2.6) * 0.16
+	if species_id == "grifo" and _wing_l != null and _wing_r != null:
+		_wing_t += delta * 2.8
+		var fl := 0.24 + sin(_wing_t) * 0.34
+		_wing_l.rotation.z = fl
+		_wing_r.rotation.z = -fl
+
 # --- Controle de estado -------------------------------------------------------
 
 func set_mounted(p_mounted: bool, p_wagon: bool) -> void:

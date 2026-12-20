@@ -157,6 +157,7 @@ func _build_entrances() -> void:
 			"id": "taverna_" + String(def["id"]),
 			"nome": "Taverna de " + String(def["nome"]),
 			"city": String(def["nome"]),
+			"raca": def["raca"],
 			"kind": "tavern",
 			"pos2": tpos2,
 			"pos": Vector3(tpos2.x, gh, tpos2.y),
@@ -401,19 +402,25 @@ func _spawn_entrance_arch(e: Dictionary) -> Node3D:
 	var is_tav := String(e["kind"]) == "tavern"
 	var acc: Color = e["accent"] as Color
 
-	var stone := StandardMaterial3D.new()
-	stone.albedo_color = Color("#5b3b20") if is_tav else Color("#3c404a")
-	stone.roughness = 0.88
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glow.albedo_color = Color(acc.r, acc.g, acc.b, 0.42)
 	glow.emission_enabled = true; glow.emission = acc; glow.emission_energy_multiplier = 2.4
 
-	_add_solid_box(root, Vector3(-1.85, 2.0, 0.0), Vector3(0.65, 4.0, 0.8), stone, false)
-	_add_solid_box(root, Vector3(1.85, 2.0, 0.0), Vector3(0.65, 4.0, 0.8), stone, false)
-	_add_solid_box(root, Vector3(0.0, 4.1, 0.0), Vector3(4.5, 0.65, 1.0), stone, false)
-	_add_solid_box(root, Vector3(0.0, 1.9, 0.0), Vector3(3.0, 3.6, 0.16), glow, false)
+	# Portal real usando Wall_Arch e pilares de tijolo/madeira do kit Medieval Village!
+	var pp: Array = []
+	HouseFactory.place_scaled(pp, "Wall_Arch", Vector3(0.0, 0.0, 0.0), 0.0, 1.45)
+	HouseFactory.place(pp, "Corner_Exterior_Wood" if is_tav else "Corner_Exterior_Brick", Vector3(-2.1, 0.0, 0.0), 0.0)
+	HouseFactory.place(pp, "Corner_Exterior_Wood" if is_tav else "Corner_Exterior_Brick", Vector3(2.1, 0.0, 0.0), PI * 0.5)
+	if is_tav:
+		HouseFactory.place(pp, "Prop_Crate", Vector3(-2.6, 0.0, 0.9), 0.4)
+		HouseFactory.place(pp, "Prop_Crate", Vector3(2.6, 0.0, 0.8), -0.3)
+	else:
+		HouseFactory.place(pp, "Prop_Vine1", Vector3(-1.4, 3.2, 0.35), 0.0)
+		HouseFactory.place(pp, "Prop_Vine2", Vector3(1.4, 3.1, 0.35), 0.0)
+	WorldPresets.spawn_kit_batch(root, pp, null, false, 200.0)
+	_add_solid_box(root, Vector3(0.0, 1.9, 0.0), Vector3(2.8, 3.4, 0.16), glow, false)
 
 	var lt := OmniLight3D.new()
 	lt.light_color = acc; lt.light_energy = 2.2; lt.omni_range = 14.0
@@ -451,19 +458,25 @@ func _build_tavern_room(def: Dictionary) -> void:
 	var w := 18.0
 	var d := 14.0
 	var h := 6.5
-	var floor_m := _mat(Color("#5c3a20"), 0.85)
-	var wall_m := _mat(Color("#47362b"), 0.90)
-	var wood_m := _mat(Color("#724926"), 0.82)
-	var hearth_m := _mat(Color("#54565c"), 0.92)
+	var floor_m := WorldPBR.make("wood", Color("#6a4628"), 0.85, 0.0, 0.30)
+	var wall_m := WorldPBR.make("plaster", Color("#8a745d"), 0.90, 0.0, 0.24)
+	var wood_m := WorldPBR.make("wood", Color("#7c522c"), 0.82, 0.0, 0.36)
+	var hearth_m := WorldPBR.make("brick", Color("#6a6c74"), 0.92, 0.0, 0.28)
 	var fire_m := _glow_mat(Color(1.0, 0.55, 0.14), 3.4)
 	var door_m := _glow_mat(Color(0.55, 0.92, 1.0), 1.8)
 
 	_build_room_shell(_interior_root, w, d, h, floor_m, wall_m)
 
-	# Lareira acolhedora na parede leste + mesas + balcão do Taverneiro ao norte.
+	# Lareira acolhedora na parede leste + mesas + balcão + barris/caixotes + Taverneiro NPC real animado!
 	_add_solid_box(_interior_root, Vector3(w * 0.5 - 1.0, 1.6, 0.0), Vector3(1.6, 3.2, 3.4), hearth_m, true)
 	_add_solid_box(_interior_root, Vector3(w * 0.5 - 1.5, 0.7, 0.0), Vector3(0.8, 1.0, 1.8), fire_m, false)
 	_add_solid_box(_interior_root, Vector3(0.0, 0.65, -d * 0.5 + 2.6), Vector3(7.4, 1.3, 1.2), wood_m, true)
+
+	WorldPresets.spawn_kit(_interior_root, "Prop_Crate", Vector3(-4.5, 0.0, -d * 0.5 + 1.4), 0.25, Vector3(0.95, 0.95, 0.95), false)
+	WorldPresets.spawn_kit(_interior_root, "Prop_Crate", Vector3(4.5, 0.0, -d * 0.5 + 1.5), -0.35, Vector3(0.95, 0.95, 0.95), false)
+	var tav_race := String(def.get("raca", "humano"))
+	WorldPresets.spawn_npc(_interior_root, tav_race, "masculino",
+		Vector3(0.0, 0.0, -d * 0.5 + 1.55), 0.0, "UAL1/Idle_Talking", "", 1.0, 0.2)
 
 	for tx in [-4.5, 3.5]:
 		for tz in [-1.5, 2.6]:

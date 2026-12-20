@@ -316,14 +316,64 @@ func _spawn_cemetery(c: Dictionary) -> void:
 	glow.albedo_color = Color(acc.r, acc.g, acc.b, 0.52)
 	glow.emission_enabled = true; glow.emission = acc; glow.emission_energy_multiplier = 3.0
 
-	# Portão frontal de ferro + pilares de pedra (+Z)
-	_add_box(root, Vector3(-3.2, 2.3, 12.0), Vector3(1.1, 4.6, 1.1), dark_stone, true)
-	_add_box(root, Vector3(3.2, 2.3, 12.0), Vector3(1.1, 4.6, 1.1), dark_stone, true)
-	_add_box(root, Vector3(0.0, 4.4, 12.0), Vector3(7.2, 0.45, 0.45), iron, false)
-	for side in [-1.0, 1.0]:
-		_add_box(root, Vector3(side * 9.0, 0.9, 12.0), Vector3(10.5, 1.8, 0.65), stone, true)
-		_add_box(root, Vector3(side * 14.0, 0.9, 0.0), Vector3(0.65, 1.8, 24.0), stone, true)
-	_add_box(root, Vector3(0.0, 0.9, -12.0), Vector3(28.0, 1.8, 0.65), stone, true)
+	# 1. Portão monumental Wall_Arch + Cerca Gótica de Ferro Forjado + Mausoléu Real do kit!
+	var kit_p: Array = []
+	HouseFactory.place_scaled(kit_p, "Wall_Arch", Vector3(0.0, 0.0, 12.0), 0.0, 1.55)
+	for cx in [-13.5, 13.5]:
+		for cz in [-12.0, 12.0]:
+			HouseFactory.place(kit_p, "Corner_Exterior_Brick", Vector3(cx, 0.0, cz), 0.0)
+	# Cerca gótica de ferro nas 4 faces (espaçadas a cada 2,8 m)
+	for sx in [-10.8, -7.8, -4.8, 4.8, 7.8, 10.8]:
+		HouseFactory.place(kit_p, "Prop_MetalFence_Ornament", Vector3(sx, 0.0, 12.0), 0.0)
+	for sx in [-10.8, -7.8, -4.8, -1.8, 1.8, 4.8, 7.8, 10.8]:
+		HouseFactory.place(kit_p, "Prop_MetalFence_Simple", Vector3(sx, 0.0, -12.0), PI)
+	for sz in [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]:
+		HouseFactory.place(kit_p, "Prop_MetalFence_Ornament", Vector3(-13.5, 0.0, sz), -PI * 0.5)
+		HouseFactory.place(kit_p, "Prop_MetalFence_Ornament", Vector3(13.5, 0.0, sz), PI * 0.5)
+
+	# Mausoléu Gótico real no fundo (-Z = -9.4): 6×4 m de tijolo irregular + porta redonda + telhado + heras!
+	var mz := -9.4
+	for mx in [-2.0, 0.0, 2.0]:
+		if is_zero_approx(mx):
+			HouseFactory.place(kit_p, "Wall_UnevenBrick_Door_Round", Vector3(mx, 0.0, mz + 2.0), 0.0)
+			HouseFactory.place(kit_p, "DoorFrame_Round_Brick", Vector3(mx, 0.0, mz + 2.0), 0.0)
+			HouseFactory.place(kit_p, "Door_8_Round", Vector3(mx, 0.0, mz + 2.0), 0.0)
+		else:
+			HouseFactory.place(kit_p, "Wall_UnevenBrick_Straight", Vector3(mx, 0.0, mz + 2.0), 0.0)
+		HouseFactory.place(kit_p, "Wall_UnevenBrick_Straight", Vector3(mx, 0.0, mz - 2.0), PI)
+	for mzs in [-1.0, 1.0]:
+		HouseFactory.place(kit_p, "Wall_UnevenBrick_Straight", Vector3(3.0, 0.0, mz + mzs), PI * 0.5)
+		HouseFactory.place(kit_p, "Wall_UnevenBrick_Straight", Vector3(-3.0, 0.0, mz + mzs), -PI * 0.5)
+	for mcx in [-3.0, 3.0]:
+		for mcz in [-2.0, 2.0]:
+			HouseFactory.place(kit_p, "Corner_Exterior_Brick", Vector3(mcx, 0.0, mz + mcz), 0.0)
+	HouseFactory.place(kit_p, "Roof_RoundTiles_4x6", Vector3(0.0, 3.0, mz), PI * 0.5)
+	HouseFactory.place(kit_p, "Roof_Front_Brick4", Vector3(3.0, 3.0, mz), PI * 0.5)
+	HouseFactory.place(kit_p, "Roof_Front_Brick4", Vector3(-3.0, 3.0, mz), -PI * 0.5)
+	HouseFactory.place(kit_p, "Prop_Vine1", Vector3(-2.1, 2.5, mz + 2.08), 0.0)
+	HouseFactory.place(kit_p, "Prop_Vine2", Vector3(2.1, 2.4, mz + 2.08), 0.0)
+	HouseFactory.place(kit_p, "Prop_Brick1", Vector3(-4.4, 0.0, 8.2), 0.5)
+	HouseFactory.place(kit_p, "Prop_Brick2", Vector3(5.2, 0.0, -5.5), 1.3)
+	HouseFactory.place(kit_p, "Prop_Brick4", Vector3(-3.8, 0.0, -4.2), 2.1)
+	WorldPresets.spawn_kit_batch(root, kit_p, null, false, 280.0)
+
+	# Colisões do Mausoléu + Caminho de lajotas + Árvores mortas/retorcidas reais + rochas & cogumelos
+	var maus_sb := StaticBody3D.new()
+	maus_sb.position = Vector3(0.0, 2.2, mz)
+	var maus_cs := CollisionShape3D.new()
+	var maus_sh := BoxShape3D.new(); maus_sh.size = Vector3(6.2, 4.4, 4.2)
+	maus_cs.shape = maus_sh; maus_sb.add_child(maus_cs); root.add_child(maus_sb)
+
+	for pz in [9.2, 5.4, 1.8, -2.8]:
+		WorldPresets.spawn_nature(root, "RockPath_Square_Wide", Vector3(0.0, 0.03, pz), 0.0, 1.3)
+	WorldPresets.spawn_nature(root, "DeadTree_1", Vector3(-11.4, 0.0, 8.8), 0.4, 1.05, true)
+	WorldPresets.spawn_nature(root, "TwistedTree_1", Vector3(11.6, 0.0, 8.5), 1.8, 0.95, false)
+	WorldPresets.spawn_nature(root, "DeadTree_3", Vector3(-11.2, 0.0, -8.6), 2.5, 1.15, true)
+	WorldPresets.spawn_nature(root, "TwistedTree_2", Vector3(11.4, 0.0, -8.2), 0.9, 1.0, false)
+	WorldPresets.spawn_nature(root, "Rock_Medium_1", Vector3(-8.5, 0.0, -9.8), 0.6, 0.72)
+	WorldPresets.spawn_nature(root, "Rock_Medium_2", Vector3(8.8, 0.0, -9.4), 1.9, 0.68)
+	WorldPresets.spawn_nature(root, "Mushroom_Common", Vector3(-3.8, 0.0, 4.4), 0.4, 1.1)
+	WorldPresets.spawn_nature(root, "Mushroom_Common", Vector3(4.1, 0.0, -2.5), 1.5, 1.0)
 
 	# 12 Lápides e cruzes de pedra inclinadas em fileiras
 	for i in 12:
@@ -336,9 +386,7 @@ func _spawn_cemetery(c: Dictionary) -> void:
 		if k % 2 == 0:
 			_add_box(root, Vector3(gx, 1.82, gz), Vector3(0.62, 0.16, 0.20), dark_stone, false)
 
-	# Mausoléu de pedra no fundo (-Z) + Baú Amaldiçoado + Selo Espectral
-	_add_box(root, Vector3(0.0, 2.4, -9.2), Vector3(6.6, 4.8, 4.2), dark_stone, true)
-	_add_box(root, Vector3(0.0, 5.1, -9.2), Vector3(7.2, 0.7, 4.8), stone, false)
+	# Pedestal + Baú Amaldiçoado + Selo Espectral diante do Mausoléu (-Z = -5.6)
 	_add_box(root, Vector3(0.0, 0.35, -6.0), Vector3(2.2, 0.70, 1.6), stone, true)
 	_add_box(root, Vector3(0.0, 1.05, -6.0), Vector3(1.35, 0.72, 0.85), gold, true)
 

@@ -2791,29 +2791,36 @@ func _build_annex_stable(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_ligh
 
 func _build_annex_garden(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_light: StandardMaterial3D, gst: int) -> void:
 	var soil_mat := _make_mat(Color("#3a281a"), 0.96)
-	var leaf_mat := _make_mat(Color("#3ea846"), 0.80)
 	var bloom_mat := _make_mat(Color("#ffe24a"), 0.45)
 	if gst >= 2:
 		bloom_mat.emission_enabled = true
 		bloom_mat.emission = Color(0.82, 1.0, 0.44)
 		bloom_mat.emission_energy_multiplier = 2.0
-	# Dois canteiros elevados de madeira com terra escura
+	var wood_pbr := WorldPBR.make("wood", Color("#7c5634"), 0.88, 0.0, 0.36)
+	# Cercas de madeira e caixotes reais do kit + 2 canteiros com plantas e flores 3D reais!
+	var gp: Array = []
+	HouseFactory.place_scaled(gp, "Prop_WoodenFence_Single", Vector3(0.0, 0.0, -1.55), 0.0, 0.92)
+	HouseFactory.place_scaled(gp, "Prop_Crate", Vector3(-1.95, 0.0, -1.1), 0.35, 0.65)
+	WorldPresets.spawn_kit_batch(an, gp, null, false, 180.0)
+	WorldPresets.spawn_nature(an, "RockPath_Round_Small_1", Vector3(0.0, 0.02, 1.45), 0.2, 1.1)
+
+	var flowers := ["Flower_1_Clump", "Flower_2_Clump", "Flower_3_Clump", "Flower_4_Clump", "Flower_5_Clump"]
 	for row_z in [-0.65, 0.65]:
-		_add_box(an, Vector3(0.0, 0.22, row_z), Vector3(2.8, 0.44, 0.92), mat_wood, true)
+		_add_box(an, Vector3(0.0, 0.22, row_z), Vector3(2.8, 0.44, 0.92), wood_pbr, true)
 		_add_box(an, Vector3(0.0, 0.42, row_z), Vector3(2.58, 0.08, 0.72), soil_mat, false)
 		for ix in range(-2, 3):
-			var hx := float(ix) * 0.50
+			var hx := float(ix) * 0.52
 			if gst == 0:
-				_add_cyl(an, Vector3(hx, 0.54, row_z), 0.06, 0.18, leaf_mat, false)
+				WorldPresets.spawn_nature(an, "Fern_1", Vector3(hx, 0.44, row_z), float(ix) * 0.9, 0.32)
 			elif gst == 1:
-				_add_cyl(an, Vector3(hx, 0.64, row_z), 0.12, 0.36, leaf_mat, false)
+				WorldPresets.spawn_nature(an, "Plant_1", Vector3(hx, 0.44, row_z), float(ix) * 1.1, 0.48)
 			else:
-				_add_cyl(an, Vector3(hx, 0.70, row_z), 0.15, 0.48, leaf_mat, false)
-				_add_sphere(an, Vector3(hx, 0.98, row_z), 0.13, bloom_mat)
-	# Estacas de cerquinha
+				WorldPresets.spawn_nature(an, String(flowers[(ix + 2) % flowers.size()]),
+					Vector3(hx, 0.44, row_z), float(ix) * 0.8, 0.68, true)
+				_add_sphere(an, Vector3(hx, 0.86, row_z), 0.07, bloom_mat)
 	for cx in [-1.5, 1.5]:
 		for cz in [-1.2, 1.2]:
-			_add_cyl(an, Vector3(cx, 0.45, cz), 0.05, 0.90, mat_wood_light, false)
+			_add_cyl(an, Vector3(cx, 0.45, cz), 0.05, 0.90, mat_wood_light if mat_wood_light != null else mat_wood, false)
 	var lbl := Label3D.new()
 	lbl.text = "🌿 Horta Pronta! [E] Colher" if gst >= 2 else "🌿 Horta de Ervas (Crescendo)"
 	lbl.pixel_size = 0.008; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -2823,69 +2830,89 @@ func _build_annex_garden(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_ligh
 	an.add_child(lbl)
 
 func _build_annex_farm(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_light: StandardMaterial3D) -> void:
-	var roof_red := _make_mat(Color("#8c2d22"), 0.84)
+	var wood_pbr := WorldPBR.make("wood", Color("#7c5634"), 0.88, 0.0, 0.36)
 	var hay_m := _make_mat(Color("#d4aa48"), 0.94)
 	var white_m := _make_mat(Color("#ece8de"), 0.86)
 	var spot_m := _make_mat(Color("#2b231e"), 0.90)
+	var horn_m := _make_mat(Color("#d6ccb4"), 0.76)
+	var pink_m := _make_mat(Color("#dfb0a4"), 0.80)
 	var beak_m := _make_mat(Color("#f2a424"), 0.65)
 	var comb_m := _make_mat(Color("#cc2824"), 0.70)
 	var wool_m := _make_mat(Color("#f5f2ea"), 0.94)
 
-	# Cerca retangular de madeira do curral (5,6 × 4,4 m) + galinheiro ao fundo
-	for sx in [-2.8, 0.0, 2.8]:
-		for sz in [-2.2, 2.2]:
-			_add_box(an, Vector3(sx, 0.55, sz), Vector3(0.14, 1.10, 0.14), mat_wood, false)
-	for sz in [-2.2, 2.2]:
-		_add_box(an, Vector3(0.0, 0.86, sz), Vector3(5.6, 0.10, 0.10), mat_wood_light, false)
-		_add_box(an, Vector3(0.0, 0.44, sz), Vector3(5.6, 0.10, 0.10), mat_wood_light, false)
-	for sx in [-2.8, 2.8]:
-		_add_box(an, Vector3(sx, 0.86, 0.0), Vector3(0.10, 0.10, 4.4), mat_wood_light, false)
-		_add_box(an, Vector3(sx, 0.44, 0.0), Vector3(0.10, 0.10, 4.4), mat_wood_light, false)
+	# Cerca real do kit medieval (Prop_WoodenFence) + galinheiro com telhado de madeira + carroça & caixotes!
+	var fp: Array = []
+	for sx in [-1.6, 1.6]:
+		HouseFactory.place_scaled(fp, "Prop_WoodenFence_Extension1", Vector3(sx, 0.0, -2.35), 0.0, 0.92)
+		HouseFactory.place_scaled(fp, "Prop_WoodenFence_Extension1", Vector3(sx, 0.0, 2.35), PI, 0.92)
+	for sz in [-1.2, 1.2]:
+		HouseFactory.place_scaled(fp, "Prop_WoodenFence_Single", Vector3(-3.05, 0.0, sz), -PI * 0.5, 0.92)
+		HouseFactory.place_scaled(fp, "Prop_WoodenFence_Single", Vector3(3.05, 0.0, sz), PI * 0.5, 0.92)
+	HouseFactory.place_scaled(fp, "Roof_Wooden_2x1", Vector3(-1.85, 1.18, -1.35), 0.0, 0.78)
+	HouseFactory.place_scaled(fp, "Prop_Crate", Vector3(2.15, 0.0, -1.45), 0.25, 0.72)
+	HouseFactory.place_scaled(fp, "Prop_Wagon", Vector3(4.35, 0.0, -0.6), -0.35, 0.78)
+	WorldPresets.spawn_kit_batch(an, fp, null, false, 200.0)
+	WorldPresets.spawn_nature(an, "Grass_Common_Tall", Vector3(-2.3, 0.0, 1.5), 0.4, 0.85)
+	WorldPresets.spawn_nature(an, "Grass_Common_Tall", Vector3(2.2, 0.0, 1.6), 1.8, 0.82)
+	WorldPresets.spawn_nature(an, "RockPath_Round_Small_1", Vector3(0.0, 0.02, 2.6), 0.1, 1.15)
 
-	# Galinheiro com telhado vermelho e feno
-	_add_box(an, Vector3(-1.85, 0.72, -1.35), Vector3(1.45, 1.15, 1.15), mat_wood, true)
-	var coop_r := _add_box(an, Vector3(-1.85, 1.48, -1.35), Vector3(1.75, 0.16, 1.45), roof_red, false)
-	coop_r.rotation.x = 0.22
-	_add_box(an, Vector3(1.95, 0.34, -1.45), Vector3(1.15, 0.66, 0.80), hay_m, false)
+	# Galinheiro PBR + fardo de feno dourado
+	_add_box(an, Vector3(-1.85, 0.62, -1.35), Vector3(1.45, 1.12, 1.15), wood_pbr if wood_pbr != null else mat_wood, true)
+	_add_box(an, Vector3(-1.85, 0.34, -0.76), Vector3(0.46, 0.52, 0.08), mat_wood_light, false)
+	_add_cyl(an, Vector3(1.35, 0.36, -1.55), 0.44, 0.72, hay_m, false)
 
-	# 3 Galinhas animadas bicando e ciscando
+	# 3 Galinhas arredondadas com asas, cauda, bico e crista
 	for ci in 3:
 		var ch := Node3D.new()
 		var bp := Vector3(-1.1 + float(ci) * 0.75, 0.0, 0.55 + float(ci % 2) * 0.55)
 		ch.position = bp
 		an.add_child(ch)
-		_add_box(ch, Vector3(0.0, 0.26, 0.0), Vector3(0.28, 0.26, 0.38), white_m, false)
-		_add_box(ch, Vector3(0.0, 0.44, 0.18), Vector3(0.16, 0.18, 0.18), white_m, false)
-		_add_box(ch, Vector3(0.0, 0.42, 0.30), Vector3(0.08, 0.07, 0.12), beak_m, false)
-		_add_box(ch, Vector3(0.0, 0.56, 0.18), Vector3(0.06, 0.10, 0.14), comb_m, false)
+		_add_sphere(ch, Vector3(0.0, 0.28, 0.0), 0.19, white_m)
+		_add_sphere(ch, Vector3(0.0, 0.44, 0.16), 0.11, white_m)
+		_add_box(ch, Vector3(0.0, 0.42, 0.28), Vector3(0.06, 0.06, 0.12), beak_m, false)
+		_add_box(ch, Vector3(0.0, 0.56, 0.16), Vector3(0.05, 0.09, 0.12), comb_m, false)
+		for wx in [-0.17, 0.17]:
+			_add_box(ch, Vector3(wx, 0.30, -0.02), Vector3(0.05, 0.16, 0.24), white_m, false)
+		_add_box(ch, Vector3(0.0, 0.36, -0.20), Vector3(0.08, 0.14, 0.12), white_m, false)
 		_farm_animals.append({"node": ch, "base": bp, "phase": float(ci) * 2.1, "rad": 0.45, "spd": 1.35, "chicken": true})
 
-	# 2 Vacas malhadas no curral
+	# 2 Vacas malhadas esculpidas (tronco arredondado, focinho rosado, orelhas, chifres e cauda)
 	for vi in 2:
 		var cow := Node3D.new()
 		var bp := Vector3(0.95 + float(vi) * 0.85, 0.0, -0.25 + float(vi) * 1.15)
 		cow.position = bp
 		an.add_child(cow)
-		_add_box(cow, Vector3(0.0, 0.92, 0.0), Vector3(0.74, 0.68, 1.38), white_m, false)
-		_add_box(cow, Vector3(0.36, 0.96, 0.15), Vector3(0.06, 0.38, 0.52), spot_m, false)
-		_add_box(cow, Vector3(-0.36, 0.92, -0.25), Vector3(0.06, 0.36, 0.44), spot_m, false)
-		_add_box(cow, Vector3(0.0, 1.10, 0.84), Vector3(0.46, 0.44, 0.50), white_m, false)
+		_add_box(cow, Vector3(0.0, 0.92, 0.0), Vector3(0.72, 0.66, 1.32), white_m, false)
+		_add_sphere(cow, Vector3(0.0, 0.92, 0.54), 0.35, white_m)
+		_add_sphere(cow, Vector3(0.0, 0.92, -0.54), 0.34, white_m)
+		_add_box(cow, Vector3(0.36, 0.96, 0.15), Vector3(0.05, 0.36, 0.50), spot_m, false)
+		_add_box(cow, Vector3(-0.36, 0.92, -0.25), Vector3(0.05, 0.34, 0.42), spot_m, false)
+		_add_box(cow, Vector3(0.0, 1.12, 0.84), Vector3(0.42, 0.40, 0.46), white_m, false)
+		_add_box(cow, Vector3(0.0, 1.02, 1.10), Vector3(0.34, 0.22, 0.16), pink_m, false)
+		for hx in [-0.22, 0.22]:
+			_add_box(cow, Vector3(hx, 1.34, 0.78), Vector3(0.08, 0.16, 0.08), horn_m, false)
+			_add_box(cow, Vector3(hx * 1.25, 1.20, 0.74), Vector3(0.16, 0.08, 0.08), spot_m, false)
+		_add_cyl(cow, Vector3(0.0, 0.72, -0.82), 0.04, 0.48, spot_m, false)
 		for lx in [-0.24, 0.24]:
 			for lz in [-0.46, 0.46]:
-				_add_box(cow, Vector3(lx, 0.30, lz), Vector3(0.16, 0.60, 0.16), spot_m, false)
+				_add_cyl(cow, Vector3(lx, 0.30, lz), 0.08, 0.62, spot_m, false)
 		_farm_animals.append({"node": cow, "base": bp, "phase": float(vi) * 3.0, "rad": 0.55, "spd": 0.48, "chicken": false})
 
-	# 2 Ovelhas lanudas produzindo Tecido/Lã
+	# 2 Ovelhas lanudas fofas (lã em esferas agrupadas, orelhas e patas finas)
 	for oi in 2:
 		var sh := Node3D.new()
 		var bp := Vector3(-0.45 - float(oi) * 0.85, 0.0, -0.20 + float(oi) * 1.10)
 		sh.position = bp
 		an.add_child(sh)
-		_add_box(sh, Vector3(0.0, 0.64, 0.0), Vector3(0.58, 0.52, 0.90), wool_m, false)
-		_add_box(sh, Vector3(0.0, 0.74, 0.56), Vector3(0.32, 0.30, 0.34), spot_m, false)
+		_add_sphere(sh, Vector3(0.0, 0.66, 0.0), 0.36, wool_m)
+		_add_sphere(sh, Vector3(0.0, 0.64, 0.26), 0.30, wool_m)
+		_add_sphere(sh, Vector3(0.0, 0.64, -0.26), 0.30, wool_m)
+		_add_sphere(sh, Vector3(0.0, 0.76, 0.56), 0.18, spot_m)
+		for ex in [-0.18, 0.18]:
+			_add_box(sh, Vector3(ex, 0.78, 0.52), Vector3(0.14, 0.07, 0.08), spot_m, false)
 		for lx in [-0.18, 0.18]:
-			for lz in [-0.30, 0.30]:
-				_add_box(sh, Vector3(lx, 0.22, lz), Vector3(0.12, 0.44, 0.12), spot_m, false)
+			for lz in [-0.28, 0.28]:
+				_add_cyl(sh, Vector3(lx, 0.22, lz), 0.055, 0.46, spot_m, false)
 		_farm_animals.append({"node": sh, "base": bp, "phase": float(oi) * 2.5 + 1.0, "rad": 0.52, "spd": 0.68, "chicken": false})
 
 	var lbl := Label3D.new()

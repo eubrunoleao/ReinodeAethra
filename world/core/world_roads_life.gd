@@ -65,25 +65,29 @@ const SIGNPOST_DEFS := [
 const INN_DEFS := [
 	{
 		"id": "inn_viajante", "nome": "Estalagem do Viajante",
-		"pos": Vector2(-1890.0, 142.0), "rot": 0.35,
+		"pos": Vector2(-1890.0, 142.0), "rot": 0.35, "style": "medieval",
+		"race": "humano", "gender": "masculino",
 		"keeper": "Taverneiro Breno", "accent": Color(1.0, 0.78, 0.36),
 		"rumor": "Dizem que atrás da Cachoeira do Vale existe uma gruta secreta cheia de cristais!",
 	},
 	{
 		"id": "inn_folha", "nome": "Estalagem da Folha Dourada",
-		"pos": Vector2(-285.0, -1105.0), "rot": -0.45,
+		"pos": Vector2(-285.0, -1105.0), "rot": -0.45, "style": "elfico",
+		"race": "elfo", "gender": "feminino",
 		"keeper": "Estalajadeira Lyra", "accent": Color(0.46, 0.96, 0.72),
 		"rumor": "Nas noites claras, a Feira das Lanternas aparece nas clareiras perto das estradas!",
 	},
 	{
 		"id": "inn_pico", "nome": "Estalagem do Pico Nevado",
-		"pos": Vector2(1505.0, -1595.0), "rot": 0.80,
+		"pos": Vector2(1505.0, -1595.0), "rot": 0.80, "style": "rustico",
+		"race": "anao", "gender": "masculino",
 		"keeper": "Anão Torvald", "accent": Color(0.62, 0.88, 1.0),
 		"rumor": "No Inverno o Lago Central congela inteiro — dá até para atravessar a pé até a Ilha!",
 	},
 	{
 		"id": "inn_brasas", "nome": "Estalagem das Brasas",
-		"pos": Vector2(1605.0, 1795.0), "rot": -0.95,
+		"pos": Vector2(1605.0, 1795.0), "rot": -0.95, "style": "sombrio",
+		"race": "draconiano", "gender": "masculino",
 		"keeper": "Veterano Kael", "accent": Color(1.0, 0.56, 0.24),
 		"rumor": "Os cemitérios antigos ficam calmos de dia, mas despertam espectros assim que a lua sobe!",
 	},
@@ -416,6 +420,9 @@ func _spawn_signpost(s: Dictionary) -> Node3D:
 	glow.emission_enabled = true; glow.emission = Color(1.0, 0.72, 0.24); glow.emission_energy_multiplier = 2.8
 
 	_add_cyl(root, Vector3(0.0, 0.22, 0.0), 0.36, 0.46, 0.45, stone, false)
+	WorldPresets.spawn_nature(root, "RockPath_Round_Small_1", Vector3(0.0, 0.02, 0.0), 0.4, 1.2)
+	WorldPresets.spawn_nature(root, "Pebble_Round_2", Vector3(0.55, 0.0, 0.42), 1.1, 0.9)
+	WorldPresets.spawn_nature(root, "Flower_3_Group", Vector3(-0.55, 0.0, -0.35), 0.2, 0.95)
 	_add_box(root, Vector3(0.0, 1.85, 0.0), Vector3(0.20, 3.5, 0.20), wood, true)
 
 	var da: Dictionary = s["dest_a"] as Dictionary
@@ -457,63 +464,78 @@ func _spawn_signpost(s: Dictionary) -> Node3D:
 func _spawn_inn(inn: Dictionary) -> Node3D:
 	var ip: Vector2 = inn["pos"] as Vector2
 	var gh := world_map.get_height(ip.x, ip.y)
+	var rot := float(inn.get("rot", 0.0))
 	var root := Node3D.new()
 	root.name = "Estalagem_" + String(inn["id"])
 	root.position = Vector3(ip.x, gh, ip.y)
-	root.rotation.y = float(inn.get("rot", 0.0))
+	root.rotation.y = rot
 	add_child(root)
 
 	var acc: Color = inn["accent"] as Color
-	var wall := WorldPBR.make("plaster", Color("#cfc2aa"), 0.88, 0.0, 0.24)
+	var style_id := String(inn.get("style", "medieval"))
 	var stone := WorldPBR.make("brick", Color("#868c94"), 0.92, 0.0, 0.26)
 	var wood := WorldPBR.make("wood", Color("#7a5434"), 0.88, 0.0, 0.32)
-	var roof := WorldPBR.make("roof", Color("#9a4636"), 0.84, 0.0, 0.28)
-	var win_glow := StandardMaterial3D.new()
-	win_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	win_glow.albedo_color = Color(1.0, 0.84, 0.42)
-	win_glow.emission_enabled = true; win_glow.emission = Color(1.0, 0.74, 0.26); win_glow.emission_energy_multiplier = 2.6
 
-	# Base de pedra + corpo da estalagem + telhado em duas águas + chaminé
-	_add_box(root, Vector3(0.0, 0.45, 0.0), Vector3(9.4, 1.6, 7.4), stone, true)
-	_add_box(root, Vector3(0.0, 2.8, 0.0), Vector3(8.8, 3.6, 6.8), wall, true)
-	for side in [-1.0, 1.0]:
-		var sl := _add_box(root, Vector3(0.0, 5.5, side * 1.95), Vector3(9.8, 0.35, 4.7), roof, false)
-		sl.rotation.x = side * 0.56
-	_add_box(root, Vector3(2.8, 5.4, -1.8), Vector3(1.1, 4.2, 1.1), stone, false)
-	# Porta + alpendre + janelas iluminadas
-	_add_box(root, Vector3(0.0, 2.0, 3.45), Vector3(1.5, 2.5, 0.22), wood, false)
-	_add_box(root, Vector3(0.0, 3.6, 4.45), Vector3(4.6, 0.22, 2.2), wood, false)
-	for px in [-2.0, 2.0]:
-		_add_box(root, Vector3(px, 2.0, 5.35), Vector3(0.22, 3.3, 0.22), wood, true)
-		_add_box(root, Vector3(px * 1.35, 2.6, 3.45), Vector3(1.1, 1.1, 0.14), win_glow, false)
-	# Mesa externa de taverna + fogueira acolhedora + estaca de cavalos
-	_add_box(root, Vector3(-5.6, 0.82, 2.8), Vector3(2.2, 0.14, 1.1), wood, true)
-	_add_box(root, Vector3(-5.6, 0.42, 3.7), Vector3(2.0, 0.14, 0.42), wood, false)
-	_add_cyl(root, Vector3(5.2, 0.25, 3.4), 0.75, 0.90, 0.45, stone, false)
+	# 1. Estalagem real de 2 andares construída com o kit modular Medieval Village (HouseFactory)!
+	var b := Basis(Vector3.UP, rot)
+	var g_fn := func(lx: float, lz: float) -> float:
+		var wp := b * Vector3(lx, 0.0, lz)
+		return world_map.get_height(ip.x + wp.x, ip.y + wp.z) - gh
+	WorldPresets.spawn_house(root, style_id, 3, Vector3.ZERO, 0.0, g_fn, 1.0, true)
+
+	# Chaminé + escadaria de entrada + cercas + carroça + caixotes + jardim reais do projeto
+	var props: Array = []
+	HouseFactory.place(props, "Prop_Chimney", Vector3(2.2, 6.2, -1.6), 0.0)
+	HouseFactory.place(props, "Stairs_Exterior_Straight", Vector3(0.0, -0.35, 3.65), 0.0)
+	HouseFactory.place(props, "Prop_Wagon", Vector3(-5.2, 0.0, 1.8), 0.45)
+	HouseFactory.place(props, "Prop_Crate", Vector3(3.8, 0.0, 2.2), 0.22)
+	HouseFactory.place(props, "Prop_Crate", Vector3(4.5, 0.0, 1.4), -0.35)
+	HouseFactory.place(props, "Prop_WoodenFence_Extension1", Vector3(-4.6, 0.0, -2.8), 0.0)
+	HouseFactory.place(props, "Prop_WoodenFence_Single", Vector3(4.8, 0.0, -2.5), PI * 0.5)
+	WorldPresets.spawn_kit_batch(root, props, null, false, 280.0)
+
+	WorldPresets.spawn_nature(root, "RockPath_Round_Wide", Vector3(0.0, 0.03, 5.1), 0.0, 1.45)
+	WorldPresets.spawn_nature(root, "Bush_Common_Flowers", Vector3(-3.6, 0.0, 3.8), 0.6, 0.95)
+	WorldPresets.spawn_nature(root, "Flower_3_Group", Vector3(3.4, 0.0, 3.6), 1.4, 1.1)
+
+	# Fogueira acolhedora no pátio da estalagem
+	var fire_y := g_fn.call(4.6, 4.2) as float
+	_add_cyl(root, Vector3(4.6, fire_y + 0.22, 4.2), 0.72, 0.88, 0.42, stone, false)
 	var fire := StandardMaterial3D.new()
 	fire.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	fire.albedo_color = Color(1.0, 0.58, 0.16)
 	fire.emission_enabled = true; fire.emission = Color(1.0, 0.48, 0.10); fire.emission_energy_multiplier = 3.2
-	_add_cyl(root, Vector3(5.2, 0.65, 3.4), 0.08, 0.36, 0.75, fire, false)
+	_add_cyl(root, Vector3(4.6, fire_y + 0.62, 4.2), 0.08, 0.36, 0.72, fire, false)
 
-	# Estalajadeiro estilizado no alpendre
-	var cloak := _make_mat(acc.darkened(0.38), 0.84)
-	var skin := _make_mat(Color("#e8c39e"), 0.75)
-	_add_cyl(root, Vector3(1.5, 1.55, 4.6), 0.24, 0.34, 1.25, cloak, false)
-	_add_cyl(root, Vector3(1.5, 2.38, 4.6), 0.21, 0.21, 0.40, skin, false)
+	# Mesa rústica de taverna ao ar livre
+	var tbl_y := g_fn.call(-4.2, 4.4) as float
+	_add_box(root, Vector3(-4.2, tbl_y + 0.82, 4.4), Vector3(2.2, 0.14, 1.1), wood, true)
+	_add_box(root, Vector3(-4.2, tbl_y + 0.42, 5.2), Vector3(2.0, 0.14, 0.42), wood, false)
+
+	# Estalajadeiro NPC real animado recebendo viajantes na entrada!
+	var keep_y := g_fn.call(1.9, 4.6) as float
+	var keep_res := WorldPresets.spawn_npc(
+		root, String(inn.get("race", "humano")), String(inn.get("gender", "masculino")),
+		Vector3(1.9, keep_y, 4.6), -0.25, "UAL1/Idle_Talking", "", 1.0, 0.4
+	)
+	if keep_res.is_empty():
+		var cloak := _make_mat(acc.darkened(0.38), 0.84)
+		var skin := _make_mat(Color("#e8c39e"), 0.75)
+		_add_cyl(root, Vector3(1.9, keep_y + 0.95, 4.6), 0.24, 0.34, 1.25, cloak, false)
+		_add_cyl(root, Vector3(1.9, keep_y + 1.78, 4.6), 0.21, 0.21, 0.40, skin, false)
 
 	var lt := OmniLight3D.new()
-	lt.light_color = Color(1.0, 0.78, 0.40); lt.light_energy = 3.2; lt.omni_range = 24.0
-	lt.shadow_enabled = false; lt.position = Vector3(0.0, 3.4, 5.2)
+	lt.light_color = Color(1.0, 0.78, 0.40); lt.light_energy = 3.4; lt.omni_range = 26.0
+	lt.shadow_enabled = false; lt.position = Vector3(0.0, 3.6, 5.0)
 	lt.add_to_group("night_light")
-	lt.set_meta("base_energy", 3.2); lt.set_meta("day_ratio", 0.22)
+	lt.set_meta("base_energy", 3.4); lt.set_meta("day_ratio", 0.22)
 	root.add_child(lt)
 
 	var lbl := Label3D.new()
 	lbl.text = "🍺 %s\n[E] Descansar & Provisões" % String(inn["nome"])
 	lbl.pixel_size = 0.0095; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.modulate = acc.lightened(0.15); lbl.outline_size = 6
-	lbl.position = Vector3(0.0, 7.2, 0.0); lbl.visibility_range_end = 75.0
+	lbl.position = Vector3(0.0, 9.6, 0.0); lbl.visibility_range_end = 82.0
 	root.add_child(lbl)
 	return root
 
@@ -527,36 +549,57 @@ func _spawn_road_site(rs: Dictionary) -> Node3D:
 
 	var wood := WorldPBR.make("wood", Color("#7e5836"), 0.90, 0.0, 0.35)
 	var bark := WorldPBR.make("wood", Color("#604026"), 0.92, 0.0, 0.40)
-	var stone := WorldPBR.make("brick", Color("#868c96"), 0.92, 0.0, 0.28)
 	if String(rs["kind"]) == "lumber":
-		# Tenda de lenhadores + pilha de toras + toco com machado
-		var cloth := _make_mat(Color("#7c6848"), 0.88)
-		var t1 := _add_box(root, Vector3(-2.6, 1.15, -1.2), Vector3(2.8, 0.12, 2.4), cloth, false)
-		t1.rotation.z = 0.45
+		# Acampamento Madeireiro real: carroça, caixotes, pilhas de toras, troncos, pedras + lenhador animado!
+		var lp: Array = []
+		HouseFactory.place(lp, "Prop_Wagon", Vector3(-3.0, 0.0, -1.6), 0.55)
+		HouseFactory.place(lp, "Prop_Crate", Vector3(-1.4, 0.0, 1.5), 0.3)
+		HouseFactory.place(lp, "Prop_Crate", Vector3(-2.3, 0.0, 1.8), -0.4)
+		HouseFactory.place(lp, "Prop_WoodenFence_Single", Vector3(3.4, 0.0, -2.0), 0.2)
+		HouseFactory.place(lp, "Roof_Log", Vector3(1.6, 0.25, -0.4), 0.12)
+		HouseFactory.place(lp, "Roof_Log", Vector3(1.6, 0.72, -0.4), 0.12)
+		WorldPresets.spawn_kit_batch(root, lp, null, false, 240.0)
 		for i in 4:
-			var row_y := 0.28 + floor(float(i) * 0.5) * 0.42
-			var lg := _add_cyl(root, Vector3(1.6, row_y, -0.4 + float(i % 2) * 0.50), 0.24, 0.26, 2.8, bark, false)
+			var row_y := 0.24 + floor(float(i) * 0.5) * 0.38
+			var lg := _add_cyl(root, Vector3(1.8, row_y, 1.2 + float(i % 2) * 0.44), 0.22, 0.24, 2.6, bark, false)
 			lg.rotation.z = PI * 0.5
-		_add_cyl(root, Vector3(0.0, 0.40, 1.4), 0.48, 0.55, 0.80, wood, true)
+		_add_cyl(root, Vector3(0.0, 0.38, 1.2), 0.46, 0.54, 0.76, wood, true)
+		WorldPresets.spawn_nature(root, "DeadTree_2", Vector3(-4.5, 0.0, 1.4), 1.1, 0.85)
+		WorldPresets.spawn_nature(root, "Rock_Medium_2", Vector3(3.8, 0.0, 1.8), 0.7, 0.55)
+		WorldPresets.spawn_nature(root, "Bush_Common", Vector3(-3.2, 0.0, 2.8), 0.2, 0.9)
+		WorldPresets.spawn_npc(root, "humano", "masculino", Vector3(-0.9, 0.0, 0.7), 0.9, "UAL2/Farm_Harvest", "clava", 1.0, 0.3)
+
 		var lbl := Label3D.new()
 		lbl.text = "🪵 %s\n[E] Recolher Madeira" % String(rs["nome"])
 		lbl.pixel_size = 0.0085; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.modulate = Color(0.95, 0.80, 0.48); lbl.outline_size = 6
-		lbl.position = Vector3(0.0, 3.0, 0.0); lbl.visibility_range_end = 52.0
+		lbl.position = Vector3(0.0, 3.3, 0.0); lbl.visibility_range_end = 56.0
 		root.add_child(lbl)
 	else:
-		# Ruínas de Pedágio Real: dois pilares de pedra + cancela quebrada + cofre antigo
-		var gold := _make_mat(Color("#cfa03c"), 0.36, 0.72)
-		_add_box(root, Vector3(-3.2, 2.1, 0.0), Vector3(1.3, 4.2, 1.3), stone, true)
-		_add_box(root, Vector3(3.2, 1.6, 0.0), Vector3(1.3, 3.2, 1.3), stone, true)
-		var beam := _add_box(root, Vector3(-0.6, 1.4, 0.2), Vector3(4.6, 0.18, 0.18), wood, false)
-		beam.rotation.z = -0.34
-		_add_box(root, Vector3(-1.8, 0.42, 1.1), Vector3(1.0, 0.65, 0.70), gold, false)
+		# Ruínas de Pedágio Real com arco de pedra Wall_Arch, muros de tijolo, heras e escombros reais!
+		var gold := WorldPBR.make("metal", Color("#cfa03c"), 0.36, 0.72, 0.38)
+		var tp: Array = []
+		HouseFactory.place_scaled(tp, "Wall_Arch", Vector3(0.0, 0.0, 0.0), 0.0, 1.55)
+		HouseFactory.place(tp, "Wall_UnevenBrick_Straight", Vector3(-3.2, 0.0, 0.0), 0.0)
+		HouseFactory.place(tp, "Wall_UnevenBrick_Straight", Vector3(3.2, 0.0, 0.0), 0.0)
+		HouseFactory.place(tp, "Corner_Exterior_Brick", Vector3(-4.2, 0.0, 0.0), 0.0)
+		HouseFactory.place(tp, "Corner_Exterior_Brick", Vector3(4.2, 0.0, 0.0), PI * 0.5)
+		HouseFactory.place(tp, "Prop_Vine1", Vector3(-2.8, 2.3, 0.25), 0.0)
+		HouseFactory.place(tp, "Prop_Vine2", Vector3(2.9, 2.2, 0.25), 0.0)
+		HouseFactory.place(tp, "Prop_Brick1", Vector3(-1.6, 0.0, 1.8), 0.4)
+		HouseFactory.place(tp, "Prop_Brick3", Vector3(2.2, 0.0, -1.4), 1.2)
+		HouseFactory.place(tp, "Prop_Crate", Vector3(-2.6, 0.0, 1.3), 0.5)
+		WorldPresets.spawn_kit_batch(root, tp, null, false, 260.0)
+		WorldPresets.spawn_nature(root, "Rock_Medium_1", Vector3(3.8, 0.0, 1.5), 0.5, 0.65)
+		WorldPresets.spawn_nature(root, "RockPath_Square_Wide", Vector3(0.0, 0.03, 0.0), 0.0, 1.5)
+		var beam := _add_box(root, Vector3(-0.4, 1.25, 0.25), Vector3(3.8, 0.16, 0.16), wood, false)
+		beam.rotation.z = -0.32
+		_add_box(root, Vector3(-1.6, 0.42, 1.15), Vector3(1.0, 0.65, 0.70), gold, false)
 		var lbl := Label3D.new()
 		lbl.text = "🏛 %s\n[E] Vasculhar Cofre" % String(rs["nome"])
 		lbl.pixel_size = 0.0085; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		lbl.modulate = Color(1.0, 0.90, 0.52); lbl.outline_size = 6
-		lbl.position = Vector3(0.0, 4.8, 0.0); lbl.visibility_range_end = 56.0
+		lbl.position = Vector3(0.0, 5.2, 0.0); lbl.visibility_range_end = 60.0
 		root.add_child(lbl)
 	return root
 

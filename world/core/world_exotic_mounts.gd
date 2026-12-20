@@ -135,8 +135,12 @@ func _process(delta: float) -> void:
 	for s in _spots:
 		var bp = s.get("beast_pivot")
 		if bp != null and is_instance_valid(bp):
-			(bp as Node3D).position.y = 0.08 + sin(_anim_t * 2.5) * 0.12
-			(bp as Node3D).rotation.y += delta * 0.35
+			if bp.has_method("update_wild"):
+				bp.call("update_wild", delta)
+				(bp as Node3D).rotation.y += delta * 0.22
+			else:
+				(bp as Node3D).position.y = 0.08 + sin(_anim_t * 2.5) * 0.12
+				(bp as Node3D).rotation.y += delta * 0.35
 
 	# Barra discreta de Energia de Voo do Grifo (visível só ao voar ou recarregar!)
 	if _fly_panel != null and _fly_bar != null:
@@ -323,22 +327,37 @@ func _spawn_wild_spot(s: Dictionary) -> void:
 	ring_m.emission_enabled = true; ring_m.emission = col; ring_m.emission_energy_multiplier = 2.6
 	_add_cyl(root, Vector3(0.0, 0.08, 0.0), 4.2, 4.2, 0.06, ring_m)
 
-	var pivot := Node3D.new()
-	root.add_child(pivot)
-
-	var body_c := Color("#221930") if mid == "lobo" else (Color("#301e1c") if mid == "lagarto" else Color("#dfd4bc"))
-	var body_m := _make_mat(body_c, 0.80)
-	_add_box(pivot, Vector3(0.0, 1.15, 0.0), Vector3(0.75, 0.68, 1.75), body_m)
-	_add_box(pivot, Vector3(0.0, 1.72, 0.85), Vector3(0.42, 0.42, 0.65), body_m)
-	for lx in [-0.26, 0.26]:
-		for lz in [-0.62, 0.62]:
-			_add_box(pivot, Vector3(lx, 0.46, lz), Vector3(0.18, 0.92, 0.18), body_m)
-	if mid == "grifo":
-		for side in [-1.0, 1.0]:
-			var w := _add_box(pivot, Vector3(side * 1.4, 1.48, 0.0), Vector3(2.2, 0.12, 0.95), body_m)
-			w.rotation.z = side * 0.25
+	# Santuário 3D real ao redor da criatura selvagem (rochas, árvores do bioma, ruínas e flores)
+	WorldPresets.spawn_nature(root, "RockPath_Round_Wide", Vector3(0.0, 0.03, 0.0), 0.3, 1.8)
+	var rock_models := ["Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+	for i in 5:
+		var a := TAU * float(i) / 5.0 + 0.4
+		var rr := 5.4 + float(i % 2) * 1.4
+		WorldPresets.spawn_nature(root, String(rock_models[i % 3]),
+			Vector3(cos(a) * rr, 0.0, sin(a) * rr), a, 0.72 + float(i % 2) * 0.25)
+	if mid == "lobo":
+		WorldPresets.spawn_nature(root, "TwistedTree_1", Vector3(-6.2, 0.0, -4.4), 0.6, 1.0)
+		WorldPresets.spawn_nature(root, "TwistedTree_2", Vector3(6.0, 0.0, -4.8), 2.1, 0.95)
+		WorldPresets.spawn_nature(root, "Mushroom_Common", Vector3(-2.6, 0.0, 3.2), 0.5, 1.25)
+		WorldPresets.spawn_kit(root, "Corner_Exterior_Brick", Vector3(0.0, 0.0, -6.2), 0.0, Vector3(1.1, 1.0, 1.1), false)
+	elif mid == "lagarto":
+		WorldPresets.spawn_nature(root, "DeadTree_2", Vector3(-6.4, 0.0, -4.2), 1.0, 0.95, true)
+		WorldPresets.spawn_nature(root, "DeadTree_4", Vector3(6.2, 0.0, -4.6), 2.4, 0.90, true)
+		WorldPresets.spawn_kit(root, "Prop_Brick2", Vector3(-3.4, 0.0, 2.8), 0.8, Vector3(1.6, 1.6, 1.6), false)
+		WorldPresets.spawn_kit(root, "Prop_Brick4", Vector3(3.6, 0.0, 2.4), 1.9, Vector3(1.5, 1.5, 1.5), false)
 	else:
-		_add_box(pivot, Vector3(0.0, 1.52, -0.15), Vector3(0.18, 0.28, 1.2), ring_m)
+		WorldPresets.spawn_nature(root, "Pine_1", Vector3(-6.8, 0.0, -4.8), 0.5, 0.95)
+		WorldPresets.spawn_nature(root, "Pine_2", Vector3(6.6, 0.0, -5.0), 1.7, 0.90)
+		WorldPresets.spawn_nature(root, "Bush_Common_Flowers", Vector3(-3.4, 0.0, 3.4), 0.4, 1.05)
+		WorldPresets.spawn_kit(root, "Wall_Arch", Vector3(0.0, 0.0, -6.4), 0.0, Vector3(1.35, 1.35, 1.35), false)
+
+	# Usa o rig articulado real do MountRig (com patas, cabeça esculpida, espinhos de lava ou asas do Grifo!)
+	var wild_rig := MountRig.new()
+	wild_rig.name = "CriaturaSelvagem_" + mid
+	wild_rig.scale = Vector3(1.16, 1.16, 1.16)
+	root.add_child(wild_rig)
+	wild_rig.setup_wild(mid)
+	var pivot: Node3D = wild_rig
 
 	var lt := OmniLight3D.new()
 	lt.light_color = col; lt.light_energy = 2.8; lt.omni_range = 20.0

@@ -364,16 +364,27 @@ func _spawn_ruin_visual(v: Dictionary) -> Node3D:
 	smoke_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	smoke_m.albedo_color = Color(0.18, 0.16, 0.18, 0.42)
 
-	# Pilhas de destroços carbonizados + brasas + colunas de fumaça escura ao redor da praça
+	# Pilhas reais de destroços do kit medieval (paredes quebradas, tijolos, carroça tombada, caixotes, árvores secas)
+	var bricks := ["Prop_Brick1", "Prop_Brick2", "Prop_Brick3", "Prop_Brick4"]
 	for i in 5:
 		var a := TAU * float(i) / 5.0 + 0.3
 		var rx := cos(a) * 9.5
 		var rz := sin(a) * 9.5
-		_add_box(root, Vector3(rx, 0.45, rz), Vector3(2.4, 0.9, 1.8), ash_stone, false)
-		var bm := _add_box(root, Vector3(rx + 0.5, 1.1, rz), Vector3(2.6, 0.22, 0.24), char_wood, false)
-		bm.rotation = Vector3(0.25, a, 0.48)
+		WorldPresets.spawn_kit(root, "Wall_UnevenBrick_Straight", Vector3(rx, -0.85, rz), a,
+			Vector3(1.0, 0.65, 1.0), false, ash_stone, Vector3(0.24, a, 0.18))
+		WorldPresets.spawn_kit(root, String(bricks[i % bricks.size()]), Vector3(rx + 1.1, 0.0, rz - 0.8), a + 0.7, Vector3(1.4, 1.4, 1.4), false, ash_stone)
+		WorldPresets.spawn_kit(root, "Prop_Crate", Vector3(rx - 0.9, 0.0, rz + 0.7), a * 1.4, Vector3(0.95, 0.95, 0.95), false, char_wood)
+		if i % 2 == 0:
+			WorldPresets.spawn_nature(root, "DeadTree_2" if i == 0 else "DeadTree_4", Vector3(rx * 1.28, 0.0, rz * 1.28), a, 0.85, true)
 		_add_cyl(root, Vector3(rx, 0.65, rz), 0.18, 0.55, 0.85, ember, false)
 		_add_cyl(root, Vector3(rx, 5.2, rz), 1.4, 0.55, 9.0, smoke_m, false)
+
+	# Carroça tombada + cerca quebrada + materiais de reconstrução no marco central!
+	WorldPresets.spawn_kit(root, "Prop_Wagon", Vector3(-4.8, 0.12, 4.2), 0.8, Vector3.ONE, false, char_wood, Vector3(0.18, 0.8, 0.34))
+	WorldPresets.spawn_kit(root, "Prop_WoodenFence_Single", Vector3(4.2, 0.0, 3.6), -0.5, Vector3.ONE, false, char_wood, Vector3(0.25, -0.5, 0.1))
+	WorldPresets.spawn_kit(root, "Prop_Crate", Vector3(1.6, 0.0, 0.8), 0.4, Vector3.ONE, false)
+	WorldPresets.spawn_kit(root, "Roof_Log", Vector3(-1.8, 0.25, 0.9), 0.2, Vector3.ONE, false)
+	WorldPresets.spawn_kit(root, "Prop_Support", Vector3(1.3, 0.0, -0.9), 0.0, Vector3.ONE, false)
 
 	# Marco central de Reconstrução [E]
 	var sign_wood := WorldPBR.make("wood", Color("#a27848"), 0.86, 0.0, 0.36)

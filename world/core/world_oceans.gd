@@ -327,8 +327,8 @@ func _spawn_wreck_3d(w: Dictionary) -> Node3D:
 	root.position = w["world_pos"] as Vector3
 	add_child(root)
 
-	var wood := _make_mat(Color("#4c3520"), 0.90)
-	var wood_wet := _make_mat(Color("#362617"), 0.72)
+	var wood := WorldPBR.make("wood", Color("#5e4228"), 0.88, 0.0, 0.30)
+	var wood_wet := WorldPBR.make("wood", Color("#402d1c"), 0.70, 0.0, 0.28)
 	var sail := _make_mat(Color("#c4baa4"), 0.92)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -336,16 +336,18 @@ func _spawn_wreck_3d(w: Dictionary) -> Node3D:
 	glow.albedo_color = Color(0.24, 0.94, 1.0, 0.36)
 	glow.emission_enabled = true; glow.emission = Color(0.20, 0.92, 1.0); glow.emission_energy_multiplier = 3.0
 
-	# Proa de galeão naufragado emergindo inclinada das ondas + mastro partido
+	# Proa de galeão naufragado (madeira PBR molhada) + mastro partido + caixas reais boiando + recife de rochas!
 	var hull := _add_box(root, Vector3(0.0, 0.25, 0.0), Vector3(3.4, 2.2, 6.2), wood_wet)
 	hull.rotation = Vector3(0.32, 0.4, 0.26)
 	var mast := _add_cyl(root, Vector3(0.4, 2.8, -0.5), 0.14, 0.22, 6.4, wood)
 	mast.rotation = Vector3(0.28, 0.0, 0.24)
 	var torn_sail := _add_box(root, Vector3(1.1, 3.6, -0.2), Vector3(2.2, 2.4, 0.08), sail)
 	torn_sail.rotation = Vector3(0.22, 0.2, 0.28)
-	# Caixas boiando ao redor
-	_add_box(root, Vector3(-3.4, 0.12, 2.1), Vector3(0.95, 0.85, 0.95), wood)
-	_add_box(root, Vector3(2.9, 0.10, 3.2), Vector3(0.85, 0.75, 0.85), wood)
+	# Caixotes reais do kit medieval flutuando + rochas de recife emergindo ao redor
+	WorldPresets.spawn_kit(root, "Prop_Crate", Vector3(-3.4, -0.25, 2.1), 0.6, Vector3(1.05, 1.05, 1.05), false, null, Vector3(0.18, 0.6, 0.12))
+	WorldPresets.spawn_kit(root, "Prop_Crate", Vector3(2.9, -0.22, 3.2), -0.9, Vector3(0.95, 0.95, 0.95), false, null, Vector3(-0.14, -0.9, 0.20))
+	WorldPresets.spawn_nature(root, "Rock_Medium_1", Vector3(-4.2, -0.8, -2.5), 0.4, 1.35)
+	WorldPresets.spawn_nature(root, "Rock_Medium_2", Vector3(3.8, -0.9, -2.1), 1.8, 1.25)
 
 	# Pilar turquesa subaquático luminoso sinalizando o tesouro resgatável!
 	_add_cyl(root, Vector3(0.0, 6.5, 0.0), 0.55, 1.4, 14.0, glow)

@@ -175,22 +175,35 @@ func _spawn_merchant_stall(m: Dictionary) -> Node3D:
 	root.name = "Mercador_" + String(m["id"])
 	root.position = m["pos"] as Vector3
 
-	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("#5d3c1e"); wood.roughness = 0.88
+	var wood := WorldPBR.make("wood", Color("#6e4826"), 0.88, 0.0, 0.34)
 	var cloth := StandardMaterial3D.new(); cloth.albedo_color = Color("#8f2432"); cloth.roughness = 0.80
-	var gold := StandardMaterial3D.new(); gold.albedo_color = Color("#e0b244"); gold.metallic = 0.4; gold.roughness = 0.45
+	var gold := WorldPBR.make("metal", Color("#e0b244"), 0.38, 0.62, 0.38)
 
-	_box(root, Vector3(0.0, 0.55, 0.0), Vector3(3.2, 1.1, 1.4), wood)
-	_box(root, Vector3(-1.5, 1.55, -0.6), Vector3(0.16, 3.1, 0.16), wood)
-	_box(root, Vector3(1.5, 1.55, -0.6), Vector3(0.16, 3.1, 0.16), wood)
-	_box(root, Vector3(0.0, 2.95, 0.0), Vector3(3.5, 0.16, 2.0), cloth)
-	_box(root, Vector3(0.0, 3.08, 0.0), Vector3(3.55, 0.08, 0.25), gold)
-	_box(root, Vector3(-0.7, 1.25, 0.0), Vector3(0.45, 0.36, 0.35), gold)
-	_box(root, Vector3(0.6, 1.28, 0.0), Vector3(0.32, 0.42, 0.32), cloth)
+	# Barraca com telhado de madeira, caixotes, carroça de carga e Mercador NPC real animado!
+	var mp: Array = []
+	HouseFactory.place_scaled(mp, "Roof_Wooden_2x1_L", Vector3(-1.1, 2.75, -0.15), 0.0, 0.86)
+	HouseFactory.place_scaled(mp, "Roof_Wooden_2x1_R", Vector3(1.1, 2.75, -0.15), 0.0, 0.86)
+	HouseFactory.place_scaled(mp, "Prop_Crate", Vector3(-2.15, 0.0, -0.45), 0.35, 0.85)
+	HouseFactory.place_scaled(mp, "Prop_Crate", Vector3(2.25, 0.0, -0.25), -0.4, 0.80)
+	HouseFactory.place_scaled(mp, "Prop_Wagon", Vector3(0.0, 0.0, -3.4), 0.18, 0.88)
+	WorldPresets.spawn_kit_batch(root, mp, null, false, 220.0)
+
+	_box(root, Vector3(0.0, 0.55, 0.25), Vector3(3.2, 1.1, 1.0), wood)
+	_box(root, Vector3(-1.5, 1.48, -0.4), Vector3(0.16, 2.95, 0.16), wood)
+	_box(root, Vector3(1.5, 1.48, -0.4), Vector3(0.16, 2.95, 0.16), wood)
+	_box(root, Vector3(0.0, 2.86, 0.0), Vector3(3.4, 0.14, 1.8), cloth)
+	_box(root, Vector3(0.0, 2.98, 0.0), Vector3(3.45, 0.08, 0.22), gold)
+	_box(root, Vector3(-0.7, 1.25, 0.25), Vector3(0.45, 0.36, 0.35), gold)
+	_box(root, Vector3(0.6, 1.28, 0.25), Vector3(0.32, 0.42, 0.32), cloth)
+
+	var raca_s := String(m.get("raca", "humano"))
+	var mgender := "feminino" if (raca_s == "elfo" or raca_s == "sombrio") else "masculino"
+	WorldPresets.spawn_npc(root, raca_s, mgender, Vector3(0.0, 0.0, -0.78), 0.0, "UAL1/Idle_Talking", "", 1.0, 0.5)
 
 	var lt := OmniLight3D.new()
-	lt.light_color = Color(1.0, 0.84, 0.45); lt.light_energy = 1.6; lt.omni_range = 12.0
+	lt.light_color = Color(1.0, 0.84, 0.45); lt.light_energy = 1.8; lt.omni_range = 14.0
 	lt.shadow_enabled = false; lt.position = Vector3(0.0, 2.6, 0.6)
-	lt.set_meta("base_energy", 1.6); lt.set_meta("day_ratio", 0.15)
+	lt.set_meta("base_energy", 1.8); lt.set_meta("day_ratio", 0.15)
 	lt.add_to_group("night_light")
 	root.add_child(lt)
 
@@ -199,7 +212,7 @@ func _spawn_merchant_stall(m: Dictionary) -> Node3D:
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.font_size = 24; lbl.pixel_size = 0.008; lbl.outline_size = 5
 	lbl.modulate = Color(1.0, 0.90, 0.46)
-	lbl.position.y = 3.7
+	lbl.position.y = 4.1
 	lbl.visibility_range_end = 38.0
 	root.add_child(lbl)
 
@@ -211,10 +224,12 @@ func _spawn_bounty_board(b: Dictionary) -> Node3D:
 	root.name = "QuadroCacadas_" + String(b["id"])
 	root.position = b["pos"] as Vector3
 
-	var wood := StandardMaterial3D.new(); wood.albedo_color = Color("#4f331c"); wood.roughness = 0.90
+	var wood := WorldPBR.make("wood", Color("#5e3e22"), 0.90, 0.0, 0.38)
 	var paper := StandardMaterial3D.new(); paper.albedo_color = Color("#efe2be"); paper.roughness = 0.95
 	var seal := StandardMaterial3D.new(); seal.albedo_color = Color("#b82424")
 
+	WorldPresets.spawn_kit(root, "Prop_Crate", Vector3(1.65, 0.0, -0.2), 0.4, Vector3(0.75, 0.75, 0.75), false)
+	WorldPresets.spawn_nature(root, "RockPath_Round_Small_1", Vector3(0.0, 0.02, 0.45), 0.3, 1.15)
 	_box(root, Vector3(-1.05, 1.35, 0.0), Vector3(0.18, 2.7, 0.18), wood)
 	_box(root, Vector3(1.05, 1.35, 0.0), Vector3(0.18, 2.7, 0.18), wood)
 	_box(root, Vector3(0.0, 1.85, 0.0), Vector3(2.3, 1.45, 0.12), wood)

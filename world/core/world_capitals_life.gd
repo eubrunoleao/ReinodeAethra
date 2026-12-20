@@ -391,72 +391,73 @@ func _spawn_capital_enhancements(c: Dictionary) -> void:
 	glow_m.albedo_color = acc.lightened(0.20)
 	glow_m.emission_enabled = true; glow_m.emission = acc; glow_m.emission_energy_multiplier = 3.2
 
-	# 1. Estátua Colossal Temática da Raça no eixo norte (0, -24)
+	# 1. Estátua Colossal Temática da Raça no eixo norte (0, -24) usando os presets reais do projeto!
 	var st_root := Node3D.new()
 	var st_y := world_map.get_height(cp.x, cp.y - 24.0) - gh
 	st_root.position = Vector3(0.0, st_y, -24.0)
 	root.add_child(st_root)
-	# Pedestal monumental escalonado
-	_add_box(st_root, Vector3(0.0, 0.65, 0.0), Vector3(6.8, 1.3, 6.8), stone_m, true)
-	_add_box(st_root, Vector3(0.0, 1.85, 0.0), Vector3(4.8, 1.2, 4.8), stone_m, true)
-	_add_box(st_root, Vector3(0.0, 2.55, 0.0), Vector3(5.2, 0.25, 5.2), gold_m, false)
+
+	# Pedestal monumental com kit arquitetônico real (escadaria, piso de tijolo e gradis)
+	var ped_placements: Array = []
+	for px in [-2.0, 0.0, 2.0]:
+		for pz in [-2.0, 0.0, 2.0]:
+			HouseFactory.place(ped_placements, "Floor_Brick", Vector3(px, 0.04, pz), 0.0)
+	HouseFactory.place_scaled(ped_placements, "Stairs_Exterior_Straight", Vector3(0.0, 0.0, 3.6), 0.0, 1.0)
+	for side_a in [0.0, PI * 0.5, PI, -PI * 0.5]:
+		var bv := Basis(Vector3.UP, side_a)
+		HouseFactory.place(ped_placements, "Prop_ExteriorBorder_Corner", bv * Vector3(3.4, 0.0, 3.4), side_a)
+		if absf(side_a) > 0.1:
+			HouseFactory.place(ped_placements, "Prop_MetalFence_Ornament", bv * Vector3(0.0, 0.05, 3.45), side_a)
+	WorldPresets.spawn_kit_batch(st_root, ped_placements, null, false, 280.0)
+
+	_add_box(st_root, Vector3(0.0, 0.72, 0.0), Vector3(5.6, 1.44, 5.6), stone_m, true)
+	_add_box(st_root, Vector3(0.0, 1.88, 0.0), Vector3(4.0, 1.05, 4.0), stone_m, true)
+	_add_box(st_root, Vector3(0.0, 2.48, 0.0), Vector3(4.4, 0.22, 4.4), gold_m, false)
 
 	var float_node: Node3D = null
+	var st_gender := "feminino" if (raca == &"elfo" or raca == &"sombrio") else "masculino"
+	var st_scale := 4.4
+	var st_pose := "UAL1/Sword_Idle"
+	var st_weapon := "espada"
+	var st_mat: Material = stone_m
+	var st_wmat: Material = gold_m
 	match raca:
 		&"humano":
-			# Rei Fundador com capa, escudo e Espada Dourada colossal
-			_add_cyl(st_root, Vector3(0.0, 5.4, 0.0), 1.05, 1.45, 5.6, stone_m, true)
-			_add_box(st_root, Vector3(0.0, 7.6, 0.0), Vector3(2.8, 1.6, 1.5), stone_m, false)
-			_add_cyl(st_root, Vector3(0.0, 9.2, 0.0), 0.72, 0.76, 1.4, stone_m, false)
-			_add_cyl(st_root, Vector3(0.0, 10.05, 0.0), 0.82, 0.76, 0.42, gold_m, false)
-			_add_box(st_root, Vector3(1.55, 6.2, 0.6), Vector3(0.24, 7.8, 0.56), gold_m, false)
-			_add_box(st_root, Vector3(1.55, 8.2, 0.6), Vector3(1.7, 0.28, 0.45), gold_m, false)
-			_add_box(st_root, Vector3(-1.45, 5.6, 0.75), Vector3(1.35, 2.6, 0.26), gold_m, false)
+			st_scale = 4.4; st_pose = "UAL1/Sword_Idle"; st_weapon = "espada"
 		&"elfo":
-			# Arcos prateados embalando um Cristal Lunar gigante flutuante
-			for sx in [-1.8, 1.8]:
-				var bough := _add_cyl(st_root, Vector3(sx, 5.6, 0.0), 0.28, 0.58, 6.8, stone_m, false)
-				bough.rotation.z = -sx * 0.14
-			var cry := _add_cyl(st_root, Vector3(0.0, 7.2, 0.0), 0.08, 1.35, 4.2, glow_m, false)
-			cry.set_meta("base_y", 7.2)
+			st_scale = 4.3; st_pose = "UAL1/Spell_Simple_Idle"; st_weapon = "arco"
+			var cry := _add_cyl(st_root, Vector3(0.0, 11.4, 0.0), 0.08, 0.85, 2.6, glow_m, false)
+			cry.set_meta("base_y", 11.4)
 			float_node = cry
 		&"anao":
-			# Grande Bigorna de granito + Martelo Rúnico colossal fincado
-			_add_box(st_root, Vector3(0.0, 3.8, 0.0), Vector3(3.8, 2.4, 2.2), dark_m, true)
-			_add_box(st_root, Vector3(0.0, 5.3, 0.0), Vector3(5.6, 0.85, 2.6), dark_m, false)
-			var handle := _add_cyl(st_root, Vector3(0.0, 7.8, 0.0), 0.34, 0.38, 5.4, stone_m, false)
-			handle.rotation.z = 0.16
-			_add_box(st_root, Vector3(-0.6, 10.1, 0.0), Vector3(3.4, 1.8, 1.8), gold_m, false)
-			_add_box(st_root, Vector3(-0.6, 10.1, 0.94), Vector3(1.6, 0.65, 0.12), glow_m, false)
+			st_scale = 5.5; st_pose = "UAL2/Idle_Shield"; st_weapon = "martelo"; st_mat = dark_m
 		&"orc":
-			# Totem Ancestral com presas curvas colossais e machado cruzado
-			_add_cyl(st_root, Vector3(0.0, 6.2, 0.0), 1.1, 1.5, 7.4, stone_m, true)
-			var tusk_m := _make_mat(Color("#e8dec4"), 0.82)
-			for side in [-1.0, 1.0]:
-				var tk := _add_cyl(st_root, Vector3(side * 2.2, 6.0, 0.4), 0.12, 0.62, 5.8, tusk_m, false)
-				tk.rotation.z = side * 0.42
-			_add_box(st_root, Vector3(0.0, 9.6, 0.0), Vector3(4.2, 1.4, 0.42), dark_m, false)
-			_add_box(st_root, Vector3(0.0, 8.2, 1.15), Vector3(1.1, 1.1, 0.20), glow_m, false)
+			st_scale = 4.2; st_pose = "UAL1/Sword_Idle"; st_weapon = "foice"
 		&"sombrio":
-			# Obelisco de Obsidiana flutuante cercado por anel dourado do Eclipse
-			var ob := _add_cyl(st_root, Vector3(0.0, 7.6, 0.0), 0.12, 1.45, 7.8, dark_m, false)
-			ob.set_meta("base_y", 7.6)
+			st_scale = 4.4; st_pose = "UAL1/Spell_Simple_Idle"; st_weapon = "cajado"; st_mat = dark_m
+			var ob := _add_cyl(st_root, Vector3(0.0, 11.6, 0.0), 0.14, 0.75, 2.4, glow_m, false)
+			ob.set_meta("base_y", 11.6)
 			float_node = ob
-			_add_cyl(st_root, Vector3(0.0, 7.8, 0.0), 2.8, 2.8, 0.24, gold_m, false)
-			_add_cyl(st_root, Vector3(0.0, 11.4, 0.0), 0.72, 0.72, 0.72, glow_m, false)
 		_:
-			# Monumento do Dragão de Obsidiana com asas abertas e peito flamejante
-			_add_cyl(st_root, Vector3(0.0, 5.6, 0.0), 1.1, 1.8, 6.2, dark_m, true)
-			_add_box(st_root, Vector3(0.0, 6.8, 0.9), Vector3(1.2, 1.6, 0.6), glow_m, false)
-			_add_box(st_root, Vector3(0.0, 9.4, 0.8), Vector3(1.6, 1.3, 2.6), dark_m, false)
-			for side in [-1.0, 1.0]:
-				var wing := _add_box(st_root, Vector3(side * 3.8, 7.8, -0.5), Vector3(5.6, 3.6, 0.32), dark_m, false)
-				wing.rotation.z = side * 0.34
-				wing.rotation.y = -side * 0.26
+			st_scale = 4.25; st_pose = "UAL1/Sword_Idle"; st_weapon = "tridente"; st_mat = dark_m
+			# Braseiros flamejantes ladeando a estátua de Ragnar
+			for sx in [-2.6, 2.6]:
+				_add_cyl(st_root, Vector3(sx, 1.2, 2.2), 0.45, 0.62, 0.9, dark_m, false)
+				_add_cyl(st_root, Vector3(sx, 2.0, 2.2), 0.10, 0.42, 1.1, glow_m, false)
+
+	var hero_statue := WorldPresets.spawn_statue(
+		st_root, String(raca), st_gender,
+		Vector3(0.0, 2.58, 0.0), 0.0, st_scale,
+		st_mat, st_pose, st_weapon, st_wmat, 0.30
+	)
+	if hero_statue == null:
+		# Fallback seguro caso a cena de personagem falhe
+		_add_cyl(st_root, Vector3(0.0, 5.4, 0.0), 1.05, 1.45, 5.6, st_mat, true)
+		_add_box(st_root, Vector3(1.4, 6.2, 0.5), Vector3(0.24, 6.8, 0.48), st_wmat, false)
 
 	var st_lt := OmniLight3D.new()
 	st_lt.light_color = acc; st_lt.light_energy = 3.4; st_lt.omni_range = 28.0
-	st_lt.shadow_enabled = false; st_lt.position = Vector3(0.0, 8.5, 2.0)
+	st_lt.shadow_enabled = false; st_lt.position = Vector3(0.0, 8.5, 2.5)
 	st_lt.add_to_group("night_light")
 	st_lt.set_meta("base_energy", 3.4); st_lt.set_meta("day_ratio", 0.30)
 	st_root.add_child(st_lt)
@@ -468,7 +469,7 @@ func _spawn_capital_enhancements(c: Dictionary) -> void:
 	st_lbl.position = Vector3(0.0, 12.6, 0.0); st_lbl.visibility_range_end = 90.0
 	st_root.add_child(st_lbl)
 
-	# 2. Chafariz / Braseiro Monumental da Praça em (-16, +10)
+	# 2. Chafariz / Braseiro Monumental da Praça em (-16, +10) com jardim/pedras 3D reais
 	var f_y := world_map.get_height(cp.x - 16.0, cp.y + 10.0) - gh
 	var f_root := Node3D.new()
 	f_root.position = Vector3(-16.0, f_y, 10.0)
@@ -483,25 +484,35 @@ func _spawn_capital_enhancements(c: Dictionary) -> void:
 		_add_cyl(f_root, Vector3(0.0, 1.75, 0.0), 0.48, 0.65, 2.2, stone_m, false)
 		_add_cyl(f_root, Vector3(0.0, 2.95, 0.0), 1.25, 0.75, 0.35, stone_m, false)
 		_add_cyl(f_root, Vector3(0.0, 3.55, 0.0), 0.16, 0.34, 1.0, glow_m, false)
+		for fi in 4:
+			var fa := TAU * float(fi) / 4.0 + 0.78
+			WorldPresets.spawn_nature(f_root, "Flower_3_Group", Vector3(cos(fa) * 3.85, 0.0, sin(fa) * 3.85), fa, 1.15)
 	else:
 		_add_cyl(f_root, Vector3(0.0, 1.05, 0.0), 1.8, 2.2, 0.65, dark_m, false)
 		_add_cyl(f_root, Vector3(0.0, 1.85, 0.0), 0.18, 0.95, 1.6, glow_m, false)
+		for fi in 4:
+			var fa := TAU * float(fi) / 4.0 + 0.78
+			WorldPresets.spawn_nature(f_root, "Rock_Medium_1", Vector3(cos(fa) * 3.7, 0.0, sin(fa) * 3.7), fa, 0.42)
 
-	# 3. Músico / Bardo da Praça em (-12.5, +11.5) + notas musicais girando!
+	# 3. Músico / Bardo Real Animado da Praça em (-12.5, +11.5) + palco de pedra & notas musicais!
 	var b_y := world_map.get_height(cp.x - 12.5, cp.y + 11.5) - gh
 	var bard_root := Node3D.new()
 	bard_root.position = Vector3(-12.5, b_y, 11.5)
 	root.add_child(bard_root)
-	var bard_pivot := Node3D.new()
-	bard_root.add_child(bard_pivot)
-	var tunic := _make_mat(acc.darkened(0.32), 0.80)
-	var skin := _make_mat(Color("#e8c39e"), 0.72)
-	var lute_m := _make_mat(Color("#8c5222"), 0.70)
-	_add_cyl(bard_pivot, Vector3(0.0, 0.95, 0.0), 0.24, 0.36, 1.35, tunic, false)
-	_add_cyl(bard_pivot, Vector3(0.0, 1.82, 0.0), 0.22, 0.22, 0.40, skin, false)
-	_add_cyl(bard_pivot, Vector3(0.0, 2.12, 0.0), 0.06, 0.34, 0.35, gold_m, false)
-	var lute := _add_box(bard_pivot, Vector3(0.22, 1.18, 0.32), Vector3(0.32, 0.56, 0.14), lute_m, false)
-	lute.rotation.z = -0.45
+	WorldPresets.spawn_nature(bard_root, "RockPath_Round_Wide", Vector3(0.0, 0.02, 0.0), 0.2, 1.35)
+	WorldPresets.spawn_kit(bard_root, "Prop_Crate", Vector3(-1.05, 0.0, -0.55), 0.4, Vector3(0.75, 0.75, 0.75), false)
+	var bard_gender := "feminino" if (raca == &"elfo" or raca == &"sombrio") else "masculino"
+	var bard_anim := "UAL1/Idle_Talking"
+	var bard_res := WorldPresets.spawn_npc(bard_root, String(raca), bard_gender,
+		Vector3(0.0, 0.05, 0.0), 0.52, bard_anim, "", 1.0, _rng.randf_range(0.0, 2.5))
+	var bard_pivot: Node3D = null
+	if bard_res.is_empty():
+		bard_pivot = Node3D.new()
+		bard_root.add_child(bard_pivot)
+		var tunic := _make_mat(acc.darkened(0.32), 0.80)
+		var skin := _make_mat(Color("#e8c39e"), 0.72)
+		_add_cyl(bard_pivot, Vector3(0.0, 0.95, 0.0), 0.24, 0.36, 1.35, tunic, false)
+		_add_cyl(bard_pivot, Vector3(0.0, 1.82, 0.0), 0.22, 0.22, 0.40, skin, false)
 
 	var notes_pivot := Node3D.new()
 	notes_pivot.position = Vector3(0.0, 2.45, 0.0)
