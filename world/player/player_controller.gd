@@ -339,7 +339,21 @@ func _max_ground_near(x: float, z: float) -> float:
 		h = maxf(h, WorldSeasons.global_lake_level + 0.12)
 	return h
 
+func _is_ui_blocking() -> bool:
+	var vp := get_viewport()
+	if vp != null and vp.gui_get_focus_owner() is LineEdit:
+		return true
+	if is_inside_tree():
+		for node in get_tree().get_nodes_in_group("modal_ui"):
+			if node.has_method("is_open") and bool(node.call("is_open")):
+				return true
+	return false
+
 func _unhandled_input(event: InputEvent) -> void:
+	if _is_ui_blocking():
+		if _captured:
+			_captured = false
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		_captured = event.pressed
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _captured else Input.MOUSE_MODE_VISIBLE

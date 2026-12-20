@@ -715,7 +715,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -250; _prompt_panel.offset_right = 250
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(0.42, 0.94, 0.92), 10, 2))

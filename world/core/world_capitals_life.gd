@@ -383,9 +383,9 @@ func _spawn_capital_enhancements(c: Dictionary) -> void:
 	root.position = Vector3(cp.x, gh, cp.y)
 	add_child(root)
 
-	var stone_m := _make_mat(th["stone"] as Color, 0.88)
-	var gold_m := _make_mat(Color("#dca638"), 0.32, 0.78)
-	var dark_m := _make_mat(Color("#2a2c34"), 0.72, 0.45)
+	var stone_m := WorldPBR.make("stone", (th["stone"] as Color).lightened(0.18), 0.86, 0.04, 0.20)
+	var gold_m := WorldPBR.make("metal", Color("#ebb848"), 0.30, 0.82, 0.32)
+	var dark_m := WorldPBR.make("metal", Color("#444a58"), 0.52, 0.62, 0.28)
 	var glow_m := StandardMaterial3D.new()
 	glow_m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow_m.albedo_color = acc.lightened(0.20)
@@ -553,7 +553,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -265; _prompt_panel.offset_right = 265
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(1.0, 0.84, 0.42), 10, 2))

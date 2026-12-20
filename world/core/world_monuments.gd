@@ -220,7 +220,7 @@ func _process(delta: float) -> void:
 		if _grass_mmi != null:
 			_grass_mmi.visible = not in_water_or_int
 		if _flower_mmi != null:
-			_flower_mmi.visible = not in_water_or_int
+			_flower_mmi.visible = not in_water_or_int and WorldSeasons.global_snow_cover < 0.45
 		if not in_water_or_int and p2.distance_squared_to(_last_grass_center) >= 49.0: # >= 7 m
 			_last_grass_center = p2
 			_rebuild_grass_ring(p2)

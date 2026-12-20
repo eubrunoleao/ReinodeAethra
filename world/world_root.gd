@@ -45,6 +45,7 @@ const PlayerPanelUI := preload("res://world/ui/player_panel.gd")
 const CombatHUDUI := preload("res://world/ui/combat_hud.gd")
 const PauseMenuUI := preload("res://world/ui/pause_menu.gd")
 const PerformanceOverlay := preload("res://world/ui/performance_overlay.gd")
+const WorldHelpOverlayUI := preload("res://world/ui/world_help_overlay.gd")
 
 @export var start_position := Vector3(-3200, 0, 1420)
 @export var auto_start := true
@@ -107,6 +108,7 @@ var skill_manager: SkillManager
 var vfx_manager: VFXManager
 var weapon_attachment: WeaponAttachment
 var pause_menu
+var help_overlay
 
 var _terrain_mat: ShaderMaterial
 var _water_mat: ShaderMaterial
@@ -627,7 +629,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 1180
+	hud_panel.offset_right = 880
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -713,10 +715,8 @@ func _process(delta: float) -> void:
 	if sky_txt != "":
 		region_txt += " · " + sky_txt
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [O] cozinha · [Y] facções · [J] eventos · [F8–F11] céu/estação/aliado/montarias" % [
-		region_txt, gold_txt, p.x, p.z,
-		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
-		Settings.key_label(&"toggle_wagon")]
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s Mapa · [U] Casa · [O] Cozinha · [J] Eventos · [F1] Guia de Teclas" % [
+		region_txt, gold_txt, p.x, p.z, Settings.key_label(&"map")]
 
 func _build_map_overlay() -> void:
 	_map_texture = ImageTexture.create_from_image(world_map.build_map_image())
@@ -1241,6 +1241,11 @@ func _build_pause_menu() -> void:
 	pause_menu.name = "Pausa"
 	pause_menu.closed.connect(_save_profile)
 	add_child(pause_menu)
+
+	help_overlay = WorldHelpOverlayUI.new()
+	help_overlay.name = "GuiaControles"
+	add_child(help_overlay)
+	help_overlay.setup()
 
 ## Painel de diagnóstico opcional (F3), ligado pelas configurações.
 func _build_performance_overlay() -> void:

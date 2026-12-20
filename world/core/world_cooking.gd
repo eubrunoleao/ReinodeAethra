@@ -336,12 +336,12 @@ func _build_ui() -> void:
 	_ui_layer.layer = 13
 	add_child(_ui_layer)
 
-	# Barra de ícones de Buffs Ativos (canto superior direito, entre Bênção e Caçada)
+	# Barra de ícones de Buffs Ativos (canto superior esquerdo abaixo do minimapa, sem colidir com o alvo em combate)
 	_buff_bar = HBoxContainer.new()
-	_buff_bar.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_buff_bar.offset_left = -460; _buff_bar.offset_right = -14
-	_buff_bar.offset_top = 82; _buff_bar.offset_bottom = 114
-	_buff_bar.alignment = BoxContainer.ALIGNMENT_END
+	_buff_bar.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_buff_bar.offset_left = 14; _buff_bar.offset_right = 460
+	_buff_bar.offset_top = 248; _buff_bar.offset_bottom = 278
+	_buff_bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_buff_bar.add_theme_constant_override("separation", 6)
 	_buff_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_buff_bar.visible = false

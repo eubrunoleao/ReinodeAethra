@@ -306,10 +306,10 @@ func _spawn_cemetery(c: Dictionary) -> void:
 	root.position = Vector3(cp.x, gh, cp.y)
 	add_child(root)
 
-	var stone := _make_mat(Color("#4c505a"), 0.94)
-	var dark_stone := _make_mat(Color("#2f323a"), 0.94)
-	var iron := _make_mat(Color("#242830"), 0.55, 0.72)
-	var gold := _make_mat(Color("#c99838"), 0.36, 0.72)
+	var stone := WorldPBR.make("stone", Color("#787e8a"), 0.94, 0.0, 0.26)
+	var dark_stone := WorldPBR.make("brick", Color("#4e525c"), 0.94, 0.0, 0.24)
+	var iron := WorldPBR.make("metal", Color("#3a404c"), 0.52, 0.72, 0.38)
+	var gold := WorldPBR.make("metal", Color("#e2b24a"), 0.34, 0.78, 0.38)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -377,7 +377,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -270; _prompt_panel.offset_right = 270
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(0.76, 0.46, 1.0), 10, 2))

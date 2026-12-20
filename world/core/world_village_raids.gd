@@ -353,8 +353,8 @@ func _spawn_ruin_visual(v: Dictionary) -> Node3D:
 	root.position = Vector3(vp.x, gh, vp.y)
 	add_child(root)
 
-	var char_wood := _make_mat(Color("#26201c"), 0.96)
-	var ash_stone := _make_mat(Color("#3b3838"), 0.96)
+	var char_wood := WorldPBR.make("wood", Color("#382e28"), 0.96, 0.0, 0.34)
+	var ash_stone := WorldPBR.make("brick", Color("#585252"), 0.96, 0.0, 0.28)
 	var ember := StandardMaterial3D.new()
 	ember.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ember.albedo_color = Color(1.0, 0.36, 0.08)
@@ -376,7 +376,7 @@ func _spawn_ruin_visual(v: Dictionary) -> Node3D:
 		_add_cyl(root, Vector3(rx, 5.2, rz), 1.4, 0.55, 9.0, smoke_m, false)
 
 	# Marco central de Reconstrução [E]
-	var sign_wood := _make_mat(Color("#7c562c"), 0.86)
+	var sign_wood := WorldPBR.make("wood", Color("#a27848"), 0.86, 0.0, 0.36)
 	_add_box(root, Vector3(0.0, 1.1, 0.0), Vector3(0.22, 2.2, 0.22), sign_wood, true)
 	_add_box(root, Vector3(0.0, 1.9, 0.0), Vector3(1.8, 0.95, 0.16), sign_wood, false)
 	var lt := OmniLight3D.new()
@@ -522,7 +522,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -265; _prompt_panel.offset_right = 265
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(1.0, 0.72, 0.28), 10, 2))

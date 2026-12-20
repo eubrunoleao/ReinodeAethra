@@ -61,6 +61,8 @@ var _bolts: Array[Dictionary] = []
 var _was_captured: bool = false
 
 var _ui_layer: CanvasLayer
+var _badge_panel: PanelContainer
+var _badge_label: Label
 var _modal_root: Control
 var _modal_body: VBoxContainer
 
@@ -311,6 +313,7 @@ func _despawn_companion() -> void:
 	_comp_root = null
 	_body_pivot = null
 	_weapon_pivot = null
+	_refresh_badge()
 
 func _spawn_companion(cid: String) -> void:
 	_despawn_companion()
@@ -375,6 +378,21 @@ func _spawn_companion(cid: String) -> void:
 	lbl.modulate = acc.lightened(0.22); lbl.outline_size = 5
 	lbl.position = Vector3(0.0, 2.45, 0.0); lbl.visibility_range_end = 45.0
 	_comp_root.add_child(lbl)
+	_refresh_badge()
+
+func _refresh_badge() -> void:
+	if _badge_panel == null or _badge_label == null:
+		return
+	if _comp_id == "" or not COMP_DEFS.has(_comp_id):
+		_badge_panel.visible = false
+		return
+	var d: Dictionary = COMP_DEFS[_comp_id] as Dictionary
+	var col: Color = d["color"] as Color
+	_badge_panel.visible = true
+	_badge_panel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(Color(0.028, 0.034, 0.056, 0.86), col, 8, 1))
+	_badge_label.text = "%s %s · Ativo  [F10]" % [String(d["icon"]), String(d["short"])]
+	_badge_label.add_theme_color_override("font_color", col.lightened(0.20))
 
 # --- Modal de Recrutamento / Gerenciamento -----------------------------------
 
@@ -449,6 +467,19 @@ func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()
 	_ui_layer.layer = 13
 	add_child(_ui_layer)
+
+	# Selo compacto do Companheiro ativo logo abaixo do minimapa (acima dos buffs culinários)
+	_badge_panel = PanelContainer.new()
+	_badge_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_badge_panel.offset_left = 14; _badge_panel.offset_right = 200
+	_badge_panel.offset_top = 216; _badge_panel.offset_bottom = 242
+	_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badge_panel.visible = false
+	_ui_layer.add_child(_badge_panel)
+
+	_badge_label = AETHRA_THEME.label("", 11, Color(1.0, 0.90, 0.52))
+	_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badge_panel.add_child(_badge_label)
 
 	_modal_root = Control.new()
 	_modal_root.set_anchors_preset(Control.PRESET_FULL_RECT)

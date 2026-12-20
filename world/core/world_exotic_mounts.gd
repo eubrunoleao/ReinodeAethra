@@ -71,6 +71,8 @@ var _was_captured: bool = false
 var _ui_layer: CanvasLayer
 var _prompt_panel: PanelContainer
 var _prompt_label: Label
+var _fly_panel: PanelContainer
+var _fly_bar: ProgressBar
 var _modal_root: Control
 var _modal_body: VBoxContainer
 
@@ -135,6 +137,16 @@ func _process(delta: float) -> void:
 		if bp != null and is_instance_valid(bp):
 			(bp as Node3D).position.y = 0.08 + sin(_anim_t * 2.5) * 0.12
 			(bp as Node3D).rotation.y += delta * 0.35
+
+	# Barra discreta de Energia de Voo do Grifo (visível só ao voar ou recarregar!)
+	if _fly_panel != null and _fly_bar != null:
+		var is_gr := bool(player.get("mounted")) and not bool(player.get("wagon_attached")) \
+				and String(player.get("active_mount_species")) == "grifo"
+		var fuel := float(player.get("_griffin_fly_fuel")) if is_gr else 3.6
+		var show_fly := is_gr and (fuel < 3.55 or (player is CharacterBody3D and not (player as CharacterBody3D).is_on_floor()))
+		_fly_panel.visible = show_fly
+		if show_fly:
+			_fly_bar.value = clampf(fuel / 3.6 * 100.0, 0.0, 100.0)
 
 	_check_timer += delta
 	if _check_timer < 0.25:
@@ -351,7 +363,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -245; _prompt_panel.offset_right = 245
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(0.55, 0.94, 1.0), 10, 2))
@@ -361,6 +373,37 @@ func _build_ui() -> void:
 	_prompt_label = AETHRA_THEME.label("", 13, Color(0.92, 0.98, 1.0))
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_prompt_panel.add_child(_prompt_label)
+
+	# Barra compacta de Energia de Voo do Grifo Alpino
+	_fly_panel = PanelContainer.new()
+	_fly_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_fly_panel.offset_left = -110; _fly_panel.offset_right = 110
+	_fly_panel.offset_top = -248; _fly_panel.offset_bottom = -222
+	_fly_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fly_panel.add_theme_stylebox_override("panel",
+		AETHRA_THEME.panel_box(Color(0.025, 0.04, 0.07, 0.86), Color(0.55, 0.94, 1.0), 8, 1))
+	_fly_panel.visible = false
+	_ui_layer.add_child(_fly_panel)
+
+	var fvb := HBoxContainer.new()
+	fvb.add_theme_constant_override("separation", 6)
+	fvb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fly_panel.add_child(fvb)
+	var flbl := AETHRA_THEME.label("🦅 Voo", 10, Color(0.68, 0.96, 1.0))
+	flbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fvb.add_child(flbl)
+	_fly_bar = ProgressBar.new()
+	_fly_bar.min_value = 0.0; _fly_bar.max_value = 100.0; _fly_bar.value = 100.0
+	_fly_bar.show_percentage = false
+	_fly_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fly_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_fly_bar.custom_minimum_size = Vector2(0, 8)
+	_fly_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var fbg := StyleBoxFlat.new(); fbg.bg_color = Color(0.05, 0.08, 0.14, 0.9); fbg.set_corner_radius_all(3)
+	var ffl := StyleBoxFlat.new(); ffl.bg_color = Color(0.45, 0.94, 1.0, 0.95); ffl.set_corner_radius_all(3)
+	_fly_bar.add_theme_stylebox_override("background", fbg)
+	_fly_bar.add_theme_stylebox_override("fill", ffl)
+	fvb.add_child(_fly_bar)
 
 	_modal_root = Control.new()
 	_modal_root.set_anchors_preset(Control.PRESET_FULL_RECT)

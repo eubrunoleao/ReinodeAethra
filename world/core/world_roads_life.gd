@@ -407,9 +407,9 @@ func _spawn_signpost(s: Dictionary) -> Node3D:
 	root.position = Vector3(sp.x, gh, sp.y)
 	add_child(root)
 
-	var wood := _make_mat(Color("#5b3b20"), 0.88)
-	var plank := _make_mat(Color("#7c5530"), 0.84)
-	var stone := _make_mat(Color("#6b7078"), 0.92)
+	var wood := WorldPBR.make("wood", Color("#7c5838"), 0.88, 0.0, 0.36)
+	var plank := WorldPBR.make("wood", Color("#a27a4d"), 0.84, 0.0, 0.42)
+	var stone := WorldPBR.make("stone", Color("#8a909a"), 0.92, 0.0, 0.36)
 	var glow := StandardMaterial3D.new()
 	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	glow.albedo_color = Color(1.0, 0.86, 0.44)
@@ -464,10 +464,10 @@ func _spawn_inn(inn: Dictionary) -> Node3D:
 	add_child(root)
 
 	var acc: Color = inn["accent"] as Color
-	var wall := _make_mat(Color("#a6967c"), 0.88)
-	var stone := _make_mat(Color("#5c626b"), 0.92)
-	var wood := _make_mat(Color("#52341c"), 0.88)
-	var roof := _make_mat(Color("#6b2e22"), 0.84)
+	var wall := WorldPBR.make("plaster", Color("#cfc2aa"), 0.88, 0.0, 0.24)
+	var stone := WorldPBR.make("brick", Color("#868c94"), 0.92, 0.0, 0.26)
+	var wood := WorldPBR.make("wood", Color("#7a5434"), 0.88, 0.0, 0.32)
+	var roof := WorldPBR.make("roof", Color("#9a4636"), 0.84, 0.0, 0.28)
 	var win_glow := StandardMaterial3D.new()
 	win_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	win_glow.albedo_color = Color(1.0, 0.84, 0.42)
@@ -525,9 +525,9 @@ func _spawn_road_site(rs: Dictionary) -> Node3D:
 	root.position = Vector3(rp.x, gh, rp.y)
 	add_child(root)
 
-	var wood := _make_mat(Color("#5a3b20"), 0.90)
-	var bark := _make_mat(Color("#472e18"), 0.92)
-	var stone := _make_mat(Color("#666c76"), 0.92)
+	var wood := WorldPBR.make("wood", Color("#7e5836"), 0.90, 0.0, 0.35)
+	var bark := WorldPBR.make("wood", Color("#604026"), 0.92, 0.0, 0.40)
+	var stone := WorldPBR.make("brick", Color("#868c96"), 0.92, 0.0, 0.28)
 	if String(rs["kind"]) == "lumber":
 		# Tenda de lenhadores + pilha de toras + toco com machado
 		var cloth := _make_mat(Color("#7c6848"), 0.88)
@@ -570,7 +570,7 @@ func _build_ui() -> void:
 	_prompt_panel = PanelContainer.new()
 	_prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt_panel.offset_left = -255; _prompt_panel.offset_right = 255
-	_prompt_panel.offset_top = -170; _prompt_panel.offset_bottom = -136
+	_prompt_panel.offset_top = -214; _prompt_panel.offset_bottom = -182
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_prompt_panel.add_theme_stylebox_override("panel",
 		AETHRA_THEME.panel_box(AETHRA_THEME.BG_PANEL, Color(1.0, 0.80, 0.36), 10, 2))
