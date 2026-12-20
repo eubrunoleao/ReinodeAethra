@@ -31,6 +31,10 @@ const WorldReputationScript := preload("res://world/core/world_reputation.gd")
 const WorldSecretsNightScript := preload("res://world/core/world_secrets_night.gd")
 const WorldOceansScript := preload("res://world/core/world_oceans.gd")
 const WorldSeasonsScript := preload("res://world/core/world_seasons.gd")
+const WorldRoadsLifeScript := preload("res://world/core/world_roads_life.gd")
+const WorldCemeteriesScript := preload("res://world/core/world_cemeteries.gd")
+const WorldVillageRaidsScript := preload("res://world/core/world_village_raids.gd")
+const WorldCapitalsLifeScript := preload("res://world/core/world_capitals_life.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -73,6 +77,10 @@ var world_reputation
 var world_secrets_night
 var world_oceans
 var world_seasons
+var world_roads_life
+var world_cemeteries
+var world_village_raids
+var world_capitals_life
 var world_pois
 var world_enemies
 var world_fauna
@@ -1034,6 +1042,41 @@ func _build_world_systems() -> void:
 	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):
 		map_overlay.refresh_season_badge()
 
+	# Item 3: Sinalização e Vida nas Estradas Reais (Placas, 4 Estalagens, Lenhadores & Pedágios)
+	world_roads_life = WorldRoadsLifeScript.new()
+	world_roads_life.name = "VidaNasEstradas"
+	add_child(world_roads_life)
+	world_roads_life.status_message.connect(_show_toast)
+	world_roads_life.profile_changed.connect(_save_profile)
+	world_roads_life.setup(world_map, camera_rig, player_profile, fighter, world_atmosphere)
+
+	# Item 4: 3 Cemitérios Assombrados & Altares de Invocação
+	world_cemeteries = WorldCemeteriesScript.new()
+	world_cemeteries.name = "CemiteriosAssombrados"
+	add_child(world_cemeteries)
+	world_cemeteries.status_message.connect(_show_toast)
+	world_cemeteries.profile_changed.connect(_save_profile)
+	world_cemeteries.setup(world_map, camera_rig, player_profile)
+
+	# Item 6: Vilas Dinâmicas — Invasão de Aldeias & Reconstrução com Madeira/Pedra
+	world_village_raids = WorldVillageRaidsScript.new()
+	world_village_raids.name = "VilasDinamicas"
+	add_child(world_village_raids)
+	world_village_raids.status_message.connect(_show_toast)
+	world_village_raids.profile_changed.connect(_save_profile)
+	world_village_raids.raid_state_changed.connect(_on_village_raid_changed)
+	world_village_raids.ruined_villages_changed.connect(_on_ruined_villages_changed)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_village_raids.waypoint_requested.connect(map_overlay.set_waypoint)
+	world_village_raids.setup(world_map, camera_rig, player_profile)
+
+	# Item 9: Identidade Única nas 6 Capitais (Estátuas, Chafarizes, Bardo & Fogos de Artifício)
+	world_capitals_life = WorldCapitalsLifeScript.new()
+	world_capitals_life.name = "VidaDasCapitais"
+	add_child(world_capitals_life)
+	world_capitals_life.status_message.connect(_show_toast)
+	world_capitals_life.setup(world_map, camera_rig, fighter)
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -1089,6 +1132,16 @@ func _on_season_changed(_sidx: int, _label: String, _bonus: String) -> void:
 	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):
 		map_overlay.refresh_season_badge()
 
+func _on_village_raid_changed(active: bool, pos2: Vector2, title: String, col: Color) -> void:
+	if map_overlay != null and map_overlay.has_method("set_world_event"):
+		map_overlay.set_world_event(active, pos2, title, col, "🔥")
+	if hud_extras != null and hud_extras.has_method("set_world_event"):
+		hud_extras.set_world_event(active, pos2, title, col)
+
+func _on_ruined_villages_changed(ruined_ids: Array) -> void:
+	if map_overlay != null and map_overlay.has_method("set_ruined_villages"):
+		map_overlay.set_ruined_villages(ruined_ids)
+
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
@@ -1102,6 +1155,8 @@ func _on_progress_restored(data: Dictionary) -> void:
 		player_house.refresh_from_profile()
 	if world_seasons != null and world_seasons.has_method("refresh_from_profile"):
 		world_seasons.refresh_from_profile(true)
+	if world_village_raids != null and world_village_raids.has_method("refresh_from_profile"):
+		world_village_raids.refresh_from_profile()
 	if world_atmosphere != null and world_atmosphere.has_method("refresh_season_particles"):
 		world_atmosphere.refresh_season_particles()
 	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):

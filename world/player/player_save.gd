@@ -68,6 +68,9 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"active_title": profile.active_title,
 		"season_idx": profile.season_idx,
 		"season_day": profile.season_day,
+		"ruined_villages": profile.ruined_villages.duplicate(),
+		"rebuilt_villages": profile.rebuilt_villages.duplicate(),
+		"village_rebuild_progress": profile.village_rebuild_progress.duplicate(true),
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -193,6 +196,18 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 	profile.active_title = str(data.get("active_title", ""))
 	profile.season_idx = clampi(int(data.get("season_idx", 0)), 0, 3)
 	profile.season_day = maxi(int(data.get("season_day", 0)), 0)
+	profile.ruined_villages = []
+	for vid in data.get("ruined_villages", []):
+		var vs := str(vid)
+		if vs != "" and not profile.ruined_villages.has(vs):
+			profile.ruined_villages.append(vs)
+	profile.rebuilt_villages = []
+	for rvid in data.get("rebuilt_villages", []):
+		var rvs := str(rvid)
+		if rvs != "" and not profile.rebuilt_villages.has(rvs):
+			profile.rebuilt_villages.append(rvs)
+	var saved_vp = data.get("village_rebuild_progress", {})
+	profile.village_rebuild_progress = (saved_vp as Dictionary).duplicate(true) if saved_vp is Dictionary else {}
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

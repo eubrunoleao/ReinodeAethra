@@ -490,7 +490,8 @@ func _refresh_modal() -> void:
 func _disc_price(base_price: int, realm_id: String) -> int:
 	if profile == null:
 		return base_price
-	var d := profile.reputation_discount(realm_id)
+	var rebuild_bonus := minf(float(profile.rebuilt_villages.size()) * 0.03, 0.15)
+	var d := clampf(profile.reputation_discount(realm_id) + rebuild_bonus, 0.0, 0.40)
 	return maxi(int(round(float(base_price) * (1.0 - d))), 1)
 
 func _populate_shop_items() -> void:

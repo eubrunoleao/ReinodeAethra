@@ -66,6 +66,10 @@ const SLOT_LABELS := {
 ## Estações do Ano: 0 = Primavera, 1 = Verão, 2 = Outono, 3 = Inverno.
 @export var season_idx: int = 0
 @export var season_day: int = 0
+## Vilas Dinâmicas: aldeias arruinadas, reconstruídas e progresso parcial de reconstrução.
+@export var ruined_villages: Array = []
+@export var rebuilt_villages: Array = []
+@export var village_rebuild_progress: Dictionary = {}
 
 const REPUTATION_TIERS := [
 	{"tier": 0, "min": 0,   "rank": "Forasteiro", "discount": 0.00, "color": Color(0.68, 0.72, 0.78)},

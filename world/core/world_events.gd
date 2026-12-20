@@ -187,7 +187,7 @@ func _build_hud() -> void:
 	active_row.add_child(_selector_stop_btn)
 
 	svb.add_child(AETHRA_THEME.divider())
-	var sub := AETHRA_THEME.dim("Escolha um evento para iniciar na sua região (clique ou teclas 1–7):", 11)
+	var sub := AETHRA_THEME.dim("Escolha um evento para iniciar na sua região (clique ou teclas 1–8):", 11)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	svb.add_child(sub)
 
@@ -198,6 +198,8 @@ func _build_hud() -> void:
 	_add_trader_btn(svb, "[5] 🌋 Erupção do Vulcão de Ragnar — Meteoros + Cristal de Magma", Color(1.0, 0.48, 0.16), _launch_from_panel.bind(&"erupcao"))
 	_add_trader_btn(svb, "[6] 🌉 Emboscada em Ponte — Defenda uma ponte destrutível", Color(0.95, 0.80, 0.46), _launch_from_panel.bind(&"emboscada"))
 	_add_trader_btn(svb, "[7] 🏰 Cerco ao Portão de Fronteira — Defenda a fronteira (+150 Rep)", Color(0.96, 0.56, 0.86), _launch_from_panel.bind(&"cerco_portao"))
+	_add_trader_btn(svb, "[8] 🏘 Invasão de Aldeia — Defenda ou reconstrua com Madeira/Pedra", Color(1.0, 0.64, 0.32), _launch_village_raid_from_panel)
+	_add_trader_btn(svb, "🏚 Simular Queda de Aldeia (Testar Reconstrução Agora)", Color(0.86, 0.64, 0.54), _simulate_village_ruin_from_panel)
 
 	svb.add_child(AETHRA_THEME.divider())
 	var sclose := Button.new()
@@ -280,6 +282,14 @@ func _cancel_event_from_panel() -> void:
 	_clear_active_event("Evento encerrado pelo painel.")
 	_refresh_selector_status()
 
+func _launch_village_raid_from_panel() -> void:
+	_close_selector_modal()
+	get_tree().call_group("village_raids_sys", "start_village_raid", true)
+
+func _simulate_village_ruin_from_panel() -> void:
+	_close_selector_modal()
+	get_tree().call_group("village_raids_sys", "simulate_raid_fall")
+
 func _add_trader_btn(parent: VBoxContainer, txt: String, col: Color, cb: Callable) -> void:
 	var b := Button.new()
 	b.text = txt
@@ -332,6 +342,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_launch_from_panel(&"emboscada")
 			KEY_7, KEY_KP_7:
 				_launch_from_panel(&"cerco_portao")
+			KEY_8, KEY_KP_8:
+				_launch_village_raid_from_panel()
 			_:
 				return
 		get_viewport().set_input_as_handled()

@@ -21,6 +21,8 @@ const WATERWAYS := preload("res://world/core/waterways_builder.gd")
 const PLAYER_HOUSE := preload("res://world/core/player_house.gd")
 const WORLD_SECRETS_NIGHT := preload("res://world/core/world_secrets_night.gd")
 const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
+const WORLD_ROADS_LIFE := preload("res://world/core/world_roads_life.gd")
+const WORLD_CEMETERIES := preload("res://world/core/world_cemeteries.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
@@ -95,6 +97,7 @@ var _fair_marker: Button
 var _has_fair: bool = false
 var _fair_world: Vector2 = Vector2.ZERO
 var _fair_label: String = ""
+var _hamlet_markers: Dictionary = {}
 var _status_label: Label
 var _zoom_label: Label
 var _explore_badge: Label
@@ -1343,6 +1346,31 @@ func _populate_search_results(query: String) -> void:
 		_add_action_row("🏮 " + _fair_label, "Aberta Agora!", Color(1.0, 0.78, 0.34),
 			_focus_and_mark.bind(_fair_world, _fair_label), Callable(), false)
 		shown += 1
+	for inn_any in WORLD_ROADS_LIFE.inns():
+		var inn: Dictionary = inn_any
+		var inome := String(inn["nome"])
+		if inome.to_lower().find(query) == -1 and "estalagem".find(query) == -1 and "pousada".find(query) == -1 and "estrada".find(query) == -1:
+			continue
+		_add_action_row("🍺 " + inome, "Estalagem", inn["accent"] as Color,
+			_focus_and_mark.bind(inn["pos"] as Vector2, inome), Callable(), false)
+		shown += 1
+	for cem_any in WORLD_CEMETERIES.cemeteries():
+		var cem: Dictionary = cem_any
+		var cnome := String(cem["nome"])
+		if cnome.to_lower().find(query) == -1 and "cemiterio".find(query) == -1 and "cemitério".find(query) == -1 and "cripta".find(query) == -1 and "altar".find(query) == -1:
+			continue
+		_add_action_row("⚰ " + cnome, "Cemitério Nv %d" % int(cem["lv"]), cem["accent"] as Color,
+			_focus_and_mark.bind(cem["pos"] as Vector2, cnome), Callable(), false)
+		shown += 1
+	for rs_any in WORLD_ROADS_LIFE.road_sites():
+		var rs: Dictionary = rs_any
+		var rnome := String(rs["nome"])
+		if rnome.to_lower().find(query) == -1 and "lenhador".find(query) == -1 and "pedagio".find(query) == -1 and "pedágio".find(query) == -1:
+			continue
+		var is_l := String(rs["kind"]) == "lumber"
+		_add_action_row(("🪵 " if is_l else "🏛 ") + rnome, "Lenhadores" if is_l else "Pedágio",
+			Color(0.94, 0.78, 0.44), _focus_and_mark.bind(rs["pos"] as Vector2, rnome), Callable(), false)
+		shown += 1
 	for tw in WORLD_POIS.ruin_towers():
 		var nome := String(tw["nome"])
 		if nome.to_lower().find(query) == -1 and "torre".find(query) == -1:
@@ -1636,11 +1664,14 @@ func _add_settlement_markers() -> void:
 			Color(1.0, 0.96, 0.84) if is_cap else Color(0.86, 0.88, 0.92, 0.90))
 		_canvas.add_child(lbl)
 
-		_marker_items.append({
+		var sitem := {
 			"btn": btn, "lbl": lbl, "norm": norm, "world": pos, "name": nome,
 			"category": "settlements", "min_label_zoom": 1.0 if not is_hamlet else 1.75,
 			"always_visible_fog": is_cap,
-		})
+		}
+		_marker_items.append(sitem)
+		if is_hamlet:
+			_hamlet_markers[String(def["id"])] = sitem
 
 func _add_boss_markers() -> void:
 	for boss in WORLD_POIS.ancient_bosses():
@@ -1770,6 +1801,24 @@ func _add_landmark_markers() -> void:
 			shd["pos"] as Vector2, String(shd["nome"]),
 			"Banco de Peixes Raros · Pesque direto do Barco ([B] + [E])!\nClique para marcar destino",
 			"🐟", Color(1.0, 0.88, 0.40), "landmarks", 11, 2.10)
+
+	# 4 Estalagens de Beira de Estrada & 3 Cemitérios Assombrados
+	for inn_any in WORLD_ROADS_LIFE.inns():
+		var inn: Dictionary = inn_any
+		var i_item := _add_poi_marker(
+			inn["pos"] as Vector2, String(inn["nome"]),
+			"Estalagem de Beira de Estrada · Descanso, Provisões e Rumores ([E])\nClique para marcar destino",
+			"🍺", inn["accent"] as Color, "landmarks", 12, 1.65)
+		i_item["always_visible_fog"] = true
+		i_item["dim_in_fog"] = true
+	for cem_any in WORLD_CEMETERIES.cemeteries():
+		var cem: Dictionary = cem_any
+		var c_item := _add_poi_marker(
+			cem["pos"] as Vector2, String(cem["nome"]),
+			"Cemitério Assombrado (Nív. %d) · Desperta à noite ou via Altar [E] · Baú Amaldiçoado!\nClique para marcar destino" % int(cem["lv"]),
+			"⚰", cem["accent"] as Color, "dungeons", 12, 1.55)
+		c_item["always_visible_fog"] = true
+		c_item["dim_in_fog"] = true
 
 	# 7 Masmorras entráveis (1 em cada reino + Ilha Central — categoria própria "dungeons")
 	for dg in WORLD_INTERIORS.dungeons():
@@ -2098,6 +2147,26 @@ func set_night_fair(active: bool, world_pos: Vector2, label_name: String = "Feir
 func _on_fair_clicked() -> void:
 	if _has_fair:
 		set_waypoint(_fair_world, _fair_label)
+
+func set_ruined_villages(ruined_ids: Array) -> void:
+	for vid in _hamlet_markers:
+		var item: Dictionary = _hamlet_markers[vid] as Dictionary
+		var btn: Button = item["btn"] as Button
+		var nome := String(item["name"])
+		var is_ruined := ruined_ids.has(vid)
+		if is_ruined:
+			btn.text = "🏚"
+			btn.add_theme_font_size_override("font_size", 15)
+			btn.add_theme_color_override("font_color", Color(1.0, 0.36, 0.24))
+			btn.tooltip_text = "%s (⚠ ALDEIA ARRUINADA!)\nLeve 10 Madeira + 10 Pedra no local [E] para reconstruir · Clique para marcar destino" % nome
+			item["always_visible_fog"] = true
+		else:
+			btn.text = "◦"
+			btn.add_theme_font_size_override("font_size", 12)
+			btn.add_theme_color_override("font_color", Color(0.92, 0.86, 0.68, 0.90))
+			btn.tooltip_text = "%s (Aldeia)\nClique: marcar destino no mapa" % nome
+			item["always_visible_fog"] = false
+	_refresh_visibility()
 
 # --- Layout, Zoom e Pan ------------------------------------------------------
 

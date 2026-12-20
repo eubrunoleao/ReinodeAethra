@@ -18,6 +18,8 @@ const WORLD_POIS := preload("res://world/core/world_pois.gd")
 const WORLD_INTERIORS := preload("res://world/core/world_interiors.gd")
 const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
+const WORLD_ROADS_LIFE := preload("res://world/core/world_roads_life.gd")
+const WORLD_CEMETERIES := preload("res://world/core/world_cemeteries.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MINIMAP_SIZE := 172.0
@@ -605,6 +607,12 @@ func _build_icon_catalog() -> void:
 	for wr_any in WORLD_OCEANS.shipwrecks():
 		var wr: Dictionary = wr_any
 		_map_icons.append({"pos": wr["pos"], "kind": &"landmark", "name": String(wr["nome"]), "color": Color(0.32, 0.94, 1.0)})
+	for inn_any in WORLD_ROADS_LIFE.inns():
+		var inn: Dictionary = inn_any
+		_map_icons.append({"pos": inn["pos"], "kind": &"landmark", "name": String(inn["nome"]), "color": inn["accent"] as Color})
+	for cem_any in WORLD_CEMETERIES.cemeteries():
+		var cem: Dictionary = cem_any
+		_map_icons.append({"pos": cem["pos"], "kind": &"landmark", "name": String(cem["nome"]), "color": cem["accent"] as Color})
 
 func _build_minimap() -> void:
 	var frame := PanelContainer.new()
