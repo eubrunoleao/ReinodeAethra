@@ -707,13 +707,17 @@ func _collect_herb(h: Dictionary) -> void:
 	h["respawn"] = HERB_RESPAWN
 	if h["node"] != null and is_instance_valid(h["node"]):
 		(h["node"] as Node3D).visible = false
-	profile.add_material("erva", 2)
+	var is_spring := WorldSeasons.global_season == WorldSeasons.Season.PRIMAVERA
+	var qty := 3 if is_spring else 2
+	profile.add_material("erva", qty)
 	profile.add_xp(15)
 	profile_changed.emit()
 	var p2: Vector2 = h["pos"]
 	var gh := world_map.get_height(p2.x, p2.y)
 	SpellVFX.sparkle_burst(self, Vector3(p2.x, gh + 0.6, p2.y), Color(0.45, 0.96, 0.55), 12, "spark")
-	status_message.emit("🌿 Colheu %s (+2 Ervas · +15 XP · Use na fogueira [K]!)" % String(h["nome"]))
+	var bonus_txt := " · 🌸 +1 Primavera!" if is_spring else ""
+	var herb_label := "%s (%s)" % [String(h["nome"]), WorldSeasons.seasonal_herb_name()]
+	status_message.emit("🌿 Colheu %s (+%d Ervas%s · +15 XP · Use na fogueira [K]!)" % [herb_label, qty, bonus_txt])
 
 # --- Construtores 3D Leves (Baús, Puzzles Rúnicos e Ervas) --------------------
 

@@ -433,12 +433,14 @@ func _start_fishing() -> void:
 	_fish_bite = false
 	_fish_time = 0.0
 	_fish_timer = _rng.randf_range(2.6, 5.4)
-	_bobber_pos = found_water
+	var ice_fish := WorldSeasons.is_frozen_lake_at(found_water.x, found_water.z, world_map)
+	_bobber_pos = Vector3(found_water.x, found_water.y + (0.14 if ice_fish else 0.0), found_water.z)
 	_fish_region = _detect_fish_region(Vector2(found_water.x, found_water.z))
-	_spawn_bobber(found_water)
+	_spawn_bobber(_bobber_pos)
 	if _fish_panel != null:
 		_fish_panel.visible = true
-		_fish_label.text = "🎣 Linha lançada... aguarde a boia afundar! ([ESC] cancelar)"
+		_fish_label.text = ("❄ Pesca no Gelo lançada... aguarde fisgar! ([ESC] cancelar)" if ice_fish
+			else "🎣 Linha lançada... aguarde a boia afundar! ([ESC] cancelar)")
 		_fish_label.add_theme_color_override("font_color", Color(0.75, 0.95, 1.0))
 
 func _detect_fish_region(pos2: Vector2) -> StringName:
@@ -478,17 +480,28 @@ func _reel_in_fish() -> void:
 	if not _fish_bite:
 		_stop_fishing("Puxou cedo demais! Espere a boia afundar.")
 		return
-	var is_rare := _rng.randf() < (0.34 if bool(player.get("sailing")) else 0.20)
+	var rare_chance := (0.34 if bool(player.get("sailing")) else 0.20)
+	if WorldSeasons.global_season == WorldSeasons.Season.VERAO:
+		rare_chance += 0.15
+	var is_rare := _rng.randf() < rare_chance
 	var reg: Dictionary = FISH_BY_REGION.get(_fish_region, FISH_BY_REGION[&"padrao"])
 	var fish_name := String(reg["rare"] if is_rare else reg["common"])
+	var s_fish := WorldSeasons.seasonal_fish_override(is_rare, _rng.randf())
+	if s_fish != "":
+		fish_name = s_fish
 	var xp_gained := 65 if is_rare else 28
+	var winter_extra := WorldSeasons.is_winter()
 	if profile != null:
 		profile.add_material("peixe_raro" if is_rare else "peixe", 1)
+		if winter_extra:
+			profile.add_material("peixe", 1)
 		profile.add_xp(xp_gained)
 		profile_changed.emit()
 	SpellVFX.sparkle_burst(self, _bobber_pos + Vector3(0.0, 0.5, 0.0),
 		Color(1.0, 0.88, 0.36) if is_rare else Color(0.55, 0.96, 1.0), 14, "star")
 	var tag := " ★ RARO!" if is_rare else ""
+	if winter_extra:
+		tag += " · ❄ +1 Peixe de Gelo"
 	_stop_fishing("Pescou: %s%s (+%d XP · asse na Fogueira [K] ou venda no Mercador!)" % [fish_name, tag, xp_gained])
 
 func _stop_fishing(msg: String) -> void:
@@ -533,6 +546,9 @@ func _mine_vein(v: Dictionary) -> void:
 		return
 	var tipo := String(v["tipo"])
 	var qtd := int(v["qtd"])
+	var autumn_bonus := WorldSeasons.global_season == WorldSeasons.Season.OUTONO and (tipo == "madeira" or tipo == "minerio")
+	if autumn_bonus:
+		qtd += 1
 	profile.add_material(tipo, qtd)
 	var xp_gain := 18 if (tipo == "madeira" or tipo == "pedra") else 24
 	profile.add_xp(xp_gain)
@@ -544,14 +560,15 @@ func _mine_vein(v: Dictionary) -> void:
 		node.visible = false
 	_near_vein = {}
 	profile_changed.emit()
+	var atag := " · 🍂 +1 Outono" if autumn_bonus else ""
 	if tipo == "madeira":
-		status_message.emit("🪓 Cortou +%d Madeira! (Total: %d · +%d XP · use para construir [U]!)" % [
-			qtd, profile.material_count("madeira"), xp_gain])
+		status_message.emit("🪓 Cortou +%d Madeira%s! (Total: %d · +%d XP · use para construir [U]!)" % [
+			qtd, atag, profile.material_count("madeira"), xp_gain])
 	elif tipo == "pedra":
 		status_message.emit("🪨 Extraiu +%d Pedra! (Total: %d · +%d XP · use para construir [U]!)" % [
 			qtd, profile.material_count("pedra"), xp_gain])
 	else:
-		status_message.emit("⛏ Minerou +%d %s! (+%d XP · use na Forja ou Construção)" % [qtd, String(v["nome"]), xp_gain])
+		status_message.emit("⛏ Minerou +%d %s%s! (+%d XP · use na Forja ou Construção)" % [qtd, String(v["nome"]), atag, xp_gain])
 
 func _spawn_vein_node(v: Dictionary) -> Node3D:
 	var p2: Vector2 = v["pos"]

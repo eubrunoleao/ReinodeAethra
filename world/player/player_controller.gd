@@ -328,6 +328,8 @@ func _max_ground_near(x: float, z: float) -> float:
 	h = maxf(h, world_map.get_height(x - 0.45, z))
 	h = maxf(h, world_map.get_height(x, z + 0.45))
 	h = maxf(h, world_map.get_height(x, z - 0.45))
+	if WorldSeasons.is_frozen_lake_at(x, z, world_map):
+		h = maxf(h, WorldSeasons.global_lake_level + 0.12)
 	return h
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -490,6 +492,8 @@ func _physics_process(delta: float) -> void:
 func _in_water() -> bool:
 	_water_level = -INF
 	if world_map == null or in_interior:
+		return false
+	if WorldSeasons.is_frozen_lake_at(global_position.x, global_position.z, world_map):
 		return false
 	_water_level = world_map.get_water_level(global_position.x, global_position.z)
 	if _water_level == -INF:

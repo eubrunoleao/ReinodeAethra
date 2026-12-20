@@ -98,6 +98,7 @@ var _fair_label: String = ""
 var _status_label: Label
 var _zoom_label: Label
 var _explore_badge: Label
+var _season_badge: Label
 var _clear_wp_btn: Button
 var _fog_toggle_btn: Button
 var _pin_mode_btn: Button
@@ -636,6 +637,10 @@ func _build_ui() -> void:
 	_explore_badge = AETHRA_THEME.label("🗺 0%", 12, Color(0.62, 0.94, 0.84))
 	_explore_badge.tooltip_text = "Porcentagem do continente já explorada"
 	header.add_child(_explore_badge)
+
+	_season_badge = AETHRA_THEME.label("", 12, Color(0.98, 0.68, 0.84))
+	header.add_child(_season_badge)
+	refresh_season_badge()
 
 	_sidebar_toggle_btn = _make_tool_button("☰ Índice", "Mostrar/ocultar painel lateral de viagem rápida, chefes e pinos")
 	_sidebar_toggle_btn.toggle_mode = true
@@ -2320,10 +2325,19 @@ func _open_map() -> void:
 	_was_captured = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	_root.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	refresh_season_badge()
 	_refresh_shrine_tooltips()
 	_update_exploration_labels()
 	_rebuild_sidebar_list()
 	_apply_transform()
+
+func refresh_season_badge() -> void:
+	if _season_badge == null:
+		return
+	_season_badge.text = WorldSeasons.season_full_label()
+	_season_badge.add_theme_color_override("font_color", WorldSeasons.season_color())
+	_season_badge.tooltip_text = "%s\n%s\nPressione [F9] no mundo para alternar a estação" % [
+		WorldSeasons.season_full_label(), WorldSeasons.season_bonus_text()]
 
 func _close_map() -> void:
 	_set_pin_place_mode(false)

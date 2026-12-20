@@ -66,6 +66,8 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"defeated_bosses": profile.defeated_bosses.duplicate(),
 		"reputation": profile.reputation.duplicate(true),
 		"active_title": profile.active_title,
+		"season_idx": profile.season_idx,
+		"season_day": profile.season_day,
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -189,6 +191,8 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 			default_rep[rk] = maxi(int((saved_rep as Dictionary).get(rk, 0)), 0)
 	profile.reputation = default_rep
 	profile.active_title = str(data.get("active_title", ""))
+	profile.season_idx = clampi(int(data.get("season_idx", 0)), 0, 3)
+	profile.season_day = maxi(int(data.get("season_day", 0)), 0)
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

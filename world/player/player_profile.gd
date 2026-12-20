@@ -63,6 +63,9 @@ const SLOT_LABELS := {
 	"humano": 0, "elfo": 0, "anao": 0, "orc": 0, "sombrio": 0, "draconiano": 0,
 }
 @export var active_title: String = ""
+## Estações do Ano: 0 = Primavera, 1 = Verão, 2 = Outono, 3 = Inverno.
+@export var season_idx: int = 0
+@export var season_day: int = 0
 
 const REPUTATION_TIERS := [
 	{"tier": 0, "min": 0,   "rank": "Forasteiro", "discount": 0.00, "color": Color(0.68, 0.72, 0.78)},

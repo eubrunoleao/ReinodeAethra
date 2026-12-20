@@ -17,16 +17,22 @@ uniform vec3 actor_pos = vec3(0.0, -999.0, 0.0);
 uniform float bend_radius = 2.4;
 uniform float bend_strength = 0.65;
 uniform float use_vertex_color = 0.0;
+uniform vec3 season_tint = vec3(1.0);
+uniform float season_snow : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_vcol;
+varying float v_top_mask;
+varying vec3 v_world_p;
 
 void vertex() {
 	v_vcol = COLOR.rgb;
+	v_top_mask = clamp(VERTEX.y / max(height_scale, 0.20), 0.0, 1.0);
 	// Peso vertical: 0 na base/raiz (imóvel), cresce suavemente até as pontas/copa.
 	float w = clamp(VERTEX.y / max(height_scale, 0.15), 0.0, 1.15);
 	w = w * w;
 	vec3 world_origin = MODEL_MATRIX[3].xyz;
 	vec3 world_v = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_p = world_v;
 
 	// Duas ondas continentais de vento viajando pelo terreno.
 	float gust = sin(world_origin.x * 0.12 + world_origin.z * 0.09 + TIME * wind_speed)
@@ -69,10 +75,15 @@ void vertex() {
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV) * albedo_tint;
 	vec3 col = tex.rgb * mix(vec3(1.0), v_vcol, use_vertex_color);
-	ALBEDO = col;
+	float draco_heat = 1.0 - smoothstep(1250.0, 1850.0, length(v_world_p.xz - vec2(2900.0, 1900.0)));
+	float leaf_mask = clamp(smoothstep(0.16, 0.56, v_top_mask) + smoothstep(0.01, 0.12, col.g - col.b), 0.0, 1.0);
+	col *= mix(vec3(1.0), season_tint, leaf_mask * (1.0 - draco_heat * 0.85));
+	float frost = season_snow * smoothstep(0.24, 0.82, v_top_mask) * (1.0 - draco_heat * 0.92) * 0.68;
+	col = mix(col, vec3(0.90, 0.94, 0.98), frost);
+	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
-	ROUGHNESS = 0.90;
+	ROUGHNESS = mix(0.90, 0.62, frost);
 	METALLIC = 0.0;
-	SPECULAR = 0.06;
+	SPECULAR = mix(0.06, 0.20, frost);
 }

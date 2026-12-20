@@ -41,6 +41,7 @@ var _rot_btn: Button
 var _compass: CompassBar
 var _zone_label: Label
 var _clock_label: Label
+var _season_label: Label
 var _wp_label: Label
 var _event_label: Label
 
@@ -704,6 +705,15 @@ func _build_minimap() -> void:
 	_clock_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_row.add_child(_clock_label)
 
+	_season_label = Label.new()
+	_season_label.text = "🌸 Primavera · Dia 1/3"
+	_season_label.custom_minimum_size = Vector2(MINIMAP_SIZE, 0)
+	_season_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_season_label.add_theme_font_size_override("font_size", 10)
+	_season_label.add_theme_color_override("font_color", Color(0.98, 0.68, 0.84))
+	_season_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_child(_season_label)
+
 	_wp_label = Label.new()
 	_wp_label.custom_minimum_size = Vector2(MINIMAP_SIZE, 0)
 	_wp_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1017,3 +1027,10 @@ func _process(delta: float) -> void:
 		_clock_label.text = ("%s %s" % [icon, atmosphere.formatted_clock()]) if icon != "" else atmosphere.formatted_clock()
 		if atmosphere.has_method("weather_label"):
 			_clock_label.tooltip_text = atmosphere.weather_label()
+
+	if _season_label != null:
+		var slbl := WorldSeasons.season_full_label()
+		if _season_label.text != slbl:
+			_season_label.text = slbl
+			_season_label.add_theme_color_override("font_color", WorldSeasons.season_color())
+			_season_label.tooltip_text = WorldSeasons.season_bonus_text()

@@ -441,12 +441,8 @@ func _update_region(force: bool) -> void:
 	if not changed:
 		return
 
-	# Atualiza partículas ambientais e estilo de precipitação para o novo bioma.
-	var pal: Dictionary = BIOME_SKY.get(_biome_id, BIOME_SKY[&"humano"])
-	var pcol: Color = pal["particle"]
-	_pquad_mat.albedo_color = pcol
-	_pquad_mat.emission = Color(pcol.r, pcol.g, pcol.b)
-	_pmat.gravity = pal["gravity"] as Vector3
+	# Atualiza partículas ambientais e estilo de precipitação para o novo bioma + estação.
+	_apply_seasonal_ambient_particles()
 	if biome_changed:
 		_configure_weather_particles()
 
@@ -622,9 +618,36 @@ func _update_night_lights(night: float) -> void:
 func is_snow_biome() -> bool:
 	if _biome_id == &"anao":
 		return true
+	if WorldSeasons.is_winter() and _biome_id != &"draconiano":
+		return true
 	if target != null and target.global_position.y > 185.0 and _biome_id != &"draconiano":
 		return true
 	return false
+
+func _apply_seasonal_ambient_particles() -> void:
+	if _pquad_mat == null or _pmat == null:
+		return
+	var pal: Dictionary = BIOME_SKY.get(_biome_id, BIOME_SKY[&"humano"])
+	var pcol: Color = pal["particle"]
+	var grav: Vector3 = pal["gravity"] as Vector3
+	if _biome_id != &"draconiano":
+		match WorldSeasons.global_season:
+			WorldSeasons.Season.PRIMAVERA:
+				pcol = pcol.lerp(Color(1.0, 0.78, 0.90, 0.85), 0.55)
+				grav = Vector3(0.55, -0.45, 0.25)
+			WorldSeasons.Season.OUTONO:
+				pcol = Color(0.98, 0.56, 0.18, 0.88)
+				grav = Vector3(1.15, -0.95, 0.45)
+			WorldSeasons.Season.INVERNO:
+				pcol = Color(0.92, 0.97, 1.0, 0.90)
+				grav = Vector3(0.65, -1.25, 0.30)
+	_pquad_mat.albedo_color = pcol
+	_pquad_mat.emission = Color(pcol.r, pcol.g, pcol.b)
+	_pmat.gravity = grav
+
+func refresh_season_particles() -> void:
+	_apply_seasonal_ambient_particles()
+	_configure_weather_particles()
 
 func current_biome_id() -> StringName:
 	return _biome_id

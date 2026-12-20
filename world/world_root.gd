@@ -30,6 +30,7 @@ const PlayerHouseScript := preload("res://world/core/player_house.gd")
 const WorldReputationScript := preload("res://world/core/world_reputation.gd")
 const WorldSecretsNightScript := preload("res://world/core/world_secrets_night.gd")
 const WorldOceansScript := preload("res://world/core/world_oceans.gd")
+const WorldSeasonsScript := preload("res://world/core/world_seasons.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -71,6 +72,7 @@ var player_house
 var world_reputation
 var world_secrets_night
 var world_oceans
+var world_seasons
 var world_pois
 var world_enemies
 var world_fauna
@@ -611,7 +613,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 880
+	hud_panel.offset_right = 990
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -693,10 +695,11 @@ func _process(delta: float) -> void:
 	var weather_txt: String = world_atmosphere.weather_label() if (world_atmosphere != null and world_atmosphere.has_method("weather_label")) else ""
 	var sky_txt: String = world_atmosphere.sky_phenomenon_label() if (world_atmosphere != null and world_atmosphere.has_method("sky_phenomenon_label")) else ""
 	var region_txt := ("%s (%s)" % [biome_nome, weather_txt]) if weather_txt != "" else biome_nome
+	region_txt += " · " + WorldSeasons.season_short_label()
 	if sky_txt != "":
 		region_txt += " · " + sky_txt
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos · [F8] céu" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos · [F8] céu · [F9] estação" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon")]
@@ -1018,6 +1021,19 @@ func _build_world_systems() -> void:
 	world_oceans.profile_changed.connect(_save_profile)
 	world_oceans.setup(world_map, camera_rig, player_profile)
 
+	# Estações do Ano ([F9]): Primavera, Verão, Outono e Inverno (neve, folhas e Lago congelado)
+	world_seasons = WorldSeasonsScript.new()
+	world_seasons.name = "EstacoesDoAno"
+	add_child(world_seasons)
+	world_seasons.status_message.connect(_show_toast)
+	world_seasons.profile_changed.connect(_save_profile)
+	world_seasons.season_changed.connect(_on_season_changed)
+	world_seasons.setup(world_map, camera_rig, player_profile, world_atmosphere, _terrain_mat, world_horizon, sailing_system)
+	if world_atmosphere != null and world_atmosphere.has_method("refresh_season_particles"):
+		world_atmosphere.refresh_season_particles()
+	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):
+		map_overlay.refresh_season_badge()
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -1067,6 +1083,12 @@ func _on_sky_phenomenon_changed(phenom_id: StringName, display_label: String) ->
 	elif display_label != "":
 		_show_toast("✨ Céu: " + display_label)
 
+func _on_season_changed(_sidx: int, _label: String, _bonus: String) -> void:
+	if world_atmosphere != null and world_atmosphere.has_method("refresh_season_particles"):
+		world_atmosphere.refresh_season_particles()
+	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):
+		map_overlay.refresh_season_badge()
+
 func _on_progress_restored(data: Dictionary) -> void:
 	if player_profile == null:
 		return
@@ -1078,6 +1100,12 @@ func _on_progress_restored(data: Dictionary) -> void:
 	_refresh_revealed_secrets()
 	if player_house != null and player_house.has_method("refresh_from_profile"):
 		player_house.refresh_from_profile()
+	if world_seasons != null and world_seasons.has_method("refresh_from_profile"):
+		world_seasons.refresh_from_profile(true)
+	if world_atmosphere != null and world_atmosphere.has_method("refresh_season_particles"):
+		world_atmosphere.refresh_season_particles()
+	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):
+		map_overlay.refresh_season_badge()
 	if player_panel != null:
 		player_panel._refresh_all()
 	if combat_controller != null:

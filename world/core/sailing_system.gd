@@ -152,7 +152,10 @@ func launch_and_board_near(ref_pos: Vector3) -> bool:
 		return false
 	var water_pt := _find_nearby_water(Vector2(ref_pos.x, ref_pos.z), 28.0)
 	if water_pt == Vector3.INF:
-		status_message.emit("Aproxime-se mais do Lago Central ou da costa do mar para lançar o barco.")
+		if WorldSeasons.global_ice_active and Vector2(ref_pos.x, ref_pos.z).distance_to(WorldSeasons.global_lake_center) < WorldSeasons.global_lake_radius + 80.0:
+			status_message.emit("❄ O Lago Central está congelado no Inverno — atravesse a pé sobre o gelo ou veleje no oceano!")
+		else:
+			status_message.emit("Aproxime-se mais do Lago Central ou da costa do mar para lançar o barco.")
 		return false
 	_ensure_boat_visual()
 	_boat_spawned = true
@@ -225,6 +228,8 @@ func _find_nearby_water(origin2: Vector2, max_r: float) -> Vector3:
 			var a := TAU * float(i) / 16.0
 			var px := origin2.x + cos(a) * r_step
 			var pz := origin2.y + sin(a) * r_step
+			if WorldSeasons.is_frozen_lake_at(px, pz, world_map):
+				continue
 			var wl := world_map.get_water_level(px, pz)
 			if wl != -INF and world_map.get_height_fast(px, pz) < wl - 0.65:
 				return Vector3(px, wl, pz)
@@ -335,7 +340,8 @@ func _update_sailing(delta: float) -> void:
 	var probe_z := next_z + fwd.y * (2.6 if _boat_speed >= 0.0 else -2.6)
 	var next_wl := world_map.get_water_level(probe_x, probe_z)
 	var next_gh := world_map.get_height_fast(probe_x, probe_z)
-	if next_wl != -INF and next_gh < next_wl - 0.30:
+	var hit_ice := WorldSeasons.is_frozen_lake_at(probe_x, probe_z, world_map)
+	if next_wl != -INF and next_gh < next_wl - 0.30 and not hit_ice:
 		_boat_pos.x = next_x
 		_boat_pos.z = next_z
 		_boat_pos.y = lerpf(_boat_pos.y, next_wl, clampf(delta * 6.0, 0.0, 1.0))

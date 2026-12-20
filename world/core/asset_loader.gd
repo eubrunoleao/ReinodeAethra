@@ -8,6 +8,8 @@ static var _cache: Dictionary = {}
 static var _wind_shader: Shader
 static var _wind_materials: Array[ShaderMaterial] = []
 static var _all_wind_materials: Array[Dictionary] = []
+static var _season_tint: Vector3 = Vector3.ONE
+static var _season_snow: float = 0.0
 
 ## Atualiza a posição do jogador/cavalo nos materiais de flora rasteira/arbustos.
 static func update_wind_actor(world_pos: Vector3) -> void:
@@ -19,11 +21,28 @@ static func update_wind_actor(world_pos: Vector3) -> void:
 ## e, opcionalmente, à dobra interativa ao redor do jogador/montaria.
 static func register_wind_material(mat: ShaderMaterial, base_str: float, base_spd: float,
 		base_fl: float = 0.0, enable_actor_bend: bool = false) -> void:
+	var is_foliage := mat != null and mat.shader != null and mat.shader.resource_path.ends_with("foliage_wind.gdshader")
 	_all_wind_materials.append({
 		"mat": mat, "base_str": base_str, "base_spd": base_spd, "base_fl": base_fl,
+		"is_foliage": is_foliage,
 	})
+	if is_foliage:
+		mat.set_shader_parameter("season_tint", _season_tint)
+		mat.set_shader_parameter("season_snow", _season_snow)
 	if enable_actor_bend:
 		_wind_materials.append(mat)
+
+## Aplica tonalidade e neve sazonal em todas as copas, arbustos, flores e relvas do continente.
+static func set_global_season_visual(tint: Vector3, snow_cover: float) -> void:
+	_season_tint = tint
+	_season_snow = snow_cover
+	for item in _all_wind_materials:
+		if not bool(item.get("is_foliage", false)):
+			continue
+		var mat: ShaderMaterial = item["mat"]
+		if is_instance_valid(mat):
+			mat.set_shader_parameter("season_tint", tint)
+			mat.set_shader_parameter("season_snow", snow_cover)
 
 ## Ajusta globalmente a força/velocidade do vento em toda a vegetação e estandartes (usado pelo clima).
 static func set_global_wind_scale(strength_mult: float, speed_mult: float = 1.0) -> void:
@@ -147,10 +166,13 @@ static func sanitize_foliage_mesh(mesh: Mesh, is_grass: bool = false,
 				wm.set_shader_parameter("height_scale", h_scale)
 				wm.set_shader_parameter("bend_strength", b_str)
 				wm.set_shader_parameter("alpha_cutoff", cutoff)
+				wm.set_shader_parameter("season_tint", _season_tint)
+				wm.set_shader_parameter("season_snow", _season_snow)
 				if b_str > 0.001:
 					_wind_materials.append(wm)
 				_all_wind_materials.append({
 					"mat": wm, "base_str": w_str, "base_spd": w_spd, "base_fl": w_fl,
+					"is_foliage": true,
 				})
 				dup.surface_set_material(i, wm)
 			else:

@@ -28,6 +28,11 @@ func _process(_delta: float) -> void:
 		var cut := maxf(chunk_manager.config.view_distance - 115.0, 380.0)
 		_mat.set_shader_parameter("cutout_radius", cut)
 
+func set_season_visual(tint: Vector3, snow_cover: float) -> void:
+	if _mat != null:
+		_mat.set_shader_parameter("season_tint", tint)
+		_mat.set_shader_parameter("season_snow", snow_cover)
+
 func _build_macro_mesh() -> void:
 	var w := world_map.config.world_width
 	var d := world_map.config.world_depth

@@ -14,6 +14,8 @@ uniform sampler2D detail_tex : hint_default_white, filter_linear_mipmap, repeat_
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.52;
 uniform float saturation_boost : hint_range(0.5, 2.0) = 1.24;
 uniform float bump_strength : hint_range(0.0, 0.6) = 0.24;
+uniform vec3 season_tint = vec3(1.0);
+uniform float season_snow : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 v_color;
 varying vec3 v_world_pos;
@@ -59,6 +61,13 @@ void fragment() {
 
 	float detail = d_broad * 0.40 + d_macro * 0.36 + d_micro * 0.24;
 
+	// Cobertura sazonal (neve nas planícies no inverno, preservando terras vulcânicas dracônicas e encostas verticais).
+	float draco_heat = 1.0 - smoothstep(1250.0, 1850.0, length(v_world_pos.xz - vec2(2900.0, 1900.0)));
+	float winter_patch = smoothstep(0.18, 0.64, d_broad * 0.55 + d_macro * 0.45 + season_snow * 0.36);
+	float winter_snow = season_snow * (1.0 - steep * 0.82) * (1.0 - ember) * (1.0 - draco_heat * 0.92)
+			* smoothstep(0.5, 4.2, v_world_pos.y) * winter_patch;
+	snow = max(snow, winter_snow);
+
 	// Variação cromática quente/fria nas manchas de solo (reduzida em estradas e neve).
 	vec3 warm_shift = vec3(1.07, 1.04, 0.91);
 	vec3 cool_shift = vec3(0.87, 0.94, 0.99);
@@ -89,9 +98,12 @@ void fragment() {
 	}
 
 	vec3 base = v_color * tint * patch_tint;
+	vec3 eff_season = mix(vec3(1.0), season_tint, (1.0 - road * 0.65) * (1.0 - snow * 0.80) * (1.0 - draco_heat * 0.85));
+	base *= eff_season;
 	float lum = dot(base, vec3(0.299, 0.587, 0.114));
 	base = mix(vec3(lum), base, mix(saturation_boost, 1.05, snow * 0.8));
 	base *= mix(1.0, 0.74 + detail * 0.52, detail_strength) * rock_shade * road_grain;
+	base = mix(base, vec3(0.89, 0.93, 0.98) * (0.86 + detail * 0.22), winter_snow * (1.0 - road * 0.52) * 0.88);
 	base = mix(base, base * 0.68, wet * 0.58);
 
 	// Brilho sutil das fissuras vulcânicas perto do Vulcão de Ragnar.
@@ -120,7 +132,7 @@ void light() {
 	banded = clamp(banded, 0.0, 1.0);
 	banded = mix(banded, ndl, softness);
 	// Sombras frias (azuladas na neve) e áreas iluminadas levemente quentes.
-	vec3 shadow_col = mix(vec3(0.86, 0.90, 1.04), vec3(0.78, 0.88, 1.08), clamp(v_masks.y, 0.0, 1.0));
+	vec3 shadow_col = mix(vec3(0.86, 0.90, 1.04), vec3(0.78, 0.88, 1.08), clamp(max(v_masks.y, season_snow * 0.75), 0.0, 1.0));
 	vec3 lit_tint = mix(shadow_col, vec3(1.04, 1.01, 0.95), banded);
 	DIFFUSE_LIGHT += banded * ATTENUATION * LIGHT_COLOR * lit_tint / PI;
 }
