@@ -41,6 +41,7 @@ const SLOT_LABELS := {
 @export var materials: Dictionary = {
 	"madeira": 0, "pedra": 0, "tecido": 0, "ferro": 0,
 	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0, "erva": 0,
+	"ovo": 0, "leite": 0,
 }
 @export var potions: Dictionary = {"vida": 2, "mana": 2}
 @export var owns_sailboat: bool = false
@@ -70,6 +71,12 @@ const SLOT_LABELS := {
 @export var ruined_villages: Array = []
 @export var rebuilt_villages: Array = []
 @export var village_rebuild_progress: Dictionary = {}
+## Montarias exóticas domadas, Companheiros NPC recrutados e Pratos cozinhados.
+@export var unlocked_mounts: Array = ["cavalo"]
+@export var active_mount: String = "cavalo"
+@export var hired_companions: Array = []
+@export var active_companion: String = ""
+@export var cooked_meals: Dictionary = {}
 
 const REPUTATION_TIERS := [
 	{"tier": 0, "min": 0,   "rank": "Forasteiro", "discount": 0.00, "color": Color(0.68, 0.72, 0.78)},

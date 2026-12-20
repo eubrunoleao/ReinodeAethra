@@ -35,6 +35,9 @@ const WorldRoadsLifeScript := preload("res://world/core/world_roads_life.gd")
 const WorldCemeteriesScript := preload("res://world/core/world_cemeteries.gd")
 const WorldVillageRaidsScript := preload("res://world/core/world_village_raids.gd")
 const WorldCapitalsLifeScript := preload("res://world/core/world_capitals_life.gd")
+const WorldExoticMountsScript := preload("res://world/core/world_exotic_mounts.gd")
+const WorldCompanionsScript := preload("res://world/core/world_companions.gd")
+const WorldCookingScript := preload("res://world/core/world_cooking.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
@@ -81,6 +84,9 @@ var world_roads_life
 var world_cemeteries
 var world_village_raids
 var world_capitals_life
+var world_exotic_mounts
+var world_companions
+var world_cooking
 var world_pois
 var world_enemies
 var world_fauna
@@ -621,7 +627,7 @@ func _build_hud() -> void:
 	hud_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	hud_panel.offset_left = 14
 	hud_panel.offset_top = -30
-	hud_panel.offset_right = 990
+	hud_panel.offset_right = 1180
 	hud_panel.offset_bottom = -6
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var hud_style := StyleBoxFlat.new()
@@ -707,7 +713,7 @@ func _process(delta: float) -> void:
 	if sky_txt != "":
 		region_txt += " · " + sky_txt
 	var gold_txt := ("  ·  %d ouro" % player_profile.gold) if player_profile != null else ""
-	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [Y] facções · [J] eventos · [F8] céu · [F9] estação" % [
+	hud.text = "%s%s  ·  x %.0f z %.0f  ·  %s mapa · %s/%s montaria · [B] barco · [U] casa · [O] cozinha · [Y] facções · [J] eventos · [F8–F11] céu/estação/aliado/montarias" % [
 		region_txt, gold_txt, p.x, p.z,
 		Settings.key_label(&"map"), Settings.key_label(&"toggle_mount"),
 		Settings.key_label(&"toggle_wagon")]
@@ -1077,6 +1083,32 @@ func _build_world_systems() -> void:
 	world_capitals_life.status_message.connect(_show_toast)
 	world_capitals_life.setup(world_map, camera_rig, fighter)
 
+	# Item 4: Montarias Exóticas Domáveis (Lobo Sombrio, Lagarto de Magma, Grifo Alpino · [F11])
+	world_exotic_mounts = WorldExoticMountsScript.new()
+	world_exotic_mounts.name = "MontariasExoticas"
+	add_child(world_exotic_mounts)
+	world_exotic_mounts.status_message.connect(_show_toast)
+	world_exotic_mounts.profile_changed.connect(_save_profile)
+	if map_overlay != null and map_overlay.has_method("set_waypoint"):
+		world_exotic_mounts.waypoint_requested.connect(map_overlay.set_waypoint)
+	world_exotic_mounts.setup(world_map, camera_rig, player_profile)
+
+	# Item 5: Companheiros NPC Recrutáveis na Taverna (Guerreiro, Arqueira, Mago · [F10])
+	world_companions = WorldCompanionsScript.new()
+	world_companions.name = "CompanheirosNPC"
+	add_child(world_companions)
+	world_companions.status_message.connect(_show_toast)
+	world_companions.profile_changed.connect(_save_profile)
+	world_companions.setup(world_map, camera_rig, player_profile, fighter)
+
+	# Item 9 (Culinária): Receitas Avançadas & Barra de Buffs Ativos no HUD ([O])
+	world_cooking = WorldCookingScript.new()
+	world_cooking.name = "CulinariaAvancada"
+	add_child(world_cooking)
+	world_cooking.status_message.connect(_show_toast)
+	world_cooking.profile_changed.connect(_save_profile)
+	world_cooking.setup(camera_rig, player_profile, fighter)
+
 	# Aplica temas cosméticos salvos do cavalo e do barco.
 	if player != null and player_profile != null and player.has_method("apply_horse_theme"):
 		player.apply_horse_theme(player_profile.horse_theme)
@@ -1157,6 +1189,10 @@ func _on_progress_restored(data: Dictionary) -> void:
 		world_seasons.refresh_from_profile(true)
 	if world_village_raids != null and world_village_raids.has_method("refresh_from_profile"):
 		world_village_raids.refresh_from_profile()
+	if world_exotic_mounts != null and world_exotic_mounts.has_method("refresh_from_profile"):
+		world_exotic_mounts.refresh_from_profile()
+	if world_companions != null and world_companions.has_method("refresh_from_profile"):
+		world_companions.refresh_from_profile()
 	if world_atmosphere != null and world_atmosphere.has_method("refresh_season_particles"):
 		world_atmosphere.refresh_season_particles()
 	if map_overlay != null and map_overlay.has_method("refresh_season_badge"):

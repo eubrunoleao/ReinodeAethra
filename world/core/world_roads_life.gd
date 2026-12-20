@@ -347,6 +347,8 @@ func _refresh_inn_modal() -> void:
 		Color(0.48, 0.80, 1.0), _inn_buy_potion.bind("mana"), profile.gold < 30))
 	_modal_body.add_child(_make_btn("🗣 Ouvir Rumor da Estrada (Grátis)",
 		Color(0.92, 0.88, 0.72), _inn_rumor, false))
+	_modal_body.add_child(_make_btn("🍳 Cozinhar Pratos Avançados na Cozinha da Estalagem [O]",
+		Color(1.0, 0.86, 0.38), _inn_open_cooking, false))
 	_modal_body.add_child(AETHRA_THEME.divider())
 	_modal_body.add_child(_make_btn("Sair da Estalagem (ESC)", Color(0.84, 0.70, 0.68), _close_modal, false))
 
@@ -390,6 +392,10 @@ func _inn_buy_potion(kind: String) -> void:
 func _inn_rumor() -> void:
 	status_message.emit("🗣 %s: \"%s\"" % [String(_active_inn["keeper"]), String(_active_inn["rumor"])])
 	_close_modal()
+
+func _inn_open_cooking() -> void:
+	_close_modal()
+	get_tree().call_group("cooking_sys", "open_cooking_book")
 
 # --- Construtores 3D (Placas, Estalagens, Acampamentos & Pedágios) -----------
 

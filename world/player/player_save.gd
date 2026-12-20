@@ -71,6 +71,11 @@ static func to_dict(profile: PlayerProfile) -> Dictionary:
 		"ruined_villages": profile.ruined_villages.duplicate(),
 		"rebuilt_villages": profile.rebuilt_villages.duplicate(),
 		"village_rebuild_progress": profile.village_rebuild_progress.duplicate(true),
+		"unlocked_mounts": profile.unlocked_mounts.duplicate(),
+		"active_mount": profile.active_mount,
+		"hired_companions": profile.hired_companions.duplicate(),
+		"active_companion": profile.active_companion,
+		"cooked_meals": profile.cooked_meals.duplicate(true),
 	}
 
 static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
@@ -118,6 +123,8 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 		"peixe": maxi(int(saved_mats.get("peixe", 0)), 0),
 		"peixe_raro": maxi(int(saved_mats.get("peixe_raro", 0)), 0),
 		"erva": maxi(int(saved_mats.get("erva", 0)), 0),
+		"ovo": maxi(int(saved_mats.get("ovo", 0)), 0),
+		"leite": maxi(int(saved_mats.get("leite", 0)), 0),
 	}
 	var saved_pots: Dictionary = data.get("potions", {})
 	profile.potions = {
@@ -208,6 +215,27 @@ static func from_dict(profile: PlayerProfile, data: Dictionary) -> void:
 			profile.rebuilt_villages.append(rvs)
 	var saved_vp = data.get("village_rebuild_progress", {})
 	profile.village_rebuild_progress = (saved_vp as Dictionary).duplicate(true) if saved_vp is Dictionary else {}
+	profile.unlocked_mounts = ["cavalo"]
+	for um in data.get("unlocked_mounts", []):
+		var ums := str(um)
+		if ums != "" and not profile.unlocked_mounts.has(ums):
+			profile.unlocked_mounts.append(ums)
+	var act_m := str(data.get("active_mount", "cavalo"))
+	profile.active_mount = act_m if profile.unlocked_mounts.has(act_m) else "cavalo"
+	profile.hired_companions = []
+	for hc in data.get("hired_companions", []):
+		var hcs := str(hc)
+		if hcs != "" and not profile.hired_companions.has(hcs):
+			profile.hired_companions.append(hcs)
+	var act_c := str(data.get("active_companion", ""))
+	profile.active_companion = act_c if profile.hired_companions.has(act_c) else ""
+	var saved_meals = data.get("cooked_meals", {})
+	profile.cooked_meals = {}
+	if saved_meals is Dictionary:
+		for mk in (saved_meals as Dictionary):
+			var mq := maxi(int((saved_meals as Dictionary)[mk]), 0)
+			if mq > 0:
+				profile.cooked_meals[str(mk)] = mq
 
 static func _slot_to_dict(value: Variant) -> Dictionary:
 	if value is ItemData:

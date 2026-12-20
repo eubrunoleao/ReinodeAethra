@@ -210,7 +210,8 @@ func receive_hit(payload: Dictionary, attacker: Node, _hit_position: Vector3,
 	if not dot_damage:
 		var elem_key := DamageSystem.element_group(str(payload.get("elemento", "fisico")))
 		var extra_res := clampf(float(buff_elemental_resist.get(elem_key, 0.0)), 0.0, 0.65)
-		var total_red := clampf(buff_damage_reduction + extra_res * 0.85, 0.0, 0.65)
+		var cook_def := WorldCooking.defense_reduction() if (actor != null and actor.is_in_group("player")) else 0.0
+		var total_red := clampf(buff_damage_reduction + cook_def + extra_res * 0.85, 0.0, 0.72)
 		if total_red > 0.0:
 			incoming *= (1.0 - total_red)
 	if status_manager != null and status_manager.has("escudo") and not dot_damage:

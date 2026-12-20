@@ -52,6 +52,15 @@ var _wagon_bounce_t := 0.0
 var _cloth_mat: StandardMaterial3D
 var _gold_mat: StandardMaterial3D
 var _coat_mat: StandardMaterial3D
+var _last_horse_theme: String = "real"
+
+var species_id: String = "cavalo"
+var _wolf_parts: Node3D
+var _lizard_parts: Node3D
+var _griffin_parts: Node3D
+var _wing_l: Node3D
+var _wing_r: Node3D
+var _wing_t: float = 0.0
 
 const HORSE_THEMES := {
 	"real":      {"cloth": Color("#1f477a"), "trim": Color("#cfa444"), "coat": Color("#6b3c20")},
@@ -163,6 +172,9 @@ func distance_to_parked(world_pos: Vector3) -> float:
 
 ## Aplica paleta de manta/armadura/pelagem escolhida na loja.
 func apply_horse_theme(theme_id: String) -> void:
+	_last_horse_theme = theme_id
+	if species_id != "cavalo":
+		return
 	var th: Dictionary = HORSE_THEMES.get(theme_id, HORSE_THEMES["real"])
 	if _cloth_mat != null:
 		_cloth_mat.albedo_color = th["cloth"] as Color
@@ -171,15 +183,48 @@ func apply_horse_theme(theme_id: String) -> void:
 	if _coat_mat != null:
 		_coat_mat.albedo_color = th["coat"] as Color
 
+## Troca o modelo 3D ativo da montaria: "cavalo" | "lobo" | "lagarto" | "grifo".
+func set_mount_species(sp_id: String) -> void:
+	species_id = sp_id
+	if _wolf_parts != null:
+		_wolf_parts.visible = (sp_id == "lobo")
+	if _lizard_parts != null:
+		_lizard_parts.visible = (sp_id == "lagarto")
+	if _griffin_parts != null:
+		_griffin_parts.visible = (sp_id == "grifo")
+	if sp_id == "cavalo":
+		apply_horse_theme(_last_horse_theme)
+	elif sp_id == "lobo":
+		if _coat_mat != null: _coat_mat.albedo_color = Color("#20182c")
+		if _cloth_mat != null: _cloth_mat.albedo_color = Color("#4a2468")
+		if _gold_mat != null: _gold_mat.albedo_color = Color("#8658e8")
+	elif sp_id == "lagarto":
+		if _coat_mat != null: _coat_mat.albedo_color = Color("#2e1e1c")
+		if _cloth_mat != null: _cloth_mat.albedo_color = Color("#8c2814")
+		if _gold_mat != null: _gold_mat.albedo_color = Color("#ff6a18")
+	elif sp_id == "grifo":
+		if _coat_mat != null: _coat_mat.albedo_color = Color("#d8cbb2")
+		if _cloth_mat != null: _cloth_mat.albedo_color = Color("#26527c")
+		if _gold_mat != null: _gold_mat.albedo_color = Color("#f0c848")
+	_refresh_park_label()
+
+func _species_display_name() -> String:
+	match species_id:
+		"lobo": return "Lobo Sombrio"
+		"lagarto": return "Lagarto de Magma"
+		"grifo": return "Grifo Alpino"
+	return "Cavalo"
+
 func _refresh_park_label() -> void:
 	if _park_label == null:
 		return
 	var k_m := Settings.key_label(&"toggle_mount")
 	var k_w := Settings.key_label(&"toggle_wagon")
+	var sp_nm := _species_display_name()
 	if parked_with_wagon:
-		_park_label.text = "Cavalo e Carroça\n[E] ou [%s] Dirigir com Carroça  ·  [%s] Só Cavalo" % [k_w, k_m]
+		_park_label.text = "%s e Carroça\n[E] ou [%s] Dirigir com Carroça  ·  [%s] Só Montaria" % [sp_nm, k_w, k_m]
 	else:
-		_park_label.text = "Cavalo de Montaria\n[E] ou [%s] Montar  ·  [%s] Engatar Carroça" % [k_m, k_w]
+		_park_label.text = "%s\n[E] ou [%s] Montar  ·  [%s] Engatar Carroça  ·  [F11] Trocar" % [sp_nm, k_m, k_w]
 
 ## Animação suave de respiração e cauda enquanto o cavalo aguarda estacionado na cidade.
 func update_parked(delta: float) -> void:
@@ -268,6 +313,14 @@ func update_rig(delta: float, planar_speed: float, in_air: bool, owner_body: Nod
 	else:
 		_horse_pitch = lerpf(_horse_pitch, -0.22, clampf(delta * 6.0, 0.0, 1.0))
 	_horse_root.rotation.x = _horse_pitch
+
+	# Animação de batida de asas do Grifo Alpino (bate vigorosamente no ar e recolhe no solo).
+	if species_id == "grifo" and _wing_l != null and _wing_r != null:
+		_wing_t += delta * (9.5 if in_air else 2.2)
+		var flap := sin(_wing_t) * (0.62 if in_air else 0.08)
+		var base_lift := 0.28 if in_air else -0.58
+		_wing_l.rotation.z = lerpf(_wing_l.rotation.z, base_lift + flap, clampf(delta * 10.0, 0.0, 1.0))
+		_wing_r.rotation.z = lerpf(_wing_r.rotation.z, -(base_lift + flap), clampf(delta * 10.0, 0.0, 1.0))
 
 	# Animação das 4 pernas com joelhos articulados + tronco + pescoço + cauda.
 	var fl: Dictionary = _legs["fl"]
@@ -618,6 +671,65 @@ func _build_horse() -> void:
 		_box(knee, Vector3(0.125, 0.12, 0.135), blaze_mat, Vector3(0.0, -0.44, 0.0), false)
 		_box(knee, Vector3(0.14, 0.10, 0.16), dark_mat, Vector3(0.0, -0.54, 0.01), false)
 		_legs[key] = {"hip": hip, "knee": knee}
+
+	# Anexos visuais exclusivos das montarias exóticas domáveis (Item 4).
+	_build_exotic_mount_overlays()
+
+func _build_exotic_mount_overlays() -> void:
+	# 1. Lobo Sombrio: juba espectral, olhos violetas luminosos e aura caudal
+	_wolf_parts = Node3D.new()
+	_wolf_parts.visible = false
+	_body_pivot.add_child(_wolf_parts)
+	var w_fur := _mat(Color("#1a1426"), 0.88)
+	var w_glow := StandardMaterial3D.new()
+	w_glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	w_glow.albedo_color = Color(0.76, 0.42, 1.0)
+	w_glow.emission_enabled = true; w_glow.emission = Color(0.68, 0.30, 1.0); w_glow.emission_energy_multiplier = 3.2
+	_box(_wolf_parts, Vector3(0.84, 0.42, 0.62), w_fur, Vector3(0.0, 0.24, 0.62), false, Vector3(-0.24, 0.0, 0.0))
+	_box(_wolf_parts, Vector3(0.28, 0.34, 0.90), w_fur, Vector3(0.0, 0.32, -0.25), false)
+	_box(_wolf_parts, Vector3(0.32, 0.30, 0.95), w_fur, Vector3(0.0, 0.14, -1.25), false, Vector3(-0.32, 0.0, 0.0))
+	_box(_wolf_parts, Vector3(0.18, 0.18, 0.28), w_glow, Vector3(0.0, 0.24, -1.68), false)
+	for ex in [-0.14, 0.14]:
+		_box(_wolf_parts, Vector3(0.07, 0.07, 0.07), w_glow, Vector3(ex, 0.95, 1.18), false)
+
+	# 2. Lagarto de Magma: placas vulcânicas dorsais, fissuras de lava e chifres
+	_lizard_parts = Node3D.new()
+	_lizard_parts.visible = false
+	_body_pivot.add_child(_lizard_parts)
+	var l_obs := _mat(Color("#221818"), 0.78, 0.25)
+	var l_lava := StandardMaterial3D.new()
+	l_lava.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	l_lava.albedo_color = Color(1.0, 0.46, 0.10)
+	l_lava.emission_enabled = true; l_lava.emission = Color(1.0, 0.36, 0.06); l_lava.emission_energy_multiplier = 3.4
+	for si in 5:
+		var sz_p := 0.56 - float(si) * 0.36
+		_box(_lizard_parts, Vector3(0.14, 0.28, 0.24), l_lava if si % 2 == 0 else l_obs, Vector3(0.0, 0.40, sz_p), false, Vector3(-0.35, 0.0, 0.0))
+	_box(_lizard_parts, Vector3(0.36, 0.26, 1.45), l_obs, Vector3(0.0, 0.04, -1.42), false, Vector3(-0.18, 0.0, 0.0))
+	_box(_lizard_parts, Vector3(0.76, 0.12, 1.25), l_lava, Vector3(0.0, 0.02, 0.0), false)
+	for hx in [-0.18, 0.18]:
+		_box(_lizard_parts, Vector3(0.08, 0.34, 0.09), l_lava, Vector3(hx, 1.16, 0.92), false, Vector3(-0.48, 0.0, hx * 1.1))
+
+	# 3. Grifo Alpino: duas asas articuladas emplumadas, bico dourado e crista
+	_griffin_parts = Node3D.new()
+	_griffin_parts.visible = false
+	_body_pivot.add_child(_griffin_parts)
+	var g_feather := _mat(Color("#e8dfc8"), 0.80)
+	var g_tip := _mat(Color("#8c6a3c"), 0.82)
+	var g_beak := _mat(Color("#f2be34"), 0.36, 0.55)
+	_box(_griffin_parts, Vector3(0.20, 0.20, 0.34), g_beak, Vector3(0.0, 0.86, 1.44), false, Vector3(0.35, 0.0, 0.0))
+	_box(_griffin_parts, Vector3(0.14, 0.28, 0.38), g_feather, Vector3(0.0, 1.15, 0.98), false, Vector3(-0.28, 0.0, 0.0))
+
+	_wing_l = Node3D.new()
+	_wing_l.position = Vector3(-0.34, 0.28, 0.18)
+	_griffin_parts.add_child(_wing_l)
+	_box(_wing_l, Vector3(1.65, 0.12, 0.92), g_feather, Vector3(-0.82, 0.0, -0.10), false)
+	_box(_wing_l, Vector3(1.25, 0.09, 0.72), g_tip, Vector3(-1.95, 0.02, -0.22), false, Vector3(0.0, 0.16, 0.0))
+
+	_wing_r = Node3D.new()
+	_wing_r.position = Vector3(0.34, 0.28, 0.18)
+	_griffin_parts.add_child(_wing_r)
+	_box(_wing_r, Vector3(1.65, 0.12, 0.92), g_feather, Vector3(0.82, 0.0, -0.10), false)
+	_box(_wing_r, Vector3(1.25, 0.09, 0.72), g_tip, Vector3(1.95, 0.02, -0.22), false, Vector3(0.0, -0.16, 0.0))
 
 # --- Construção visual da carruagem/carroça medieval elevada ------------------
 

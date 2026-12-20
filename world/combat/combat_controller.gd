@@ -101,7 +101,7 @@ func weapon() -> Dictionary:
 	# Afinidade racial e buff culinário temporário.
 	if profile != null:
 		result["dano_base"] = float(result.get("dano_base", 10.0)) * profile.weapon_affinity_multiplier(weapon_id)
-	result["dano_base"] = float(result.get("dano_base", 10.0)) * clampf(attack_buff_mult, 0.5, 2.0)
+	result["dano_base"] = float(result.get("dano_base", 10.0)) * clampf(attack_buff_mult, 0.5, 2.0) * WorldCooking.attack_mult()
 	return result
 
 ## Sincroniza a arma em uso com o que está equipado na ficha.

@@ -531,12 +531,17 @@ func _grant_player_reward() -> void:
 		if world != null and world.get("player_profile") != null:
 			var pprof: PlayerProfile = world.get("player_profile")
 			var is_bm := WorldAtmosphere.global_blood_moon
-			var eff_xp := xp_reward * (2 if is_bm else 1)
+			var cook_loot := WorldCooking.loot_mult()
+			var eff_xp := int(round(float(xp_reward * (2 if is_bm else 1)) * cook_loot))
 			var lvls := pprof.add_xp(eff_xp)
 			if is_bm:
 				var bm_gold := maxi(18 + monster_level * 3, 25)
 				pprof.add_gold(bm_gold)
 				loot_text += "  ·  🩸 +%d Ouro (Lua de Sangue 2×!)" % bm_gold
+			if cook_loot > 1.01:
+				var lucky_g := maxi(int(round(float(12 + monster_level * 2) * (cook_loot - 1.0))), 8)
+				pprof.add_gold(lucky_g)
+				loot_text += "  ·  🍀 +%d Ouro (Buff Culinário!)" % lucky_g
 			if custom_drop_enabled:
 				var drop := RewardService.grant_ancient(ancient_id, pprof, _rng) if ancient_id != "" else RewardService.grant("monstro_comum", pprof, _rng)
 				var granted: Array = drop.get("concedidos", [])

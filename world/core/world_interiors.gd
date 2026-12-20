@@ -353,7 +353,8 @@ func _use_tavernkeeper() -> void:
 		fighter.posture = fighter.max_posture
 		fighter.posture_changed.emit(fighter.posture, fighter.max_posture)
 	SpellVFX.sparkle_burst(self, player.global_position + Vector3(0.0, 1.2, 0.0), Color(1.0, 0.84, 0.40), 14, "heal_ring")
-	status_message.emit("🍺 Taverneiro: 'Beba e descanse, viajante!' (100% Vida, Mana e Postura restauradas)")
+	status_message.emit("🍺 Taverneiro: 'Beba e descanse! Também temos mercenários prontos para recrutar!'")
+	get_tree().call_group("companions_sys", "open_tavern_roster")
 
 func _is_dungeon_boss_alive() -> bool:
 	if _boss_mob == null or not is_instance_valid(_boss_mob):

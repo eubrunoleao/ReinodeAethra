@@ -122,6 +122,7 @@ func _build_ui() -> void:
 	_cook_feast_btn = _add_opt(vb, "[6] 🍲 Banquete Real (+25% Ataque/Vel + Regen · 5 min)", Color(1.0, 0.90, 0.42), _cook_feast)
 	_cook_broth_btn = _add_opt(vb, "[7] 🍵 Caldo de Ervas & Rocha (+30% Def · +35% Postura · 6 min)", Color(0.55, 0.96, 0.64), _cook_herb_broth)
 	_cook_elixir_btn = _add_opt(vb, "[8] ✨ Elixir Dourado (+30% HP Máx · Regen Mana · +20% Atq · 6 min)", Color(0.66, 0.88, 1.0), _cook_golden_elixir)
+	_add_opt(vb, "🍳 Abrir Livro de Culinária Avançada [O] (6 Pratos & Buffs)", Color(1.0, 0.86, 0.36), _open_advanced_cooking)
 	vb.add_child(AETHRA_THEME.divider())
 	_add_opt(vb, "[4] Recolher Fogueira", AETHRA_THEME.TEXT_DIM, _pack_camp)
 
@@ -379,6 +380,10 @@ func _close_menu() -> void:
 		_modal_root.visible = false
 	if _was_captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _open_advanced_cooking() -> void:
+	_close_menu()
+	get_tree().call_group("cooking_sys", "open_cooking_book")
 
 func _heal_player() -> void:
 	if fighter != null and not fighter.dead:

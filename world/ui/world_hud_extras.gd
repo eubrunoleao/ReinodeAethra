@@ -20,6 +20,7 @@ const WORLD_MONUMENTS := preload("res://world/core/world_monuments.gd")
 const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
 const WORLD_ROADS_LIFE := preload("res://world/core/world_roads_life.gd")
 const WORLD_CEMETERIES := preload("res://world/core/world_cemeteries.gd")
+const WORLD_EXOTIC_MOUNTS := preload("res://world/core/world_exotic_mounts.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MINIMAP_SIZE := 172.0
@@ -613,6 +614,8 @@ func _build_icon_catalog() -> void:
 	for cem_any in WORLD_CEMETERIES.cemeteries():
 		var cem: Dictionary = cem_any
 		_map_icons.append({"pos": cem["pos"], "kind": &"landmark", "name": String(cem["nome"]), "color": cem["accent"] as Color})
+	for wm in WORLD_EXOTIC_MOUNTS.wild_sanctuaries():
+		_map_icons.append({"pos": wm["pos"], "kind": &"landmark", "name": String(wm["nome"]), "color": wm["color"] as Color})
 
 func _build_minimap() -> void:
 	var frame := PanelContainer.new()

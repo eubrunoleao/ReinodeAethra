@@ -23,6 +23,7 @@ const WORLD_SECRETS_NIGHT := preload("res://world/core/world_secrets_night.gd")
 const WORLD_OCEANS := preload("res://world/core/world_oceans.gd")
 const WORLD_ROADS_LIFE := preload("res://world/core/world_roads_life.gd")
 const WORLD_CEMETERIES := preload("res://world/core/world_cemeteries.gd")
+const WORLD_EXOTIC_MOUNTS := preload("res://world/core/world_exotic_mounts.gd")
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 
 const MIN_ZOOM := 1.0
@@ -1371,6 +1372,13 @@ func _populate_search_results(query: String) -> void:
 		_add_action_row(("🪵 " if is_l else "🏛 ") + rnome, "Lenhadores" if is_l else "Pedágio",
 			Color(0.94, 0.78, 0.44), _focus_and_mark.bind(rs["pos"] as Vector2, rnome), Callable(), false)
 		shown += 1
+	for wm in WORLD_EXOTIC_MOUNTS.wild_sanctuaries():
+		var wnome := String(wm["nome"])
+		if wnome.to_lower().find(query) == -1 and "montaria".find(query) == -1 and "doma".find(query) == -1 and "grifo".find(query) == -1 and "lobo".find(query) == -1 and "lagarto".find(query) == -1:
+			continue
+		_add_action_row(String(wm["icon"]) + " " + wnome, "Montaria Domável", wm["color"] as Color,
+			_focus_and_mark.bind(wm["pos"] as Vector2, wnome), Callable(), false)
+		shown += 1
 	for tw in WORLD_POIS.ruin_towers():
 		var nome := String(tw["nome"])
 		if nome.to_lower().find(query) == -1 and "torre".find(query) == -1:
@@ -1819,6 +1827,15 @@ func _add_landmark_markers() -> void:
 			"⚰", cem["accent"] as Color, "dungeons", 12, 1.55)
 		c_item["always_visible_fog"] = true
 		c_item["dim_in_fog"] = true
+
+	# 3 Santuários de Doma de Montarias Exóticas (Lobo Sombrio, Lagarto de Magma, Grifo Alpino)
+	for wm in WORLD_EXOTIC_MOUNTS.wild_sanctuaries():
+		var m_item := _add_poi_marker(
+			wm["pos"] as Vector2, "Doma: " + String(wm["nome"]),
+			"Montaria Exótica Domável ([E]) · %s\nClique para marcar destino" % String(wm["perk"]),
+			String(wm["icon"]), wm["color"] as Color, "landmarks", 13, 1.50)
+		m_item["always_visible_fog"] = true
+		m_item["dim_in_fog"] = true
 
 	# 7 Masmorras entráveis (1 em cada reino + Ilha Central — categoria própria "dungeons")
 	for dg in WORLD_INTERIORS.dungeons():

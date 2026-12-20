@@ -203,7 +203,7 @@ const TROPHY_DEFS := [
 	{"id": "sea_serpent", "nome": "Leviatã dos Mares", "reino": "Oceano Oeste", "color": Color(0.32, 0.96, 1.0), "shape": "serpent"},
 ]
 
-const ANNEX_ORDER := ["forja", "alquimia", "estabulo", "horta"]
+const ANNEX_ORDER := ["forja", "alquimia", "estabulo", "horta", "curral"]
 const ANNEX_DEFS := {
 	"forja": {
 		"id": "forja", "nome": "Forja Pessoal", "icon": "⚒",
@@ -233,6 +233,13 @@ const ANNEX_DEFS := {
 		"color": Color(0.54, 0.98, 0.44),
 		"offset": Vector3(2.6, 0.0, -3.5),
 	},
+	"curral": {
+		"id": "curral", "nome": "Fazenda & Curral Vivo", "icon": "🐄",
+		"desc": "Galinhas, vacas e ovelhas animadas que produzem +3 Ovos, +2 Leite e +2 Tecido para Culinária [O]!",
+		"cost": {"madeira": 12, "pedra": 6, "tecido": 3},
+		"color": Color(1.0, 0.86, 0.44),
+		"offset": Vector3(-4.2, 0.0, 4.4),
+	},
 }
 
 const DECOR_ORDER := ["padrao", "real", "bosque", "nordico", "imperial"]
@@ -245,6 +252,7 @@ const DECOR_THEMES := {
 }
 
 const GARDEN_GROW_SECONDS := 180.0
+const FARM_PRODUCE_SECONDS := 90.0
 const MAX_RACK_WEAPONS := 3
 
 static func recommended_lots() -> Array:
@@ -271,6 +279,8 @@ var _near_bench: bool = false
 var _near_annex: String = ""
 var _garden_timer: float = 0.0
 var _garden_stage_visual: int = -1
+var _farm_animals: Array[Dictionary] = []
+var _farm_anim_t: float = 0.0
 var _check_timer: float = 0.0
 
 # Modo Fantasma de posicionamento livre
@@ -430,7 +440,7 @@ func _process(delta: float) -> void:
 	if player == null or world_map == null:
 		return
 
-	# Crescimento contínuo da Horta de Ervas (mesmo enquanto explora o mundo!)
+	# Crescimento contínuo da Horta de Ervas e produção da Fazenda/Curral (mesmo explorando!)
 	if _has_annex("horta"):
 		var gprog := float(profile.house_data.get("garden_progress", GARDEN_GROW_SECONDS))
 		if gprog < GARDEN_GROW_SECONDS:
@@ -439,6 +449,28 @@ func _process(delta: float) -> void:
 			var new_gst := _garden_stage()
 			if _world_house_loaded and new_gst != _garden_stage_visual:
 				_load_world_house()
+
+	if _has_annex("curral"):
+		var fprog := float(profile.house_data.get("farm_progress", FARM_PRODUCE_SECONDS))
+		if fprog < FARM_PRODUCE_SECONDS:
+			profile.house_data["farm_progress"] = minf(fprog + delta, FARM_PRODUCE_SECONDS)
+		if _world_house_loaded and not _farm_animals.is_empty():
+			_farm_anim_t += delta
+			for fa in _farm_animals:
+				var nd = fa["node"]
+				if nd == null or not is_instance_valid(nd):
+					continue
+				var an := nd as Node3D
+				var base_p: Vector3 = fa["base"] as Vector3
+				var ph := float(fa["phase"])
+				var rad := float(fa["rad"])
+				var spd := float(fa["spd"])
+				var ang := _farm_anim_t * spd + ph
+				var nx := base_p.x + cos(ang) * rad
+				var nz := base_p.z + sin(ang) * rad
+				var hop := absf(sin(ang * 3.0)) * (0.10 if bool(fa["chicken"]) else 0.04)
+				an.position = Vector3(nx, base_p.y + hop, nz)
+				an.rotation.y = atan2(-sin(ang), cos(ang))
 
 	# Modo Fantasma: atualiza posição, validação e cor em tempo real
 	if _placing:
@@ -514,6 +546,13 @@ func _process(delta: float) -> void:
 					else:
 						var left := maxi(int(ceil(GARDEN_GROW_SECONDS - float(profile.house_data.get("garden_progress", 0.0)))), 1)
 						_prompt_label.text = "🌿 Horta crescendo... (%ds restantes — dormir na Cama acelera!)" % left
+				"curral":
+					var fprog := float(profile.house_data.get("farm_progress", FARM_PRODUCE_SECONDS))
+					if fprog >= FARM_PRODUCE_SECONDS:
+						_prompt_label.text = "[E] 🐄 Coletar da Fazenda (+3 Ovos · +2 Leite · +2 Tecido!)"
+					else:
+						var fleft := maxi(int(ceil(FARM_PRODUCE_SECONDS - fprog)), 1)
+						_prompt_label.text = "🐄 Animais produzindo... (%ds restantes — dormir na Cama acelera!)" % fleft
 		elif _near_bench:
 			_prompt_panel.visible = true
 			if is_completed():
@@ -969,6 +1008,7 @@ func _recompute_world_anchors() -> void:
 
 func _unload_world_house() -> void:
 	_world_house_loaded = false
+	_farm_animals.clear()
 	if _world_house_root != null and is_instance_valid(_world_house_root):
 		_world_house_root.queue_free()
 		_world_house_root = null
@@ -2512,9 +2552,15 @@ func _rest_in_bed(target_time: float, label_txt: String) -> void:
 			fighter.posture_changed.emit(fighter.posture, fighter.max_posture)
 		if target_time >= 0.0 and atmosphere != null:
 			atmosphere.set("time_of_day", target_time)
-		# Dormir na Cama também amadurece instantaneamente sua Horta de Ervas!
+		# Dormir na Cama também amadurece instantaneamente sua Horta e a Fazenda!
+		var matured := false
 		if _has_annex("horta"):
 			profile.house_data["garden_progress"] = GARDEN_GROW_SECONDS
+			matured = true
+		if _has_annex("curral"):
+			profile.house_data["farm_progress"] = FARM_PRODUCE_SECONDS
+			matured = true
+		if matured:
 			profile_changed.emit()
 			if _world_house_loaded:
 				_load_world_house()
@@ -2674,6 +2720,8 @@ func _build_annexes_3d(root: Node3D, basis: Basis, rot_y: float, half: float,
 				_build_annex_stable(an, mat_wood, mat_wood_light)
 			"horta":
 				_build_annex_garden(an, mat_wood, mat_wood_light, _garden_stage_visual)
+			"curral":
+				_build_annex_farm(an, mat_wood, mat_wood_light)
 
 func _build_annex_forge(an: Node3D, mat_stone: StandardMaterial3D, mat_iron: StandardMaterial3D) -> void:
 	var coal_mat := _make_mat(Color("#ff5a14"), 0.5)
@@ -2774,6 +2822,79 @@ func _build_annex_garden(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_ligh
 	lbl.position = Vector3(0.0, 1.85, 0.0)
 	an.add_child(lbl)
 
+func _build_annex_farm(an: Node3D, mat_wood: StandardMaterial3D, mat_wood_light: StandardMaterial3D) -> void:
+	var roof_red := _make_mat(Color("#8c2d22"), 0.84)
+	var hay_m := _make_mat(Color("#d4aa48"), 0.94)
+	var white_m := _make_mat(Color("#ece8de"), 0.86)
+	var spot_m := _make_mat(Color("#2b231e"), 0.90)
+	var beak_m := _make_mat(Color("#f2a424"), 0.65)
+	var comb_m := _make_mat(Color("#cc2824"), 0.70)
+	var wool_m := _make_mat(Color("#f5f2ea"), 0.94)
+
+	# Cerca retangular de madeira do curral (5,6 × 4,4 m) + galinheiro ao fundo
+	for sx in [-2.8, 0.0, 2.8]:
+		for sz in [-2.2, 2.2]:
+			_add_box(an, Vector3(sx, 0.55, sz), Vector3(0.14, 1.10, 0.14), mat_wood, false)
+	for sz in [-2.2, 2.2]:
+		_add_box(an, Vector3(0.0, 0.86, sz), Vector3(5.6, 0.10, 0.10), mat_wood_light, false)
+		_add_box(an, Vector3(0.0, 0.44, sz), Vector3(5.6, 0.10, 0.10), mat_wood_light, false)
+	for sx in [-2.8, 2.8]:
+		_add_box(an, Vector3(sx, 0.86, 0.0), Vector3(0.10, 0.10, 4.4), mat_wood_light, false)
+		_add_box(an, Vector3(sx, 0.44, 0.0), Vector3(0.10, 0.10, 4.4), mat_wood_light, false)
+
+	# Galinheiro com telhado vermelho e feno
+	_add_box(an, Vector3(-1.85, 0.72, -1.35), Vector3(1.45, 1.15, 1.15), mat_wood, true)
+	var coop_r := _add_box(an, Vector3(-1.85, 1.48, -1.35), Vector3(1.75, 0.16, 1.45), roof_red, false)
+	coop_r.rotation.x = 0.22
+	_add_box(an, Vector3(1.95, 0.34, -1.45), Vector3(1.15, 0.66, 0.80), hay_m, false)
+
+	# 3 Galinhas animadas bicando e ciscando
+	for ci in 3:
+		var ch := Node3D.new()
+		var bp := Vector3(-1.1 + float(ci) * 0.75, 0.0, 0.55 + float(ci % 2) * 0.55)
+		ch.position = bp
+		an.add_child(ch)
+		_add_box(ch, Vector3(0.0, 0.26, 0.0), Vector3(0.28, 0.26, 0.38), white_m, false)
+		_add_box(ch, Vector3(0.0, 0.44, 0.18), Vector3(0.16, 0.18, 0.18), white_m, false)
+		_add_box(ch, Vector3(0.0, 0.42, 0.30), Vector3(0.08, 0.07, 0.12), beak_m, false)
+		_add_box(ch, Vector3(0.0, 0.56, 0.18), Vector3(0.06, 0.10, 0.14), comb_m, false)
+		_farm_animals.append({"node": ch, "base": bp, "phase": float(ci) * 2.1, "rad": 0.45, "spd": 1.35, "chicken": true})
+
+	# 2 Vacas malhadas no curral
+	for vi in 2:
+		var cow := Node3D.new()
+		var bp := Vector3(0.95 + float(vi) * 0.85, 0.0, -0.25 + float(vi) * 1.15)
+		cow.position = bp
+		an.add_child(cow)
+		_add_box(cow, Vector3(0.0, 0.92, 0.0), Vector3(0.74, 0.68, 1.38), white_m, false)
+		_add_box(cow, Vector3(0.36, 0.96, 0.15), Vector3(0.06, 0.38, 0.52), spot_m, false)
+		_add_box(cow, Vector3(-0.36, 0.92, -0.25), Vector3(0.06, 0.36, 0.44), spot_m, false)
+		_add_box(cow, Vector3(0.0, 1.10, 0.84), Vector3(0.46, 0.44, 0.50), white_m, false)
+		for lx in [-0.24, 0.24]:
+			for lz in [-0.46, 0.46]:
+				_add_box(cow, Vector3(lx, 0.30, lz), Vector3(0.16, 0.60, 0.16), spot_m, false)
+		_farm_animals.append({"node": cow, "base": bp, "phase": float(vi) * 3.0, "rad": 0.55, "spd": 0.48, "chicken": false})
+
+	# 2 Ovelhas lanudas produzindo Tecido/Lã
+	for oi in 2:
+		var sh := Node3D.new()
+		var bp := Vector3(-0.45 - float(oi) * 0.85, 0.0, -0.20 + float(oi) * 1.10)
+		sh.position = bp
+		an.add_child(sh)
+		_add_box(sh, Vector3(0.0, 0.64, 0.0), Vector3(0.58, 0.52, 0.90), wool_m, false)
+		_add_box(sh, Vector3(0.0, 0.74, 0.56), Vector3(0.32, 0.30, 0.34), spot_m, false)
+		for lx in [-0.18, 0.18]:
+			for lz in [-0.30, 0.30]:
+				_add_box(sh, Vector3(lx, 0.22, lz), Vector3(0.12, 0.44, 0.12), spot_m, false)
+		_farm_animals.append({"node": sh, "base": bp, "phase": float(oi) * 2.5 + 1.0, "rad": 0.52, "spd": 0.68, "chicken": false})
+
+	var lbl := Label3D.new()
+	lbl.text = "🐄 Fazenda & Curral Vivo [E]\nOvos · Leite · Tecido"
+	lbl.pixel_size = 0.0085; lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.modulate = Color(1.0, 0.90, 0.52); lbl.outline_size = 6
+	lbl.position = Vector3(0.0, 2.45, 0.0)
+	an.add_child(lbl)
+
 func _render_annex_shop_section() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -2826,6 +2947,8 @@ func _build_annex(annex_id: String) -> void:
 	profile.house_data["total_spent"] = spent
 	if annex_id == "horta":
 		profile.house_data["garden_progress"] = GARDEN_GROW_SECONDS
+	elif annex_id == "curral":
+		profile.house_data["farm_progress"] = FARM_PRODUCE_SECONDS
 	profile.add_xp(140)
 	_load_world_house()
 	profile_changed.emit()
@@ -2868,6 +2991,21 @@ func _interact_annex(annex_id: String) -> void:
 			var gp: Vector3 = _annex_world_pos.get("horta", player.global_position) as Vector3
 			SpellVFX.sparkle_burst(self, gp + Vector3(0.0, 0.9, 0.0), Color(0.54, 1.0, 0.48), 18, "star")
 			status_message.emit("🌿 Colheita da Horta! +3 Erva · +2 Madeira%s (+45 XP)" % bonus_txt)
+		"curral":
+			var fprog := float(profile.house_data.get("farm_progress", FARM_PRODUCE_SECONDS))
+			if fprog < FARM_PRODUCE_SECONDS:
+				var fleft := maxi(int(ceil(FARM_PRODUCE_SECONDS - fprog)), 1)
+				status_message.emit("🐄 Os animais ainda estão produzindo (%ds restantes). Dormir na Cama acelera!" % fleft)
+				return
+			profile.house_data["farm_progress"] = 0.0
+			profile.add_material("ovo", 3)
+			profile.add_material("leite", 2)
+			profile.add_material("tecido", 2)
+			profile.add_xp(50)
+			profile_changed.emit()
+			var fp: Vector3 = _annex_world_pos.get("curral", player.global_position) as Vector3
+			SpellVFX.sparkle_burst(self, fp + Vector3(0.0, 1.1, 0.0), Color(1.0, 0.88, 0.42), 20, "star")
+			status_message.emit("🐄 Coleta da Fazenda! +3 Ovos · +2 Leite · +2 Tecido (+50 XP · Cozinhe pratos em [O]!)")
 
 # --- Modal de Alquimia da Casa -----------------------------------------------
 

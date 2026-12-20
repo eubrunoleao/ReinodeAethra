@@ -35,6 +35,8 @@ var _model_rest_scale := Vector3.ONE
 var _mount_rig
 var mounted := false
 var wagon_attached := false
+var active_mount_species: String = "cavalo"
+var _griffin_fly_fuel: float = 3.6
 var sailing := false
 var in_interior := false
 var speed_buff_mult := 1.0
@@ -126,6 +128,11 @@ func get_parked_mount_pos() -> Vector3:
 func apply_horse_theme(theme_id: String) -> void:
 	if _mount_rig != null and _mount_rig.has_method("apply_horse_theme"):
 		_mount_rig.apply_horse_theme(theme_id)
+
+func set_mount_species(sp_id: String) -> void:
+	active_mount_species = sp_id
+	if _mount_rig != null and _mount_rig.has_method("set_mount_species"):
+		_mount_rig.set_mount_species(sp_id)
 
 func trigger_camera_shake(intensity: float, duration: float = 0.22) -> void:
 	_shake_intensity = maxf(_shake_intensity, intensity)
@@ -382,12 +389,21 @@ func _physics_process(delta: float) -> void:
 		velocity.y = clampf((want_y - global_position.y) * 3.0, -2.0, 4.0)
 		_jump_buffer = 0.0
 	elif not is_on_floor():
-		velocity.y -= _gravity * air_gravity_scale * delta
-		# Jump cut: soltar o Espaço encurta o salto com gravidade extra.
-		if velocity.y > 0.0 and not Input.is_action_pressed("jump"):
-			velocity.y -= _gravity * 1.2 * delta
+		if mounted and not wagon_attached and active_mount_species == "grifo" and Input.is_action_pressed("jump"):
+			if _griffin_fly_fuel > 0.0:
+				_griffin_fly_fuel = maxf(_griffin_fly_fuel - delta, 0.0)
+				velocity.y = move_toward(velocity.y, 4.8, 22.0 * delta)
+			else:
+				velocity.y = maxf(velocity.y - _gravity * 0.25 * delta, -2.6)
+		else:
+			velocity.y -= _gravity * air_gravity_scale * delta
+			# Jump cut: soltar o Espaço encurta o salto com gravidade extra.
+			if velocity.y > 0.0 and not Input.is_action_pressed("jump"):
+				velocity.y -= _gravity * 1.2 * delta
 	elif not _was_on_floor and velocity.y < -5.0 and not _swimming:
 		_landing = 0.16
+	if is_on_floor():
+		_griffin_fly_fuel = minf(_griffin_fly_fuel + delta * 1.6, 3.6)
 	_was_on_floor = is_on_floor()
 
 	# Teletransporte (dash): desativado enquanto conduz a carroça.
@@ -400,7 +416,8 @@ func _physics_process(delta: float) -> void:
 
 	# Salto com coyote time + buffer (bloqueado na água e puxando a carroça).
 	if _jump_buffer > 0.0 and _coyote > 0.0 and not _swimming and not wagon_attached:
-		velocity.y = 7.4 if mounted else jump_velocity
+		var m_jump := 10.6 if (mounted and active_mount_species == "grifo") else (8.6 if (mounted and active_mount_species == "lobo") else 7.4)
+		velocity.y = m_jump if mounted else jump_velocity
 		_jump_buffer = 0.0
 		_coyote = 0.0
 		_jump_start = 0.22
@@ -413,12 +430,16 @@ func _physics_process(delta: float) -> void:
 			speed_target = 14.5 if running else (11.0 if Input.is_action_pressed("jog") else 8.2)
 		else:
 			speed_target = 19.0 if running else (13.8 if Input.is_action_pressed("jog") else 9.8)
+			if active_mount_species == "lobo":
+				speed_target *= 1.32
+			elif active_mount_species == "grifo" and not is_on_floor():
+				speed_target *= 1.18
 	else:
 		if running:
 			speed_target = run_speed
 		elif Input.is_action_pressed("jog"):
 			speed_target = jog_speed
-	speed_target *= clampf(combat_speed_multiplier, 0.1, 2.0) * clampf(speed_buff_mult, 0.5, 1.8)
+	speed_target *= clampf(combat_speed_multiplier, 0.1, 2.0) * clampf(speed_buff_mult, 0.5, 1.8) * WorldCooking.speed_mult()
 	if _in_bog:
 		speed_target *= 0.62
 	if _swimming:
@@ -456,10 +477,11 @@ func _physics_process(delta: float) -> void:
 		if global_position.y < terrain_h - 3.5:
 			global_position.y = terrain_h + 1.2
 			velocity.y = 0.0
-		# Risco ambiental do Rio de Magma: repulsão e dano de fogo periódico.
+		# Risco ambiental do Rio de Magma: repulsão e dano de fogo periódico (Lagarto de Magma é imune!).
 		_magma_tick = maxf(_magma_tick - delta, 0.0)
 		var magma_y := world_map.get_magma_level(global_position.x, global_position.z)
-		if magma_y != -INF and global_position.y < magma_y + 0.6:
+		var lava_immune := mounted and active_mount_species == "lagarto"
+		if magma_y != -INF and global_position.y < magma_y + 0.6 and not lava_immune:
 			velocity.y = maxf(velocity.y, 4.8)
 			if _magma_tick <= 0.0:
 				_magma_tick = 0.75
