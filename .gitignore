@@ -1,0 +1,38 @@
+# =============================================================================
+# .gitignore — Repositório 1: Reino de Aethra (código, estrutura e documentação)
+# Backup da branch: backup-completo-projeto
+# =============================================================================
+
+# Godot 4+ — cache de importação (regenerado automaticamente pelo editor)
+.godot/
+
+# Plataformas exportadas
+/android/
+/ios/
+/export/
+
+# Logs de execução do Godot (não fazem parte do código-fonte)
+docs/godot_run*.log
+*.log
+
+# Configuração local do OpenCode / ambiente de desenvolvimento (não versionar)
+.opencode/
+.obsidian/
+.agents/
+
+# Builds exportados
+/build/
+/exports/
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# =============================================================================
+# Nota: os arquivos complementares (assets, modelos, texturas, animações)
+# estão no Repositório 2 (https://github.com/eubrunoleao/ReinodeAethra2.git),
+# na mesma estrutura de pastas (res://assets/ e res://animations/).
+# Para restaurar o projeto completo, baixe AMBOS os repositórios e mescle
+# o conteúdo na mesma raiz do projeto Godot (veja RESTAURACAO.md).
+# =============================================================================

@@ -1,0 +1,14 @@
+idle
+walk
+stop
+sprint_stop
+reversal
+lateral
+diagonal
+alternation
+camera
+camera_pitch
+animation
+jump
+slope
+frame_rate

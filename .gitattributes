@@ -1,0 +1,9 @@
+# Git LFS — arquivos binários grandes do projeto principal (opcional)
+# Cenas .tscn e scripts são texto plano; modelos/texturas estão no Repo 2.
+# Se quiser rastrear binários grandes aqui, rode: git lfs install && git lfs pull
+
+*.glb filter=lfs diff=lfs merge=lfs -text
+*.gltf filter=lfs diff=lfs merge=lfs -text
+*.fbx filter=lfs diff=lfs merge=lfs -text
+*.png filter=lfs diff=lfs merge=lfs -text
+*.jpg filter=lfs diff=lfs merge=lfs -text
