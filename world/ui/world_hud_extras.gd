@@ -155,6 +155,8 @@ class MinimapOverlay:
 			match kind:
 				&"capital":
 					_draw_star(pt, 5.2, Color(1.0, 0.88, 0.34), Color(0.05, 0.06, 0.08, 0.95))
+				&"city":
+					_draw_diamond(pt, 4.4, Color(1.0, 0.84, 0.50), Color(0.05, 0.06, 0.08, 0.95))
 				&"town":
 					draw_circle(pt, 3.6, Color(0.05, 0.06, 0.08, 0.9))
 					draw_circle(pt, 2.5, Color(0.98, 0.92, 0.72))
@@ -553,7 +555,7 @@ func _build_icon_catalog() -> void:
 	_map_icons.clear()
 	for def in SETTLEMENTS.settlements():
 		var tipo: String = String(def["tipo"])
-		var kind := &"capital" if tipo == "capital" else (&"hamlet" if tipo == "aldeia" else &"town")
+		var kind := &"capital" if tipo == "capital" else (&"city" if tipo == "cidade" else (&"hamlet" if tipo == "aldeia" else &"town"))
 		_map_icons.append({
 			"pos": def["pos"], "kind": kind, "name": String(def["nome"]), "id": String(def["id"]),
 		})

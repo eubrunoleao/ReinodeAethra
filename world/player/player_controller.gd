@@ -621,11 +621,33 @@ func _blink(dir: Vector3, distance := -1.0) -> void:
 	var target := from + dir * travel
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = [get_rid()]
-	var q := PhysicsRayQueryParameters3D.create(from + Vector3(0, 1.2, 0), target + Vector3(0, 1.2, 0), 1, exclude)
-	var hit := space.intersect_ray(q)
-	if not hit.is_empty():
-		target = (hit["position"] as Vector3) - dir * 0.8
-	var down := PhysicsRayQueryParameters3D.create(target + Vector3(0, 60, 0), target + Vector3(0, -60, 0), 1, exclude)
+	# Multi-raio (pés, tronco e ombros) com hit_from_inside impede atravessar troncos/raízes/paredes.
+	var side := dir.cross(Vector3.UP)
+	if side.length_squared() > 0.0001:
+		side = side.normalized()
+	else:
+		side = Vector3.RIGHT
+	var best_t := travel
+	var hit_wall := false
+	for probe_off in [
+		Vector3(0.0, 0.55, 0.0),
+		Vector3(0.0, 1.25, 0.0),
+		side * 0.32 + Vector3(0.0, 1.05, 0.0),
+		-side * 0.32 + Vector3(0.0, 1.05, 0.0),
+	]:
+		var ray_from: Vector3 = from + probe_off
+		var ray_to: Vector3 = target + probe_off
+		var q := PhysicsRayQueryParameters3D.create(ray_from, ray_to, CombatLayers.WORLD, exclude)
+		q.hit_from_inside = true
+		var hit := space.intersect_ray(q)
+		if not hit.is_empty():
+			var d_hit := ray_from.distance_to(hit["position"] as Vector3)
+			if d_hit < best_t:
+				best_t = d_hit
+				hit_wall = true
+	if hit_wall:
+		target = from + dir * maxf(best_t - 0.65, 0.0)
+	var down := PhysicsRayQueryParameters3D.create(target + Vector3(0, 60, 0), target + Vector3(0, -60, 0), CombatLayers.WORLD, exclude)
 	var floor_hit := space.intersect_ray(down)
 	if not floor_hit.is_empty():
 		target.y = (floor_hit["position"] as Vector3).y + 0.2

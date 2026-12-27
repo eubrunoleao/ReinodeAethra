@@ -131,6 +131,159 @@ static func settlements() -> Array[Dictionary]:
 			"tipo": "aldeia", "pos": Vector2(3520, -320), "raio": 28.0,
 			"kit": "sombrio", "clima": "floresta_morta", "npcs": 4, "guarda": 2,
 		},
+		# --- 6 Cidades Regionais (1 cidade murada/fortificada extra por reino) ---
+		{
+			"id": "cidade_valeverde", "nome": "Valedouro", "raca": &"humano",
+			"tipo": "cidade", "pos": Vector2(-1450, 1780), "raio": 64.0,
+			"kit": "medieval", "clima": "planicie", "npcs": 12, "guarda": 4,
+		},
+		{
+			"id": "cidade_brasaforte", "nome": "Cidadela de Basalto", "raca": &"draconiano",
+			"tipo": "cidade", "pos": Vector2(1950, 2040), "raio": 62.0,
+			"kit": "draconiano", "clima": "vulcanico", "npcs": 11, "guarda": 4,
+		},
+		{
+			"id": "cidade_presa_negra", "nome": "Fortim Presa Negra", "raca": &"orc",
+			"tipo": "cidade", "pos": Vector2(-2140, -1540), "raio": 60.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 10, "guarda": 4,
+		},
+		{
+			"id": "cidade_sylvana", "nome": "Sylvana das Copas", "raca": &"elfo",
+			"tipo": "cidade", "pos": Vector2(-140, -1160), "raio": 62.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 12, "guarda": 4,
+		},
+		{
+			"id": "cidade_khaz_dun", "nome": "Bastião de Ferro", "raca": &"anao",
+			"tipo": "cidade", "pos": Vector2(1240, -2120), "raio": 62.0,
+			"kit": "anao", "clima": "montanha", "npcs": 11, "guarda": 5,
+		},
+		{
+			"id": "cidade_nocturna", "nome": "Cidadela Nocturna", "raca": &"sombrio",
+			"tipo": "cidade", "pos": Vector2(2380, -640), "raio": 62.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 11, "guarda": 4,
+		},
+		# --- 12 Vilas Regionais extras (2 novas vilas por reino) ---
+		{
+			"id": "vila_sol_poente", "nome": "Vila Sol Poente", "raca": &"humano",
+			"tipo": "vila", "pos": Vector2(-2120, 640), "raio": 46.0,
+			"kit": "medieval", "clima": "planicie", "npcs": 8, "guarda": 2,
+		},
+		{
+			"id": "vila_ponte_real", "nome": "Porto da Ponte", "raca": &"humano",
+			"tipo": "vila", "pos": Vector2(-860, 1240), "raio": 44.0,
+			"kit": "medieval", "clima": "planicie", "npcs": 8, "guarda": 2,
+		},
+		{
+			"id": "vila_escarpa_fogo", "nome": "Vila da Escarpa", "raca": &"draconiano",
+			"tipo": "vila", "pos": Vector2(1160, 1520), "raio": 44.0,
+			"kit": "draconiano", "clima": "vulcanico", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_forja_sul", "nome": "Fornalha do Sul", "raca": &"draconiano",
+			"tipo": "vila", "pos": Vector2(2720, 940), "raio": 44.0,
+			"kit": "draconiano", "clima": "vulcanico", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_raizes_brejo", "nome": "Vila do Lodo", "raca": &"orc",
+			"tipo": "vila", "pos": Vector2(-3440, -180), "raio": 44.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_mangue_sul", "nome": "Aldeia do Mangue", "raca": &"orc",
+			"tipo": "vila", "pos": Vector2(-1620, -200), "raio": 42.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 6, "guarda": 2,
+		},
+		{
+			"id": "vila_clareira_norte", "nome": "Vila da Nascente", "raca": &"elfo",
+			"tipo": "vila", "pos": Vector2(120, -2420), "raio": 44.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_ramos_prata", "nome": "Ramos de Prata", "raca": &"elfo",
+			"tipo": "vila", "pos": Vector2(-1260, -1860), "raio": 44.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_pico_branco", "nome": "Vila do Pico Branco", "raca": &"anao",
+			"tipo": "vila", "pos": Vector2(920, -1020), "raio": 44.0,
+			"kit": "anao", "clima": "montanha", "npcs": 7, "guarda": 3,
+		},
+		{
+			"id": "vila_bigorna_leste", "nome": "Vila da Bigorna", "raca": &"anao",
+			"tipo": "vila", "pos": Vector2(2060, -1340), "raio": 44.0,
+			"kit": "anao", "clima": "montanha", "npcs": 7, "guarda": 3,
+		},
+		{
+			"id": "vila_penumbra", "nome": "Vila da Penumbra", "raca": &"sombrio",
+			"tipo": "vila", "pos": Vector2(3140, 180), "raio": 44.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 7, "guarda": 2,
+		},
+		{
+			"id": "vila_crepusculo", "nome": "Aldeia Crepuscular", "raca": &"sombrio",
+			"tipo": "vila", "pos": Vector2(2020, -280), "raio": 44.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 7, "guarda": 2,
+		},
+		# --- 12 Aldeias & Povoados de Cabanas extras (2 por reino) ---
+		{
+			"id": "aldeia_colina_ouro", "nome": "Colina do Trigo", "raca": &"humano",
+			"tipo": "aldeia", "pos": Vector2(-3320, 580), "raio": 32.0,
+			"kit": "cabana", "clima": "planicie", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_sul_campo", "nome": "Recanto do Sul", "raca": &"humano",
+			"tipo": "aldeia", "pos": Vector2(-1120, 2180), "raio": 32.0,
+			"kit": "cabana", "clima": "planicie", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_cinza_alta", "nome": "Pouso das Cinzas", "raca": &"draconiano",
+			"tipo": "aldeia", "pos": Vector2(1460, 860), "raio": 32.0,
+			"kit": "draconiano", "clima": "vulcanico", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_lava_oeste", "nome": "Aldeia do Magma", "raca": &"draconiano",
+			"tipo": "aldeia", "pos": Vector2(860, 2120), "raio": 32.0,
+			"kit": "draconiano", "clima": "vulcanico", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_totem_oeste", "nome": "Pouso dos Totens", "raca": &"orc",
+			"tipo": "aldeia", "pos": Vector2(-3260, -1180), "raio": 32.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_salgueiro", "nome": "Cabanas do Brejo", "raca": &"orc",
+			"tipo": "aldeia", "pos": Vector2(-2740, -260), "raio": 30.0,
+			"kit": "rustico", "clima": "pantano", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_musgo_azul", "nome": "Recanto Esmeralda", "raca": &"elfo",
+			"tipo": "aldeia", "pos": Vector2(420, -1760), "raio": 32.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_lago_norte", "nome": "Vila do Cais Norte", "raca": &"elfo",
+			"tipo": "aldeia", "pos": Vector2(-480, -780), "raio": 32.0,
+			"kit": "elfico", "clima": "floresta", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_nevasca", "nome": "Refúgio da Nevasca", "raca": &"anao",
+			"tipo": "aldeia", "pos": Vector2(1580, -1320), "raio": 32.0,
+			"kit": "anao", "clima": "montanha", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_pedreira", "nome": "Aldeia da Pedreira", "raca": &"anao",
+			"tipo": "aldeia", "pos": Vector2(860, -1760), "raio": 32.0,
+			"kit": "anao", "clima": "montanha", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_corvo", "nome": "Pouso do Corvo", "raca": &"sombrio",
+			"tipo": "aldeia", "pos": Vector2(2940, -1280), "raio": 32.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 5, "guarda": 2,
+		},
+		{
+			"id": "aldeia_bruma_leste", "nome": "Bruma dos Sussurros", "raca": &"sombrio",
+			"tipo": "aldeia", "pos": Vector2(2660, 220), "raio": 32.0,
+			"kit": "sombrio", "clima": "floresta_morta", "npcs": 5, "guarda": 2,
+		},
 	]
 
 static func character_path(raca: String, genero: String) -> String:

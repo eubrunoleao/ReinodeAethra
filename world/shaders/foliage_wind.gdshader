@@ -4,6 +4,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley;
 // - Ondas contínuas de vento no espaço do mundo (raízes fixas, pontas/copas balançam)
 // - Tremulação sutil opcional nas folhas (flutter_strength)
 // - Dobra interativa suave ao redor do jogador/cavalo (quando bend_strength > 0)
+// - Variação orgânica de cor por instância, AO vertical na base e translucidez solar (BACKLIGHT)
 // - ALPHA_SCISSOR opaco (early-Z rápido, sem overdraw e sem brilho à noite)
 
 uniform sampler2D albedo_tex : source_color, hint_default_white, filter_linear_mipmap;
@@ -23,6 +24,11 @@ uniform float season_snow : hint_range(0.0, 1.0) = 0.0;
 varying vec3 v_vcol;
 varying float v_top_mask;
 varying vec3 v_world_p;
+varying float v_var;
+
+float inst_hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
 
 void vertex() {
 	v_vcol = COLOR.rgb;
@@ -31,6 +37,7 @@ void vertex() {
 	float w = clamp(VERTEX.y / max(height_scale, 0.15), 0.0, 1.15);
 	w = w * w;
 	vec3 world_origin = MODEL_MATRIX[3].xyz;
+	v_var = inst_hash(floor(world_origin.xz * 0.5));
 	vec3 world_v = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world_p = world_v;
 
@@ -75,15 +82,28 @@ void vertex() {
 void fragment() {
 	vec4 tex = texture(albedo_tex, UV) * albedo_tint;
 	vec3 col = tex.rgb * mix(vec3(1.0), v_vcol, use_vertex_color);
+
+	// Variação orgânica sutil por árvore/moita (evita aspecto repetitivo).
+	vec3 var_tint = mix(vec3(0.92, 0.96, 1.02), vec3(1.07, 1.03, 0.91), v_var);
+	col *= var_tint;
+
 	float draco_heat = 1.0 - smoothstep(1250.0, 1850.0, length(v_world_p.xz - vec2(2900.0, 1900.0)));
 	float leaf_mask = clamp(smoothstep(0.16, 0.56, v_top_mask) + smoothstep(0.01, 0.12, col.g - col.b), 0.0, 1.0);
 	col *= mix(vec3(1.0), season_tint, leaf_mask * (1.0 - draco_heat * 0.85));
+
+	// Sombra suave na base/interior + brilho natural nas pontas ao sol (integra grama ao terreno).
+	float vertical_ao = mix(0.68, 1.08, smoothstep(0.0, 0.85, v_top_mask));
+	col *= vertical_ao;
+
 	float frost = season_snow * smoothstep(0.24, 0.82, v_top_mask) * (1.0 - draco_heat * 0.92) * 0.68;
 	col = mix(col, vec3(0.90, 0.94, 0.98), frost);
+
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
-	ROUGHNESS = mix(0.90, 0.62, frost);
+	ROUGHNESS = mix(0.86, 0.58, frost);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.06, 0.20, frost);
+	SPECULAR = mix(0.08, 0.24, frost);
+	// Translucidez solar quente nas folhas e relvas quando iluminadas por trás!
+	BACKLIGHT = col * vec3(0.40, 0.48, 0.22) * leaf_mask * (1.0 - frost * 0.65);
 }

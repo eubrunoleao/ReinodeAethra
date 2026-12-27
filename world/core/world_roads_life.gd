@@ -86,10 +86,38 @@ const INN_DEFS := [
 	},
 	{
 		"id": "inn_brasas", "nome": "Estalagem das Brasas",
-		"pos": Vector2(1605.0, 1795.0), "rot": -0.95, "style": "sombrio",
+		"pos": Vector2(1605.0, 1795.0), "rot": -0.95, "style": "draconiano",
 		"race": "draconiano", "gender": "masculino",
 		"keeper": "Veterano Kael", "accent": Color(1.0, 0.56, 0.24),
 		"rumor": "Os cemitérios antigos ficam calmos de dia, mas despertam espectros assim que a lua sobe!",
+	},
+	{
+		"id": "inn_pantano", "nome": "Estalagem do Musgo",
+		"pos": Vector2(-2720.0, -760.0), "rot": 0.60, "style": "rustico",
+		"race": "orc", "gender": "masculino",
+		"keeper": "Hospedeiro Krag", "accent": Color(0.56, 0.94, 0.34),
+		"rumor": "Os caçadores de Oritio constroem palafitas altas longe dos poços tóxicos — siga as passarelas!",
+	},
+	{
+		"id": "inn_veu", "nome": "Estalagem do Véu",
+		"pos": Vector2(2860.0, -1520.0), "rot": -0.75, "style": "sombrio",
+		"race": "sombrio", "gender": "feminino",
+		"keeper": "Estalajadeira Nyx", "accent": Color(0.76, 0.44, 1.0),
+		"rumor": "Na Cidadela Nocturna e em Samodyr, os cristais violetas guiam viajantes durante as brumas densas.",
+	},
+	{
+		"id": "inn_ponte_sul", "nome": "Estalagem da Ponte Sul",
+		"pos": Vector2(-1020.0, 1560.0), "rot": 0.18, "style": "medieval",
+		"race": "humano", "gender": "feminino",
+		"keeper": "Dona Helena", "accent": Color(1.0, 0.84, 0.42),
+		"rumor": "Valedouro cresceu muito ao sul — dizem que há fazendas e cabanas por toda a planície agora!",
+	},
+	{
+		"id": "inn_passo_norte", "nome": "Estalagem do Passo Norte",
+		"pos": Vector2(220.0, -2060.0), "rot": -0.15, "style": "elfico",
+		"race": "elfo", "gender": "masculino",
+		"keeper": "Estalajadeiro Faenor", "accent": Color(0.45, 0.96, 0.80),
+		"rumor": "Do Passo Norte você chega tanto à copa de Elysiania quanto ao Bastião de Ferro dos anões!",
 	},
 ]
 

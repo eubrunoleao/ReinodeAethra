@@ -5,7 +5,7 @@ extends RefCounted
 ## misturadas por bioma, e responde consultas baratas por bilinear.
 
 const SEA_FLOOR := -45.0
-const CACHE_VERSION := 17
+const CACHE_VERSION := 18
 
 var config: WorldConfig
 var grid: Vector2i = Vector2i.ZERO
@@ -214,7 +214,7 @@ func _define_roads() -> void:
 			Vector2(420, 790), Vector2(960, 880),
 		]),
 	})
-	# Passagem Norte: liga Orcs -> Ponte de Elysiania -> Elysiania -> Ponte Alta de Eldros -> Eldros.
+	# Passagem Norte: liga Orcs -> Ponte de Elysiania -> Elysiania -> Bastião de Ferro -> Eldros.
 	roads.append({
 		"nome": "Passagem do Norte",
 		"largura": 5.5,
@@ -222,7 +222,41 @@ func _define_roads() -> void:
 		"pontos": PackedVector2Array([
 			Vector2(-2400, -500), Vector2(-1695, -944), Vector2(-1380, -1240),
 			Vector2(-1060, -1580), Vector2(-778, -1813), Vector2(-700, -2100),
-			Vector2(350, -2060), Vector2(1504, -2008), Vector2(1900, -2300),
+			Vector2(220, -2060), Vector2(1240, -2120), Vector2(1504, -2008), Vector2(1900, -2300),
+		]),
+	})
+	# Estrada de Valedouro: Asmeridios -> Vila do Moinho -> Valedouro -> Porto da Ponte -> Vila Sol Poente.
+	roads.append({
+		"nome": "Rota de Valedouro",
+		"largura": 5.2,
+		"cor": Color("#b2986c"),
+		"pontos": PackedVector2Array([
+			Vector2(-2420, 1820), Vector2(-1950, 1800), Vector2(-1450, 1780),
+			Vector2(-1150, 1520), Vector2(-860, 1240), Vector2(-1560, 1180),
+			Vector2(-2120, 640), Vector2(-2600, 400),
+		]),
+	})
+	# Rota do Leste Sombrio: Cidadela Nocturna -> Vila da Penumbra -> Fornalha do Sul -> Cidadela de Basalto.
+	roads.append({
+		"nome": "Estrada da Penumbra",
+		"largura": 5.2,
+		"cor": Color("#6d5e6e"),
+		"pontos": PackedVector2Array([
+			Vector2(3300, -1200), Vector2(2860, -900), Vector2(2380, -640),
+			Vector2(2860, -240), Vector2(3140, 180), Vector2(2920, 560),
+			Vector2(2720, 940), Vector2(2320, 980), Vector2(1950, 2040),
+			Vector2(2300, 2600),
+		]),
+	})
+	# Trilha das Copas & Mangue: Sylvana das Copas -> Vila do Cais Norte -> Aldeia do Mangue -> Fortim Presa Negra.
+	roads.append({
+		"nome": "Trilha das Copas",
+		"largura": 5.0,
+		"cor": Color("#8b8468"),
+		"pontos": PackedVector2Array([
+			Vector2(0, -590), Vector2(-140, -1160), Vector2(-480, -780),
+			Vector2(-1040, -490), Vector2(-1620, -200), Vector2(-1820, -480),
+			Vector2(-2140, -1540), Vector2(-2720, -1780),
 		]),
 	})
 

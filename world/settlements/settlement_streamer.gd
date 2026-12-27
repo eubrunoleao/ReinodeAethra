@@ -6,10 +6,10 @@ extends Node3D
 
 var world_map: WorldMap
 var target: Node3D
-## Mantido abaixo do raio de colisão do terreno (420 m) para NPCs nunca caírem no vazio.
-var load_radius := 400.0
-var unload_radius := 520.0
-var max_active := 3
+## Mantido abaixo do raio de colisão do terreno (450 m) para NPCs nunca caírem no vazio.
+var load_radius := 430.0
+var unload_radius := 560.0
+var max_active := 5
 
 var _defs: Array[Dictionary] = []
 var _active: Dictionary = {}     # id -> Node3D
@@ -81,6 +81,7 @@ func _spawn(def: Dictionary) -> void:
 		"rng": rng,
 		"radius": float(def["raio"]),
 		"capital": def["tipo"] == "capital",
+		"city": def["tipo"] == "cidade",
 		"hamlet": def["tipo"] == "aldeia",
 		"raca": def["raca"],
 		"style": String(def.get("kit", "medieval")),
@@ -92,10 +93,10 @@ func _spawn(def: Dictionary) -> void:
 		&"anao": _compose_dwarf(ctx)
 		&"draconiano": _compose_dragon(ctx)
 		&"sombrio": _compose_shadow(ctx)
-	# Tochas iluminando as entradas internas e o entorno da praça nas capitais, vilas e aldeias.
+	# Tochas iluminando as entradas internas e o entorno da praça nas capitais, cidades, vilas e aldeias.
 	var light_color := _race_light(ctx["raca"])
 	var rad: float = float(ctx["radius"])
-	if ctx["capital"]:
+	if ctx["capital"] or ctx["city"]:
 		if ctx["raca"] == &"humano":
 			# Muralha quadrada rotacionada 45°: portões no apótema r * cos(45°).
 			var apothem := rad * cos(PI * 0.25)
@@ -106,8 +107,8 @@ func _spawn(def: Dictionary) -> void:
 				var side := Vector2(-fwd.y, fwd.x)
 				var tp := fwd * torch_r + side * 3.4
 				_torch(ctx, tp.x, tp.y, light_color)
-			_torch(ctx, 4.5, -16.5, light_color)
-		elif ctx["raca"] == &"elfo" or ctx["raca"] == &"anao":
+			_torch(ctx, 4.5, -16.5 if ctx["capital"] else -13.0, light_color)
+		elif ctx["capital"] and (ctx["raca"] == &"elfo" or ctx["raca"] == &"anao"):
 			# Elysiania (cidade nas árvores) e Eldros (cidade subterrânea) posicionam
 			# suas próprias lanternas/forjas temáticas dentro do compositor.
 			pass
@@ -119,22 +120,23 @@ func _spawn(def: Dictionary) -> void:
 				var tz := sin(a) * torch_r
 				if _is_clear(ctx, tx, tz, 1.2):
 					_torch(ctx, tx, tz, light_color)
-			_torch(ctx, 0.0, -14.0, light_color)
-			_market(ctx, 18.0)
+			_torch(ctx, 0.0, -13.5, light_color)
+			_market(ctx, 16.0 if ctx["capital"] else 13.0)
 	else:
-		# Vilas e aldeias menores: 2 tochas acolhedoras na praça para iluminar à noite.
-		var tr := 6.0 if bool(ctx["hamlet"]) else 8.5
-		if _is_clear(ctx, tr, 0.0, 0.8):
-			_torch(ctx, tr, 0.0, light_color)
-		if _is_clear(ctx, -tr, 0.0, 0.8):
-			_torch(ctx, -tr, 0.0, light_color)
+		# Vilas e aldeias menores: 2 a 4 tochas acolhedoras na praça para iluminar à noite.
+		var torch_r_small := 6.5 if bool(ctx["hamlet"]) else 9.0
+		for ta in ([0.0, PI] if bool(ctx["hamlet"]) else [0.0, PI * 0.5, PI, PI * 1.5]):
+			var tx := cos(ta) * torch_r_small
+			var tz := sin(ta) * torch_r_small
+			if _is_clear(ctx, tx, tz, 0.8):
+				_torch(ctx, tx, tz, light_color)
 	_batch(root, ctx["placements"], StringName(ctx["raca"]))
 	_build_racial_banners(ctx)
 	_build_chimney_smoke(ctx)
 	for c in ctx["colliders"]:
 		_add_collider(root, c)
 	_build_settlement_occluder(root, ctx["colliders"])
-	var plaza_npc_r := 15.0 if bool(ctx["capital"]) else (6.0 if bool(ctx["hamlet"]) else 8.0)
+	var plaza_npc_r := 15.0 if bool(ctx["capital"]) else (11.5 if bool(ctx["city"]) else (6.5 if bool(ctx["hamlet"]) else 8.5))
 	_spawn_npcs(root, def, rng, plaza_npc_r)
 	_spawn_guards(root, def, rng)
 	_spawn_monsters(root, def, rng, float(def["raio"]))
@@ -170,16 +172,17 @@ func _is_clear(ctx: Dictionary, x: float, z: float, radius: float, avoid_cross_r
 			return false
 	return true
 
-## Tenta posicionar uma casa em um anel sem sobrepor praça, ruas ou outras casas.
+## Tenta posicionar uma casa ou cabana em um anel sem sobrepor praça, ruas ou outras casas.
 func _try_place_house(ctx: Dictionary, base_angle: float, r_min: float, r_max: float,
 		style: String, variant: int, avoid_cross_roads: bool = false,
-		stilt: bool = false, out_pos: Array = []) -> bool:
+		stilt: bool = false, out_pos: Array = [], as_cabin: bool = false) -> bool:
 	var rng: RandomNumberGenerator = ctx["rng"]
-	var fp := HouseFactory.house_footprint(variant)
-	# Raio de folga cobre a diagonal da casa (fp * 0.71) + passagem entre vizinhos.
-	var clearance := fp * 0.72 + 1.4
-	for attempt in 18:
-		var spread := 0.14 if attempt == 0 else 0.35 + float(attempt) * 0.08
+	var eff_var := (0 if (variant % 2 == 0) else 2) if as_cabin else variant
+	var fp := HouseFactory.house_footprint(eff_var)
+	# Raio de folga cobre a diagonal da casa (fp * 0.68) + passagem entre vizinhos.
+	var clearance := fp * 0.68 + 1.2
+	for attempt in 22:
+		var spread := 0.14 if attempt == 0 else 0.30 + float(attempt) * 0.08
 		var a := base_angle + rng.randf_range(-spread, spread)
 		var r := rng.randf_range(r_min, maxf(r_max, r_min + 0.5))
 		var hx := cos(a) * r
@@ -188,9 +191,11 @@ func _try_place_house(ctx: Dictionary, base_angle: float, r_min: float, r_max: f
 			continue
 		var facing := atan2(-hx, -hz)
 		if stilt:
-			_stilt_house(ctx, hx, hz, facing, variant)
+			_stilt_house(ctx, hx, hz, facing, eff_var)
+		elif as_cabin:
+			_cabin(ctx, hx, hz, facing, style, eff_var)
 		else:
-			_house(ctx, hx, hz, facing, style, variant)
+			_house(ctx, hx, hz, facing, style, eff_var)
 		_reserve(ctx, hx, hz, clearance)
 		out_pos.append(Vector3(hx, 0.0, hz))
 		return true
@@ -200,6 +205,14 @@ func _house(ctx: Dictionary, x: float, z: float, facing: float, style: String, v
 	var p := Vector3(x, _ground(ctx, x, z) + lift, z)
 	var placements: Array = ctx["placements"]
 	var box := HouseFactory.build_house(placements, p, facing, style, variant, ctx["colliders"], _ground_fn(ctx), lift)
+	if ctx.has("smoke_spots"):
+		(ctx["smoke_spots"] as Array).append(Vector3(x, box.end.y + 0.25, z))
+	return box
+
+func _cabin(ctx: Dictionary, x: float, z: float, facing: float, style: String, variant: int) -> AABB:
+	var p := Vector3(x, _ground(ctx, x, z), z)
+	var placements: Array = ctx["placements"]
+	var box := HouseFactory.build_cabin(placements, p, facing, style, variant, ctx["colliders"], _ground_fn(ctx), true)
 	if ctx.has("smoke_spots"):
 		(ctx["smoke_spots"] as Array).append(Vector3(x, box.end.y + 0.25, z))
 	return box
@@ -230,41 +243,44 @@ func _stilt_house(ctx: Dictionary, x: float, z: float, facing: float, variant: i
 	var box := _house(ctx, x, z, facing, "rustico", variant, lift)
 	var placements: Array = ctx["placements"]
 	var basis := Basis(Vector3.UP, facing)
-	var n := 2 + (variant % 2)
-	var half := float(n) * HouseFactory.WALL_W * 0.5
+	var dims := HouseFactory.house_dims(variant)
+	var nx := dims.x
+	var nz := dims.y
+	var half_x := float(nx) * HouseFactory.WALL_W * 0.5
+	var half_z := float(nz) * HouseFactory.WALL_W * 0.5
 	var g_max := _ground(ctx, x, z)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			var cp := Vector3(x, 0.0, z) + basis * Vector3(sx * half, 0.0, sz * half)
+			var cp := Vector3(x, 0.0, z) + basis * Vector3(sx * half_x, 0.0, sz * half_z)
 			g_max = maxf(g_max, _ground(ctx, cp.x, cp.z))
 	var floor_y := g_max + lift
 	# Postes verticais (Corner_ExteriorWide_Wood, 3 m de altura) descendo do piso ao solo.
 	var post_offs: Array[Vector2] = [
-		Vector2(-half + 0.25, -half + 0.25),
-		Vector2(half - 0.25, -half + 0.25),
-		Vector2(-half + 0.25, half - 0.25),
-		Vector2(half - 0.25, half - 0.25),
+		Vector2(-half_x + 0.25, -half_z + 0.25),
+		Vector2(half_x - 0.25, -half_z + 0.25),
+		Vector2(-half_x + 0.25, half_z - 0.25),
+		Vector2(half_x - 0.25, half_z - 0.25),
 	]
-	if n >= 3:
+	if nx >= 3 or nz >= 3:
 		post_offs.append(Vector2(0.0, 0.0))
 	for po in post_offs:
 		var wp := Vector3(x, floor_y - 2.95, z) + basis * Vector3(po.x, 0.0, po.y)
 		HouseFactory.place(placements, "Corner_ExteriorWide_Wood", wp, facing)
 	# Escada de madeira (y = -0.20..+1.00) alinhada exatamente à porta da palafita.
-	var door_ix := n >> 1
-	var door_cx := -half + HouseFactory.WALL_W * (float(door_ix) + 0.5)
-	var stair_p := Vector3(x, g_max, z) + basis * Vector3(door_cx, 0.0, half + 1.0)
+	var door_ix := nx >> 1
+	var door_cx := -half_x + HouseFactory.WALL_W * (float(door_ix) + 0.5)
+	var stair_p := Vector3(x, g_max, z) + basis * Vector3(door_cx, 0.0, half_z + 1.0)
 	HouseFactory.place(placements, "Stairs_Exterior_Straight", stair_p, facing)
 	# Degraus de colisão para subir suavemente até o piso elevado.
 	ctx["colliders"].append({
 		"tipo": "box",
-		"pos": Vector3(x, g_max + 0.25, z) + basis * Vector3(door_cx, 0.0, half + 1.45),
+		"pos": Vector3(x, g_max + 0.25, z) + basis * Vector3(door_cx, 0.0, half_z + 1.45),
 		"size": Vector3(1.9, 0.5, 1.0),
 		"rot": facing,
 	})
 	ctx["colliders"].append({
 		"tipo": "box",
-		"pos": Vector3(x, g_max + 0.50, z) + basis * Vector3(door_cx, 0.0, half + 0.55),
+		"pos": Vector3(x, g_max + 0.50, z) + basis * Vector3(door_cx, 0.0, half_z + 0.55),
 		"size": Vector3(1.9, 1.0, 1.0),
 		"rot": facing,
 	})
@@ -461,23 +477,27 @@ func _boardwalk(ctx: Dictionary, a: Vector3, b: Vector3) -> void:
 
 # --- Compositores por raça ----------------------------------------------------
 
-## Humanos: planície urbanizada medieval, ruas, praça, fazendas e muralha.
+## Humanos: planície urbanizada medieval, ruas, praça, fazendas, cabanas suburbanas e muralha.
 func _compose_human(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
+	var walled := capital or city
 	var radius: float = ctx["radius"]
-	var plaza_r := 15.0 if capital else (5.5 if hamlet else 8.0)
+	var plaza_r := 15.0 if capital else (11.5 if city else (6.0 if hamlet else 8.5))
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
+	var style_str := String(ctx.get("style", "medieval"))
 	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
 	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
 
-	# Na capital a muralha é um quadrado rotacionado 45°: o apótema é o limite real.
-	var apothem := radius * cos(PI * 0.25) if capital else radius
-	if capital:
+	# Na capital e cidades humanas, a muralha é um quadrado rotacionado 45°: o apótema é o limite real.
+	var apothem := radius * cos(PI * 0.25) if walled else radius
+	if walled:
 		HouseFactory.build_city_wall(placements, Vector3.ZERO, radius, [0, 1, 2, 3],
-			"medieval", ctx["colliders"], 4, _ground_fn(ctx), 3, PI * 0.25)
-		_magic_circle(ctx, plaza_r * 0.45)
+			"medieval", ctx["colliders"], 4, _ground_fn(ctx), 3 if capital else 2, PI * 0.25)
+		if capital:
+			_magic_circle(ctx, plaza_r * 0.45)
 
 	# Ruas principais em tijolo ligando a praça até os quatro portões (e continuando fora).
 	var inner_tiles := int(apothem / 2.0)
@@ -496,25 +516,35 @@ func _compose_human(ctx: Dictionary) -> void:
 		var a := TAU * float(d) / 4.0
 		var u := Vector3(cos(a), 0.0, sin(a))
 		var side := Vector3(-u.z, 0.0, u.x)
-		for m in range(2, 22, 2):
+		for m in range(2, 24 if walled else 14, 2):
 			var dist := apothem + float(m)
 			for off in [-1.0, 1.0]:
 				var rp: Vector3 = u * dist + side * float(off)
 				HouseFactory.place(placements, "Floor_RedBrick",
 					Vector3(rp.x, _ground(ctx, rp.x, rp.z) + 0.04, rp.z), 0.0)
 
-	# Casas em dois anéis dentro da muralha, respeitando ruas cardeais e sem sobreposição.
-	var count := 16 if capital else (4 if hamlet else 8)
-	var max_house_r := (apothem - 9.0) if capital else (radius * 0.78)
+	# Casas variadas (4×4, 4×6, 6×6, 6×8 e sobrados) em múltiplos anéis sem sobreposição.
+	var count := 22 if capital else (15 if city else (7 if hamlet else 11))
+	var max_house_r := (apothem - 7.5) if walled else (radius * 0.86)
 	for i in count:
 		var base_a := TAU * (float(i) + 0.5) / float(count)
-		var ring_band := 0.0 if (i % 2 == 0 or hamlet) else 12.0
-		var r_lo := minf(plaza_r + (6.5 if hamlet else 8.0) + ring_band, max_house_r - 3.0)
-		var r_hi := minf(plaza_r + (10.5 if hamlet else 15.0) + ring_band, max_house_r)
-		_try_place_house(ctx, base_a, r_lo, r_hi, "medieval", rng.randi() % 6, true)
+		var ring_band := 0.0 if (i % 2 == 0 or hamlet) else (13.0 if capital else 9.5)
+		var r_lo := minf(plaza_r + (6.0 if hamlet else 7.5) + ring_band, max_house_r - 3.0)
+		var r_hi := minf(plaza_r + (11.0 if hamlet else 15.0) + ring_band, max_house_r)
+		var use_cabin := hamlet and (i % 2 == 0)
+		var st := "cabana" if (use_cabin or style_str == "cabana") else "medieval"
+		_try_place_house(ctx, base_a, r_lo, r_hi, st, rng.randi() % 8, true, false, [], use_cabin)
+
+	# Subúrbio de cabanas e fazendas ao redor das muralhas nas capitais e cidades!
+	if walled:
+		var sub_count := 6 if capital else 4
+		for i in sub_count:
+			var sa := PI * 0.25 + TAU * float(i) / float(sub_count) + rng.randf_range(-0.15, 0.15)
+			_try_place_house(ctx, sa, apothem + 11.0, apothem + 22.0,
+				"cabana" if i % 2 == 0 else "medieval", rng.randi() % 5, true, false, [], i % 2 == 0)
 
 	# Mercado ao redor da praça fora das ruas principais.
-	var market_slots := 8 if not hamlet else 4
+	var market_slots := 10 if capital else (8 if city else (4 if hamlet else 6))
 	for i in market_slots:
 		var a := TAU * (float(i) + 0.5) / float(market_slots)
 		var mx := cos(a) * (plaza_r + 3.0)
@@ -523,10 +553,10 @@ func _compose_human(ctx: Dictionary) -> void:
 			_prop(ctx, "Prop_Crate" if i % 2 == 0 else "Prop_Wagon", mx, mz, a)
 
 	# Campos cercados na periferia externa (fora das muralhas e das estradas).
-	var field_count := 3 if not hamlet else 1
+	var field_count := 4 if capital else (3 if not hamlet else 2)
 	for i in field_count:
 		var a := PI * 0.25 + float(i) * (PI * 0.5) + rng.randf_range(-0.18, 0.18)
-		var r := (apothem + 14.0) if capital else (radius * 0.88)
+		var r := (apothem + 14.0) if walled else (radius * 0.88)
 		var cx := cos(a) * r
 		var cz := sin(a) * r
 		var c := Vector3(cx, _ground(ctx, cx, cz), cz)
@@ -535,7 +565,7 @@ func _compose_human(ctx: Dictionary) -> void:
 		_prop(ctx, "Prop_Wagon" if i % 2 == 0 else "Prop_Crate", cx + 3.5, cz + 3.5, a)
 
 	_nature_ring(ctx, ["CommonTree_1", "CommonTree_2", "Bush_Common", "Flower_3_Group"],
-		14 if capital else (5 if hamlet else 7), plaza_r + 3.0, max_house_r, 0.8, 1.3, true)
+		16 if capital else (12 if city else (6 if hamlet else 9)), plaza_r + 3.0, max_house_r, 0.8, 1.3, true)
 
 ## Selo arcano permanente no centro da praça (pack de efeitos).
 func _magic_circle(ctx: Dictionary, radius: float) -> void:
@@ -550,9 +580,10 @@ func _magic_circle(ctx: Dictionary, radius: float) -> void:
 ## Orcs: vilarejos temáticos no pântano, palafitas, totens tóxicos e passarelas.
 func _compose_orc(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
 	var radius: float = ctx["radius"]
-	var plaza_r := 9.0 if capital else (4.5 if hamlet else 6.0)
+	var plaza_r := 10.0 if capital else (8.5 if city else (5.0 if hamlet else 6.5))
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
 	# Pátio central de tábuas de madeira sobre o brejo.
@@ -566,10 +597,10 @@ func _compose_orc(ctx: Dictionary) -> void:
 	HouseFactory.place_grounded(placements, "Prop_Chimney",
 		Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.04, 0.0), 0.0)
 	_add_molten_hearth(ctx["root"], Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.08, 0.0),
-		2.2 if capital else 1.4, Color(0.45, 0.96, 0.25))
+		2.4 if (capital or city) else 1.5, Color(0.45, 0.96, 0.25))
 
 	# Totens tribais com lanternas verde-tóxicas em volta do pátio.
-	var totem_count := 6 if capital else 3
+	var totem_count := 6 if (capital or city) else 4
 	for i in totem_count:
 		var a := TAU * float(i) / float(totem_count) + 0.25
 		var tx := cos(a) * (plaza_r + 0.4)
@@ -580,13 +611,16 @@ func _compose_orc(ctx: Dictionary) -> void:
 		_add_crystal_obelisk(ctx["root"], Vector3(tx, tg + 3.6, tz), 1.0,
 			Color(0.48, 1.0, 0.26), Color(0.24, 0.28, 0.18), false)
 
-	var count := 7 if capital else (3 if hamlet else 4)
+	var count := 14 if capital else (11 if city else (6 if hamlet else 8))
 	var huts: Array = []
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		var variant := rng.randi() % 4
+		var variant := rng.randi() % 6
+		var ring_add := 12.0 if ((capital or city) and i % 2 == 1) else 0.0
+		var r_lo := minf(plaza_r + 6.0 + ring_add, radius * 0.72)
+		var r_hi := minf(plaza_r + 14.0 + ring_add, radius * 0.88)
 		var placed_pos: Array = []
-		if _try_place_house(ctx, a, plaza_r + 6.5, radius * 0.78, "rustico", variant, false, true, placed_pos):
+		if _try_place_house(ctx, a, r_lo, r_hi, "rustico", variant, false, true, placed_pos):
 			huts.append({"pos": placed_pos[0], "half": HouseFactory.house_footprint(variant) * 0.5})
 
 	# Passarelas de madeira ligando a borda do pátio até o pé da escada de cada palafita.
@@ -602,13 +636,14 @@ func _compose_orc(ctx: Dictionary) -> void:
 
 	_nature_ring(ctx, ["TwistedTree_1", "TwistedTree_3", "DeadTree_2", "Bush_Common",
 		"Mushroom_Common", "Fern_1", "Plant_7_Big"],
-		24 if capital else 12, plaza_r + 2.0, radius * 0.94, 0.9, 1.6)
+		24 if (capital or city) else 14, plaza_r + 2.0, radius * 0.94, 0.9, 1.6)
 	_add_light(ctx, Color(0.45, 0.90, 0.30), 1.1)
 
 ## Elfos: Elysiania é uma cidade elevada NAS ÁRVORES GIGANTES ao redor da Yggdrasil;
-## vilas e aldeias élficas ficam sob árvores colossais da floresta sagrada.
+## cidades, vilas e aldeias élficas ficam sob árvores colossais da floresta sagrada.
 func _compose_elf(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
 	var radius: float = ctx["radius"]
 	var rng: RandomNumberGenerator = ctx["rng"]
@@ -618,8 +653,8 @@ func _compose_elf(ctx: Dictionary) -> void:
 		_compose_elf_treetop_capital(ctx)
 		return
 
-	var plaza_r := 5.5 if hamlet else 7.0
-	var seg := 20
+	var plaza_r := 11.0 if city else (6.0 if hamlet else 7.5)
+	var seg := 24 if city else 20
 	for i in seg:
 		var a := TAU * float(i) / float(seg)
 		var rx := cos(a) * plaza_r
@@ -627,21 +662,26 @@ func _compose_elf(ctx: Dictionary) -> void:
 		HouseFactory.place_nature(placements, NATURE + "RockPath_Round_Wide.gltf",
 			Vector3(rx, _ground(ctx, rx, rz) + 0.04, rz), -a)
 	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
+	if city:
+		_magic_circle(ctx, plaza_r * 0.55)
 
-	var count := 3 if hamlet else 5
+	var count := 13 if city else (6 if hamlet else 9)
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		_try_place_house(ctx, a, plaza_r + 6.5, radius * 0.78, "elfico", rng.randi() % 6)
+		var ring_add := 11.0 if (city and i % 2 == 1) else 0.0
+		var r_lo := minf(plaza_r + 6.0 + ring_add, radius * 0.72)
+		var r_hi := minf(plaza_r + 13.0 + ring_add, radius * 0.88)
+		_try_place_house(ctx, a, r_lo, r_hi, "elfico", rng.randi() % 8, false, false, [], hamlet and i % 2 == 0)
 
-	# Árvores gigantes colossais em volta das vilas élficas (38 a 54 m).
+	# Árvores gigantes colossais em volta das cidades e vilas élficas (38 a 54 m).
 	var species := ["CommonTree_3", "CommonTree_5", "CommonTree_2"]
-	var target_trees := 4 if hamlet else 6
+	var target_trees := 9 if city else (5 if hamlet else 7)
 	var placed_trees := 0
 	for _attempt in target_trees * 8:
 		if placed_trees >= target_trees:
 			break
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(plaza_r + 5.5, radius * 0.85)
+		var r := rng.randf_range(plaza_r + 6.0, radius * 0.90)
 		var x := cos(a) * r
 		var z := sin(a) * r
 		var s := rng.randf_range(3.8, 5.4)
@@ -657,7 +697,7 @@ func _compose_elf(ctx: Dictionary) -> void:
 		placed_trees += 1
 
 	_nature_ring(ctx, ["Fern_1", "Flower_4_Group", "Bush_Common_Flowers", "Mushroom_Common"],
-		12 if hamlet else 18, plaza_r + 1.5, radius * 0.92, 0.9, 1.5)
+		24 if city else (14 if hamlet else 18), plaza_r + 1.5, radius * 0.92, 0.9, 1.5)
 	_add_light(ctx, Color(0.5, 0.95, 0.8), 1.0)
 
 ## Capital Élfica (Elysiania): plataformas de madeira a +6,5 m abraçando 6 Árvores Anciãs
@@ -784,13 +824,23 @@ func _compose_elf_treetop_capital(ctx: Dictionary) -> void:
 		var end_3 := Vector3(p_end.x, plat_centers[ramp_idx].y, p_end.y)
 		_build_treetop_ramp(ctx, start_3, end_3, elf_glow)
 
-	# 2 Pavilhões térreos acolhedores ao lado da Yggdrasil (longe das rampas 0° e 180°).
-	for g_ang in [PI * 0.5, PI * 1.5]:
-		var gx := cos(g_ang) * 24.5
-		var gz := sin(g_ang) * 24.5
-		if _is_clear(ctx, gx, gz, 5.5):
-			_house(ctx, gx, gz, atan2(-gx, -gz), "elfico", 0)
-			_reserve(ctx, gx, gz, 5.8)
+	# Reserva o eixo norte (0, -24) para a Estátua Colossal do Cristal de Yggdrasil (WorldCapitalsLife).
+	_reserve(ctx, 0.0, -24.0, 7.5)
+	_reserve(ctx, -16.0, 10.0, 6.0)
+	_reserve(ctx, 20.0, 4.0, 6.5)
+
+	# 3 Pavilhões térreos acolhedores ao redor da Yggdrasil (longe da estátua em (0,-24) e das rampas 0°/180°).
+	for g_ang in [PI * 0.5, PI * 0.72, PI * 1.28]:
+		var gx := cos(g_ang) * 25.0
+		var gz := sin(g_ang) * 25.0
+		if _is_clear(ctx, gx, gz, 5.2):
+			_house(ctx, gx, gz, atan2(-gx, -gz), "elfico", 0 if g_ang < PI else 2)
+			_reserve(ctx, gx, gz, 5.5)
+
+	# Anel residencial élfico térreo (8 casas & cabanas acolhedoras sob as copas ao redor de Elysiania!).
+	for i in 8:
+		var ea := TAU * (float(i) + 0.5) / 8.0
+		_try_place_house(ctx, ea, 54.0, radius * 0.84, "elfico", rng.randi() % 6, false, false, [], i % 2 == 0)
 
 	# Anel externo de árvores catedralícias gigantes (52 a 64 m) envolvendo toda Elysiania.
 	for i in 10:
@@ -822,9 +872,10 @@ func _compose_elf_treetop_capital(ctx: Dictionary) -> void:
 ## montanha do mapa), acessada pelo Portão Sul com Grande Forja de magma no centro.
 func _compose_dwarf(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
 	var radius: float = ctx["radius"]
-	var plaza_r := 13.0 if capital else (5.5 if hamlet else 7.0)
+	var plaza_r := 13.0 if capital else (10.5 if city else (6.0 if hamlet else 7.5))
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
 	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
@@ -834,32 +885,38 @@ func _compose_dwarf(ctx: Dictionary) -> void:
 		_compose_dwarf_underground_capital(ctx, plaza_r)
 		return
 
-	# Vilas anãs externas: fortaleza murada (vila principal) ou aldeia aberta na serra.
-	var max_house_r := radius * 0.78
+	# Cidades e vilas anãs externas: fortaleza murada de pedra ou aldeia de chalés na serra.
+	var max_house_r := radius * 0.84
 	var nature_r_lo := plaza_r + 3.0
 	if not hamlet:
 		var wall_r := radius * 0.90
 		var wall_apothem := wall_r * cos(PI / 8.0)
-		HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, [0], "medieval",
+		HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, [0, 4] if city else [0], "anao",
 			ctx["colliders"], 8, _ground_fn(ctx), 2)
-		max_house_r = wall_apothem - 8.0
+		max_house_r = wall_apothem - 7.0
 		nature_r_lo = wall_r + 4.0
 
-	var count := 3 if hamlet else 4
+	if city:
+		_add_molten_hearth(ctx["root"], Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.08, 0.0), 2.2, Color(1.0, 0.56, 0.16))
+
+	var count := 14 if city else (6 if hamlet else 9)
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		_try_place_house(ctx, a, plaza_r + 6.5, max_house_r, "medieval", rng.randi() % 6)
+		var ring_add := 10.0 if (city and i % 2 == 1) else 0.0
+		var r_lo := minf(plaza_r + 6.0 + ring_add, max_house_r - 3.0)
+		var r_hi := minf(plaza_r + 13.0 + ring_add, max_house_r)
+		_try_place_house(ctx, a, r_lo, r_hi, "anao", rng.randi() % 8, false, false, [], hamlet and i % 2 == 1)
 
-	for i in (4 if not hamlet else 2):
+	for i in (6 if city else (4 if not hamlet else 3)):
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(plaza_r + 2.0, maxf(max_house_r - 2.0, plaza_r + 3.0))
 		var x := cos(a) * r
 		var z := sin(a) * r
 		if _is_clear(ctx, x, z, 1.5):
-			_prop(ctx, "Prop_Crate", x, z, a)
+			_prop(ctx, "Prop_Crate" if i % 2 == 0 else "Prop_Wagon", x, z, a)
 
 	_nature_ring(ctx, ["Pine_1", "Pine_3", "Rock_Medium_2", "Rock_Medium_3"],
-		5 if hamlet else 7, nature_r_lo, radius * 1.05, 1.0, 1.7)
+		8 if city else (6 if hamlet else 8), nature_r_lo, radius * 1.05, 1.0, 1.7)
 	_add_light(ctx, Color(1.0, 0.7, 0.3), 1.2)
 
 ## Interior subterrâneo de Eldros (sob a abóbada da montanha construída em WorldLandmarks).
@@ -915,8 +972,17 @@ func _compose_dwarf_underground_capital(ctx: Dictionary, plaza_r: float) -> void
 		# Pula o ângulo exato da Avenida Sul (+Z = PI/2).
 		if absf(sin(a) - 1.0) < 0.14 and absf(cos(a)) < 0.45:
 			continue
-		if _try_place_house(ctx, a, plaza_r + 8.0, 56.0, "medieval", rng.randi() % 6):
+		if _try_place_house(ctx, a, plaza_r + 8.0, 56.0, "anao", rng.randi() % 6):
 			placed_halls += 1
+
+	# Bairro externo de chalés de pedra e oficinas ladeando a aproximação Sul do Portão de Eldros!
+	for side_s in [-1.0, 1.0]:
+		for row_z in [98.0, 112.0, 126.0]:
+			var ox := side_s * 18.0
+			var oz := row_z
+			if _is_clear(ctx, ox, oz, 5.0):
+				_house(ctx, ox, oz, atan2(-side_s, 0.0), "anao", rng.randi() % 5)
+				_reserve(ctx, ox, oz, 5.5)
 
 	# Caixas de minério, forjas auxiliares e cristais dourados da caverna.
 	for i in 8:
@@ -953,9 +1019,10 @@ func _compose_dwarf_underground_capital(ctx: Dictionary, plaza_r: float) -> void
 ## Dracônicos: fortaleza de pedra vulcânica aos pés do Vulcão Ragnar com braseiros de lava.
 func _compose_dragon(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
 	var radius: float = ctx["radius"]
-	var plaza_r := 12.0 if capital else (5.5 if hamlet else 7.0)
+	var plaza_r := 12.0 if capital else (10.0 if city else (5.5 if hamlet else 7.5))
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
 	HouseFactory.build_plaza(placements, Vector3(0.0, 0.0, 0.0), plaza_r, ctx["colliders"], _ground_fn(ctx))
@@ -963,30 +1030,41 @@ func _compose_dragon(ctx: Dictionary) -> void:
 
 	# Braseiro vulcânico central + pilares de obsidiana com magma.
 	_add_molten_hearth(ctx["root"], Vector3(0.0, _ground(ctx, 0.0, 0.0) + 0.08, 0.0),
-		3.2 if capital else 1.8, Color(1.0, 0.36, 0.08))
-	if capital:
+		3.2 if capital else (2.4 if city else 1.8), Color(1.0, 0.36, 0.08))
+	if capital or city:
 		for i in 6:
 			var a := TAU * float(i) / 6.0 + 0.25
 			var ox := cos(a) * (plaza_r + 1.0)
 			var oz := sin(a) * (plaza_r + 1.0)
 			_add_crystal_obelisk(ctx["root"], Vector3(ox, _ground(ctx, ox, oz), oz),
-				4.2, Color(1.0, 0.38, 0.08), Color(0.14, 0.11, 0.11), true)
+				4.2 if capital else 3.4, Color(1.0, 0.38, 0.08), Color(0.14, 0.11, 0.11), true)
 
-	var count := 8 if capital else (3 if hamlet else 4)
+	var max_house_r := radius * 0.85
+	if capital or city:
+		var wall_r := radius * 0.88
+		HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, [0, 4], "draconiano",
+			ctx["colliders"], 8, _ground_fn(ctx), 2)
+		max_house_r = wall_r * cos(PI / 8.0) - 7.0
+
+	var count := 16 if capital else (13 if city else (6 if hamlet else 9))
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		_try_place_house(ctx, a, plaza_r + 6.5, radius * 0.78, "medieval", rng.randi() % 6)
+		var ring_add := 11.0 if ((capital or city) and i % 2 == 1) else 0.0
+		var r_lo := minf(plaza_r + 6.0 + ring_add, max_house_r - 3.0)
+		var r_hi := minf(plaza_r + 14.0 + ring_add, max_house_r)
+		_try_place_house(ctx, a, r_lo, r_hi, "draconiano", rng.randi() % 8, false, false, [], hamlet and i % 2 == 0)
 
 	_nature_ring(ctx, ["DeadTree_1", "DeadTree_3", "Rock_Medium_1", "Rock_Medium_3", "Grass_Wispy_Short"],
-		18 if capital else (6 if hamlet else 9), plaza_r + 2.0, radius * 0.9, 0.8, 1.6)
+		18 if (capital or city) else (7 if hamlet else 10), plaza_r + 2.0, radius * 0.9, 0.8, 1.6)
 	_add_light(ctx, Color(1.0, 0.42, 0.12), 1.6)
 
 ## Sombrios: floresta morta acinzentada e roxa, muralha sombria e obeliscos de fenda violeta.
 func _compose_shadow(ctx: Dictionary) -> void:
 	var capital: bool = ctx["capital"]
+	var city: bool = bool(ctx.get("city", false))
 	var hamlet: bool = bool(ctx.get("hamlet", false))
 	var radius: float = ctx["radius"]
-	var plaza_r := 11.0 if capital else (5.0 if hamlet else 6.0)
+	var plaza_r := 11.0 if capital else (9.5 if city else (5.5 if hamlet else 7.0))
 	var rng: RandomNumberGenerator = ctx["rng"]
 	var placements: Array = ctx["placements"]
 	var seg := 20
@@ -999,30 +1077,33 @@ func _compose_shadow(ctx: Dictionary) -> void:
 	_reserve(ctx, 0.0, 0.0, plaza_r + 1.5)
 
 	# Obeliscos cinza-obsidiana com cristais violetas cintilantes cercando a praça sombria.
-	var obelisk_count := 6 if capital else (2 if hamlet else 4)
+	var obelisk_count := 6 if (capital or city) else (3 if hamlet else 4)
 	for i in obelisk_count:
 		var a := TAU * float(i) / float(obelisk_count) + 0.3
 		var ox := cos(a) * (plaza_r + 0.8)
 		var oz := sin(a) * (plaza_r + 0.8)
 		_add_crystal_obelisk(ctx["root"], Vector3(ox, _ground(ctx, ox, oz), oz),
-			5.2 if capital else 3.4, Color(0.72, 0.34, 1.0), Color(0.24, 0.22, 0.28), true)
-	if capital:
+			5.2 if capital else (4.2 if city else 3.4), Color(0.72, 0.34, 1.0), Color(0.24, 0.22, 0.28), true)
+	if capital or city:
 		_magic_circle(ctx, plaza_r * 0.55)
 
-	var max_house_r := radius * 0.78
-	if capital:
-		var wall_r := radius * 0.85
+	var max_house_r := radius * 0.84
+	if capital or city:
+		var wall_r := radius * 0.86
 		HouseFactory.build_city_wall(placements, Vector3.ZERO, wall_r, [0, 4], "sombrio",
 			ctx["colliders"], 8, _ground_fn(ctx), 2)
-		max_house_r = wall_r * cos(PI / 8.0) - 8.0
+		max_house_r = wall_r * cos(PI / 8.0) - 7.0
 
-	var count := 8 if capital else (3 if hamlet else 4)
+	var count := 16 if capital else (13 if city else (6 if hamlet else 9))
 	for i in count:
 		var a := TAU * float(i) / float(count)
-		_try_place_house(ctx, a, plaza_r + 6.5, max_house_r, "sombrio", rng.randi() % 6)
+		var ring_add := 11.0 if ((capital or city) and i % 2 == 1) else 0.0
+		var r_lo := minf(plaza_r + 6.0 + ring_add, max_house_r - 3.0)
+		var r_hi := minf(plaza_r + 14.0 + ring_add, max_house_r)
+		_try_place_house(ctx, a, r_lo, r_hi, "sombrio", rng.randi() % 8, false, false, [], hamlet and i % 2 == 1)
 
 	_nature_ring(ctx, ["DeadTree_2", "DeadTree_4", "TwistedTree_2", "TwistedTree_5", "Mushroom_Common", "Plant_1"],
-		24 if capital else (8 if hamlet else 12), plaza_r + 2.0, radius * 0.96, 1.0, 1.8)
+		24 if (capital or city) else (9 if hamlet else 12), plaza_r + 2.0, radius * 0.96, 1.0, 1.8)
 	_add_light(ctx, Color(0.66, 0.32, 1.0), 1.6)
 
 # --- Construtores temáticos auxiliares (Elysiania, Eldros, Ragnar, Samodyr) ---
@@ -1330,7 +1411,7 @@ func _build_racial_banners(ctx: Dictionary) -> void:
 		return
 	var root: Node3D = ctx["root"]
 	var raca: StringName = StringName(ctx["raca"])
-	var is_cap: bool = bool(ctx["capital"])
+	var is_cap: bool = bool(ctx["capital"]) or bool(ctx.get("city", false))
 	var rad: float = float(ctx["radius"])
 	var spots: Array[Dictionary] = []
 
@@ -1457,9 +1538,9 @@ func _build_chimney_smoke(ctx: Dictionary) -> void:
 	if spots.is_empty():
 		return
 	var root: Node3D = ctx["root"]
-	var is_cap: bool = bool(ctx["capital"])
+	var is_cap: bool = bool(ctx["capital"]) or bool(ctx.get("city", false))
 	var is_hamlet: bool = bool(ctx.get("hamlet", false))
-	var max_emitters := 4 if is_cap else (1 if is_hamlet else 2)
+	var max_emitters := 5 if bool(ctx["capital"]) else (3 if is_cap else (2 if is_hamlet else 3))
 	var step_idx := maxi(int(floor(float(spots.size()) / float(max_emitters))), 1)
 	var raca: StringName = StringName(ctx["raca"])
 	var smoke_col := Color(0.74, 0.76, 0.80, 0.24)
@@ -1722,7 +1803,7 @@ func _spawn_monsters(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, 
 	if not AssetLoader.exists(path):
 		return
 	var tipo_str := String(def["tipo"])
-	var total := 5 if tipo_str == "capital" else (3 if tipo_str == "vila" else 2)
+	var total := 5 if tipo_str == "capital" else (4 if tipo_str == "cidade" else (3 if tipo_str == "vila" else 2))
 	for i in total:
 		var a := TAU * float(i) / float(total) + rng.randf_range(-0.35, 0.35)
 		# Patrulhas ficam do lado de fora da cidade (1,22× a 1,55× do raio).

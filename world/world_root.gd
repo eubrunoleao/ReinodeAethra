@@ -39,6 +39,7 @@ const WorldExoticMountsScript := preload("res://world/core/world_exotic_mounts.g
 const WorldCompanionsScript := preload("res://world/core/world_companions.gd")
 const WorldCookingScript := preload("res://world/core/world_cooking.gd")
 const WorldPOIScript := preload("res://world/core/world_pois.gd")
+const WildernessHomesteadsScript := preload("res://world/settlements/wilderness_homesteads.gd")
 const WorldEnemiesScript := preload("res://world/core/world_enemies.gd")
 const WorldFaunaScript := preload("res://world/core/world_fauna.gd")
 const PlayerPanelUI := preload("res://world/ui/player_panel.gd")
@@ -55,6 +56,7 @@ var config: WorldConfig
 var world_map: WorldMap
 var chunk_manager: ChunkManager
 var settlement_streamer: SettlementStreamer
+var wilderness_homesteads
 var waterways_builder: WaterwaysBuilder
 var world_horizon
 var world_atmosphere
@@ -169,6 +171,19 @@ func _ready() -> void:
 			"radius": 22.0,
 			"clear_radius": 20.0,
 		})
+	# Clareiras niveladas sob as 72 cabanas/sítios do mundo aberto e 8 estalagens de estrada.
+	for hs in WildernessHomesteadsScript.homesteads():
+		world_map.flat_zones.append({
+			"center": hs["pos"],
+			"radius": 15.0,
+			"clear_radius": 13.0,
+		})
+	for inn in WorldRoadsLifeScript.inns():
+		world_map.flat_zones.append({
+			"center": inn["pos"],
+			"radius": 16.0,
+			"clear_radius": 14.0,
+		})
 	# Clareira nivelada no topo da Ilha Central de Aethra (Santuário da Convergência).
 	world_map.flat_zones.append({
 		"center": Vector2(0.0, -150.0),
@@ -212,17 +227,17 @@ func _build_config() -> void:
 	config.world_seed = 20261213
 	var defs := [
 		_make_biome(&"humano", "Humanos", 10.0, Vector2(-3200, 1400), 1750.0, 26.0, 24.0, 0.08, 0.0,
-			"#5eb838", "#c8a44a", "#786850", "#4da338", "#bfd4e6", "#cfd8e3"),
+			"#489635", "#9d8e42", "#6e6250", "#429636", "#bfd4e6", "#c6d8ea"),
 		_make_biome(&"draconiano", "Dracônicos", 12.0, Vector2(2900, 1900), 1850.0, 48.0, 34.0, 0.65, 0.0,
-			"#281f22", "#522d26", "#f06820", "#5a4234", "#ffb08a", "#c97a58"),
+			"#281f22", "#542d25", "#f06820", "#5a4234", "#ffb08a", "#c97a58"),
 		_make_biome(&"orc", "Orcs", 11.0, Vector2(-3000, -1200), 1750.0, 11.0, 13.0, 0.0, 6.5,
-			"#3c5c26", "#1f3322", "#473b22", "#3a6128", "#8fa372", "#788a64"),
+			"#3a5c24", "#1d3221", "#473b22", "#3a6128", "#8fa372", "#788a64"),
 		_make_biome(&"elfo", "Elfos", 13.0, Vector2(-600, -2200), 1900.0, 62.0, 28.0, 0.25, 0.0,
-			"#2fa85e", "#3d7a58", "#48c9ae", "#2c8c58", "#b2ebd6", "#bce3d6"),
+			"#2a9e58", "#357353", "#48c9ae", "#2c8c58", "#b2ebd6", "#b2e0d2"),
 		_make_biome(&"anao", "Anões", 12.0, Vector2(1900, -2300), 1800.0, 135.0, 42.0, 0.98, 0.0,
-			"#5c6470", "#3d4450", "#7c7365", "#4c634a", "#b8c4d4", "#c0cad8"),
+			"#586270", "#3a4250", "#7c7365", "#4c634a", "#b8c4d4", "#bcc8d8"),
 		_make_biome(&"sombrio", "Sombrios", 12.0, Vector2(3300, -1200), 1800.0, 44.0, 26.0, 0.32, 0.0,
-			"#443e4c", "#2b2533", "#884cc7", "#523d68", "#baa4d6", "#7a668f"),
+			"#40394a", "#282231", "#884cc7", "#523d68", "#baa4d6", "#76628c"),
 	]
 	config.biomes.assign(defs)
 
@@ -251,7 +266,19 @@ func _build_materials() -> void:
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://world/shaders/toon_terrain.gdshader")
 	_terrain_mat.set_shader_parameter("detail_tex", _make_detail_texture())
-	_terrain_mat.set_shader_parameter("detail_strength", 0.50)
+	_terrain_mat.set_shader_parameter("detail_strength", 0.56)
+	_terrain_mat.set_shader_parameter("bump_strength", 0.34)
+	_terrain_mat.set_shader_parameter("bands", 4.0)
+	_terrain_mat.set_shader_parameter("softness", 0.48)
+	var kit_dir := "res://assets/packs/medieval_village/glTF/"
+	if ResourceLoader.exists(kit_dir + "T_RockTrim_BaseColor.png"):
+		_terrain_mat.set_shader_parameter("rock_albedo_tex", load(kit_dir + "T_RockTrim_BaseColor.png"))
+	if ResourceLoader.exists(kit_dir + "T_RockTrim_Normal.png"):
+		_terrain_mat.set_shader_parameter("rock_normal_tex", load(kit_dir + "T_RockTrim_Normal.png"))
+	if ResourceLoader.exists(kit_dir + "T_UnevenBrick_BaseColor.png"):
+		_terrain_mat.set_shader_parameter("road_albedo_tex", load(kit_dir + "T_UnevenBrick_BaseColor.png"))
+	if ResourceLoader.exists(kit_dir + "T_UnevenBrick_Normal.png"):
+		_terrain_mat.set_shader_parameter("road_normal_tex", load(kit_dir + "T_UnevenBrick_Normal.png"))
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://world/shaders/water_stylized.gdshader")
 	# Água do pântano de Oritio: escura, esverdeada e quase parada.
@@ -289,35 +316,54 @@ func _build_environment() -> void:
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.68
+	env.ambient_light_sky_contribution = 0.72
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.04
 	env.tonemap_white = 6.0
 	env.fog_enabled = true
-	env.fog_light_color = Color("#cfd8e3")
-	env.fog_light_energy = 0.7
+	env.fog_light_color = Color("#c8daec")
+	env.fog_light_energy = 0.78
 	env.fog_density = 0.00014
-	env.fog_height = 40.0
-	env.fog_height_density = 0.02
-	env.glow_enabled = false
-	env.glow_intensity = 0.30
-	env.glow_bloom = 0.02
-	env.ssao_enabled = false
-	env.ssao_radius = 1.0
-	env.ssao_intensity = 1.0
-	env.ssao_detail = 0.0
+	env.fog_height = 42.0
+	env.fog_height_density = 0.018
+	env.fog_aerial_perspective = 0.62
+	env.fog_sun_scatter = 0.34
+	env.fog_sky_affect = 0.42
+	env.glow_enabled = true
+	env.glow_normalized = true
+	env.glow_hdr_threshold = 1.05
+	env.glow_hdr_scale = 1.6
+	env.glow_intensity = 0.42
+	env.glow_strength = 0.86
+	env.glow_bloom = 0.08
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+	env.set_glow_level(1, 0.35)
+	env.set_glow_level(2, 0.65)
+	env.set_glow_level(3, 0.55)
+	env.set_glow_level(4, 0.30)
+	env.ssao_enabled = true
+	env.ssao_radius = 1.35
+	env.ssao_intensity = 1.35
+	env.ssao_power = 1.35
+	env.ssao_detail = 0.35
+	env.ssao_light_affect = 0.25
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.12
-	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.10
+	env.adjustment_contrast = 1.06
 	we.environment = env
 	_environment = env
 	add_child(we)
 	_sun = DirectionalLight3D.new()
 	_sun.rotation_degrees = Vector3(-52, 38, 0)
-	_sun.light_color = Color("#fff1d6")
-	_sun.light_energy = 1.40
+	_sun.light_color = Color("#fff0d4")
+	_sun.light_energy = 1.48
 	_sun.shadow_enabled = true
-	_sun.directional_shadow_max_distance = 180.0
+	_sun.shadow_bias = 0.03
+	_sun.shadow_normal_bias = 1.6
+	_sun.directional_shadow_max_distance = 240.0
+	_sun.directional_shadow_fade_start = 0.82
+	_sun.directional_shadow_blend_splits = true
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	add_child(_sun)
 
@@ -556,6 +602,10 @@ func _build_settlements() -> void:
 	settlement_streamer.name = "Assentamentos"
 	add_child(settlement_streamer)
 	settlement_streamer.setup(world_map, camera_rig)
+	wilderness_homesteads = WildernessHomesteadsScript.new()
+	wilderness_homesteads.name = "CabanasMundo"
+	add_child(wilderness_homesteads)
+	wilderness_homesteads.setup(world_map, camera_rig)
 
 func _build_landmarks() -> void:
 	world_landmarks = WorldLandmarksScript.new()

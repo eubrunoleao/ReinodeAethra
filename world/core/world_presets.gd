@@ -221,7 +221,9 @@ static func spawn_house(parent: Node3D, style_id: String, variant: int,
 		var bs := BoxShape3D.new()
 		bs.size = c["size"] as Vector3
 		cs.shape = bs
-		cs.transform = Transform3D(Basis(Vector3.UP, float(c.get("rot_y", 0.0))), c["pos"] as Vector3)
+		var cyaw := float(c.get("rot", c.get("rot_y", 0.0)))
+		var cpitch := float(c.get("pitch", 0.0))
+		cs.transform = Transform3D(Basis.from_euler(Vector3(cpitch, cyaw, 0.0)), c["pos"] as Vector3)
 		sb.add_child(cs)
 	h_root.add_child(sb)
 	return h_root

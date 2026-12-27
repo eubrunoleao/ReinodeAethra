@@ -25,10 +25,10 @@ const DIM := Color(0.62, 0.68, 0.78)
 
 const PRESET_DESCRIPTIONS := {
 	"minimo": "Máximo FPS: sombras simples, sem SSAO/glow e menor alcance.",
-	"baixo": "Equilibrado para GPUs intermediárias: bom visual com uso leve da placa.",
-	"medio": "Mais alcance de visão, mais vegetação e brilho suave.",
-	"alto": "Sombras em 4 divisões, SSAO, MSAA 2× e alcance estendido.",
-	"ultra": "Qualidade máxima com alta resolução interna, MSAA 4× e sombras longas.",
+	"baixo": "Leve para GPUs de entrada: brilho suave e bom desempenho.",
+	"medio": "Recomendado: MSAA 2×, SSAO, brilho suave, sombras nítidas e ótimo FPS.",
+	"alto": "Sombras em 4 divisões, SSAO reforçado, MSAA 2× e alcance estendido.",
+	"ultra": "Qualidade máxima com alta resolução interna, SSIL, MSAA 4× e sombras longas.",
 	"personalizado": "Ajustes individuais fora dos presets.",
 }
 

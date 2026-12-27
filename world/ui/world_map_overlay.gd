@@ -1251,9 +1251,13 @@ func _populate_search_results(query: String) -> void:
 		if nome.to_lower().find(query) == -1:
 			continue
 		var pos: Vector2 = def["pos"]
-		var is_cap := String(def["tipo"]) == "capital"
-		_add_action_row(("★ " if is_cap else "• ") + nome, "Capital" if is_cap else "Vila",
-			Color(1.0, 0.88, 0.36) if is_cap else Color(0.92, 0.88, 0.74),
+		var tipo_s := String(def["tipo"])
+		var is_cap := tipo_s == "capital"
+		var is_city := tipo_s == "cidade"
+		var prefix := "★ " if is_cap else ("◆ " if is_city else "• ")
+		var badge := "Capital" if is_cap else ("Cidade" if is_city else ("Aldeia" if tipo_s == "aldeia" else "Vila"))
+		var col := Color(1.0, 0.88, 0.36) if is_cap else (Color(0.98, 0.84, 0.56) if is_city else Color(0.92, 0.88, 0.74))
+		_add_action_row(prefix + nome, badge, col,
 			_focus_and_mark.bind(pos, nome),
 			_on_fast_travel.bind(pos, nome) if is_cap else Callable(), is_cap)
 		shown += 1
@@ -1641,24 +1645,25 @@ func _add_settlement_markers() -> void:
 		var pos: Vector2 = def["pos"]
 		var tipo: String = String(def["tipo"])
 		var is_cap: bool = tipo == "capital"
+		var is_city: bool = tipo == "cidade"
 		var is_hamlet: bool = tipo == "aldeia"
 		var nome: String = String(def["nome"])
 		var norm := _world_to_norm(pos)
 
 		var btn := Button.new()
-		btn.text = "★" if is_cap else ("◦" if is_hamlet else "•")
-		btn.custom_minimum_size = Vector2(24, 24) if is_cap else (Vector2(14, 14) if is_hamlet else Vector2(18, 18))
+		btn.text = "★" if is_cap else ("◆" if is_city else ("◦" if is_hamlet else "•"))
+		btn.custom_minimum_size = Vector2(24, 24) if is_cap else (Vector2(20, 20) if is_city else (Vector2(14, 14) if is_hamlet else Vector2(18, 18)))
 		btn.size = btn.custom_minimum_size
 		btn.flat = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		var tipo_lbl := "Capital" if is_cap else ("Aldeia" if is_hamlet else "Vilarejo")
+		var tipo_lbl := "Capital" if is_cap else ("Cidade" if is_city else ("Aldeia" if is_hamlet else "Vilarejo"))
 		var action_hint := "\nClique esquerdo: viagem rápida (Waystone)\nBotão direito: marcar destino" \
 			if is_cap else "\nClique: marcar destino no mapa"
 		btn.tooltip_text = "%s (%s)%s" % [nome, tipo_lbl, action_hint]
-		btn.add_theme_font_size_override("font_size", 17 if is_cap else (12 if is_hamlet else 14))
+		btn.add_theme_font_size_override("font_size", 17 if is_cap else (15 if is_city else (12 if is_hamlet else 14)))
 		btn.add_theme_color_override("font_color",
-			Color(1.0, 0.88, 0.34) if is_cap else (Color(0.92, 0.86, 0.68, 0.90) if is_hamlet else Color(0.98, 0.92, 0.74)))
+			Color(1.0, 0.88, 0.34) if is_cap else (Color(1.0, 0.82, 0.50) if is_city else (Color(0.92, 0.86, 0.68, 0.90) if is_hamlet else Color(0.98, 0.92, 0.74))))
 		btn.add_theme_color_override("font_hover_color", Color(0.45, 0.92, 1.0))
 		if is_cap:
 			btn.pressed.connect(_on_fast_travel.bind(pos, nome))
@@ -1668,13 +1673,14 @@ func _add_settlement_markers() -> void:
 
 		var lbl := _make_marker_label(
 			nome,
-			11 if is_cap else 9,
-			Color(1.0, 0.96, 0.84) if is_cap else Color(0.86, 0.88, 0.92, 0.90))
+			11 if is_cap else (10 if is_city else 9),
+			Color(1.0, 0.96, 0.84) if is_cap else (Color(0.98, 0.92, 0.78) if is_city else Color(0.86, 0.88, 0.92, 0.90)))
 		_canvas.add_child(lbl)
 
+		var min_z := 1.0 if (is_cap or is_city) else (1.35 if not is_hamlet else 1.85)
 		var sitem := {
 			"btn": btn, "lbl": lbl, "norm": norm, "world": pos, "name": nome,
-			"category": "settlements", "min_label_zoom": 1.0 if not is_hamlet else 1.75,
+			"category": "settlements", "min_label_zoom": min_z,
 			"always_visible_fog": is_cap,
 		}
 		_marker_items.append(sitem)

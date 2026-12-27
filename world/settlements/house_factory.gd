@@ -17,7 +17,9 @@ const WALL_H := 3.0
 const STYLES := {
 	"medieval": {
 		"wall": "Wall_Plaster_Straight",
+		"wall_alt": "Wall_Plaster_WoodGrid",
 		"window": "Wall_Plaster_Window_Wide_Flat",
+		"window_alt": "Wall_Plaster_Window_Wide_Flat2",
 		"window_pane": "Window_Wide_Flat1",
 		"window_shutter": "WindowShutters_Wide_Flat_Open",
 		"door": "Wall_Plaster_Door_Flat",
@@ -26,22 +28,46 @@ const STYLES := {
 		"corner": "Corner_Exterior_Brick",
 		"floor": "Floor_WoodDark",
 		"roof_type": "tiles",
+		"balcony": "Balcony_Cross_Straight",
+		"chimney": "Prop_Chimney",
+	},
+	"cabana": {
+		"wall": "Wall_Plaster_WoodGrid",
+		"wall_alt": "Wall_UnevenBrick_Straight",
+		"window": "Wall_Plaster_Window_Wide_Flat2",
+		"window_alt": "Wall_Plaster_Window_Wide_Flat",
+		"window_pane": "Window_Wide_Flat1",
+		"window_shutter": "WindowShutters_Wide_Flat_Open",
+		"door": "Wall_Plaster_Door_Flat",
+		"door_frame": "DoorFrame_Flat_WoodDark",
+		"door_leaf": "Door_2_Flat",
+		"corner": "Corner_ExteriorWide_Wood",
+		"floor": "Floor_WoodDark",
+		"roof_type": "wooden",
+		"balcony": "Balcony_Simple_Straight",
+		"chimney": "Prop_Chimney2",
 	},
 	"rustico": {
 		"wall": "Wall_UnevenBrick_Straight",
+		"wall_alt": "Wall_Plaster_WoodGrid",
 		"window": "Wall_UnevenBrick_Window_Wide_Flat",
+		"window_alt": "Wall_UnevenBrick_Window_Wide_Flat",
 		"window_pane": "Window_Wide_Flat1",
 		"window_shutter": "",
 		"door": "Wall_UnevenBrick_Door_Flat",
 		"door_frame": "DoorFrame_Flat_WoodDark",
 		"door_leaf": "Door_2_Flat",
-		"corner": "Corner_Exterior_Wood",
+		"corner": "Corner_ExteriorWide_Wood",
 		"floor": "Floor_WoodDark",
 		"roof_type": "wooden",
+		"balcony": "Balcony_Simple_Straight",
+		"chimney": "Prop_Chimney2",
 	},
 	"elfico": {
 		"wall": "Wall_Plaster_Straight",
+		"wall_alt": "Wall_Plaster_WoodGrid",
 		"window": "Wall_Plaster_Window_Wide_Round",
+		"window_alt": "Wall_Plaster_Window_Thin_Round",
 		"window_pane": "Window_Wide_Round1",
 		"window_shutter": "WindowShutters_Wide_Round_Open",
 		"door": "Wall_Plaster_Door_Round",
@@ -50,10 +76,46 @@ const STYLES := {
 		"corner": "Corner_Exterior_Wood",
 		"floor": "Floor_WoodLight",
 		"roof_type": "wooden",
+		"balcony": "Balcony_Simple_Straight",
+		"chimney": "Prop_Chimney2",
+	},
+	"anao": {
+		"wall": "Wall_UnevenBrick_Straight",
+		"wall_alt": "Wall_UnevenBrick_Straight",
+		"window": "Wall_UnevenBrick_Window_Wide_Round",
+		"window_alt": "Wall_UnevenBrick_Window_Wide_Flat",
+		"window_pane": "Window_Wide_Round1",
+		"window_shutter": "WindowShutters_Wide_Round_Open",
+		"door": "Wall_UnevenBrick_Door_Round",
+		"door_frame": "DoorFrame_Round_Brick",
+		"door_leaf": "Door_4_Round",
+		"corner": "Corner_ExteriorWide_Brick",
+		"floor": "Floor_Brick",
+		"roof_type": "tiles",
+		"balcony": "Balcony_Cross_Straight",
+		"chimney": "Prop_Chimney",
+	},
+	"draconiano": {
+		"wall": "Wall_UnevenBrick_Straight",
+		"wall_alt": "Wall_UnevenBrick_Straight",
+		"window": "Wall_UnevenBrick_Window_Wide_Round",
+		"window_alt": "Wall_UnevenBrick_Window_Thin_Round",
+		"window_pane": "Window_Wide_Round1",
+		"window_shutter": "",
+		"door": "Wall_UnevenBrick_Door_Round",
+		"door_frame": "DoorFrame_Round_Brick",
+		"door_leaf": "Door_8_Round",
+		"corner": "Corner_ExteriorWide_Brick",
+		"floor": "Floor_UnevenBrick",
+		"roof_type": "tiles",
+		"balcony": "Balcony_Cross_Straight",
+		"chimney": "Prop_Chimney",
 	},
 	"sombrio": {
 		"wall": "Wall_UnevenBrick_Straight",
+		"wall_alt": "Wall_UnevenBrick_Straight",
 		"window": "Wall_UnevenBrick_Window_Thin_Round",
+		"window_alt": "Wall_UnevenBrick_Window_Thin_Round",
 		"window_pane": "Window_Thin_Round1",
 		"window_shutter": "WindowShutters_Thin_Round_Open",
 		"door": "Wall_UnevenBrick_Door_Round",
@@ -62,6 +124,8 @@ const STYLES := {
 		"corner": "Corner_ExteriorWide_Brick",
 		"floor": "Floor_UnevenBrick",
 		"roof_type": "tiles",
+		"balcony": "Balcony_Cross_Straight",
+		"chimney": "Prop_Chimney2",
 	},
 }
 
@@ -140,22 +204,37 @@ static func place_nature(out: Array, path: String, pos: Vector3, rot_y: float, s
 	var basis := Basis(Vector3.UP, rot_y).scaled_local(Vector3(s, s, s))
 	out.append({"path": path, "xf": Transform3D(basis, pos)})
 
-## Retorna o lado (em metros) de uma casa para a variante informada.
-static func house_footprint(variant: int) -> float:
-	var n := 2 + (variant % 2)
-	return float(n) * WALL_W
+## Dimensões modulares (nx módulos em X, nz módulos em Z) e andares por variante.
+static func house_dims(variant: int) -> Vector3i:
+	match posmod(variant, 8):
+		0: return Vector3i(2, 2, 1)  # 4×4 m térrea (cabana/casa compacta)
+		1: return Vector3i(3, 3, 1)  # 6×6 m térrea
+		2: return Vector3i(2, 3, 1)  # 4×6 m retangular (chalé / casa comprida)
+		3: return Vector3i(3, 3, 2)  # 6×6 m 2 andares (sobrado com varanda)
+		4: return Vector3i(2, 3, 2)  # 4×6 m 2 andares (sobrado medieval estreito)
+		5: return Vector3i(3, 4, 1)  # 6×8 m térrea (casarão / oficina / celeiro)
+		6: return Vector3i(3, 4, 2)  # 6×8 m 2 andares (mansão / estalagem)
+		_: return Vector3i(2, 2, 2)  # 4×4 m 2 andares (casa-torre)
 
-## Casa modular completa: fundação, pisos, paredes orientadas para fora, janelas
-## com vidro, moldura e folha de porta aberta no vão real, cantos rotacionados,
-## varanda com laje e telhado fechado com empenas.
+## Retorna o lado máximo (em metros) de uma casa para a variante informada.
+static func house_footprint(variant: int) -> float:
+	var dims := house_dims(variant)
+	return float(maxi(dims.x, dims.y)) * WALL_W
+
+## Casa modular completa (quadrada ou retangular 4×4, 4×6, 6×6, 6×8 m): fundação,
+## pisos, paredes com enxaimel (WoodGrid), janelas com vidro e venezianas, porta aberta
+## no vão real, cantos rotacionados, varanda com laje e telhado vedado com empenas.
 static func build_house(out: Array, base: Vector3, rot_y: float, style_id: String, variant: int,
 		colliders: Array = [], ground_fn := Callable(), lift: float = 0.0) -> AABB:
 	var style: Dictionary = STYLES.get(style_id, STYLES["medieval"])
 	var w := WALL_W
 	var h := WALL_H
-	var n := 2 + (variant % 2)            # 2 = 4×4 m, 3 = 6×6 m
-	var half := float(n) * w * 0.5
-	var floors := 2 if n >= 3 and variant % 3 == 0 else 1
+	var dims := house_dims(variant)
+	var nx := dims.x
+	var nz := dims.y
+	var floors := dims.z
+	var half_x := float(nx) * w * 0.5
+	var half_z := float(nz) * w * 0.5
 	var basis := Basis(Vector3.UP, rot_y)
 
 	# Amostra o terreno nos 4 cantos + centro para nunca flutuar nem enterrar o piso.
@@ -167,7 +246,7 @@ static func build_house(out: Array, base: Vector3, rot_y: float, style_id: Strin
 		g_max = g_min
 		for sx in [-1.0, 1.0]:
 			for sz in [-1.0, 1.0]:
-				var cp := base + basis * Vector3(sx * half, 0.0, sz * half)
+				var cp := base + basis * Vector3(sx * half_x, 0.0, sz * half_z)
 				var gy := ground_at(ground_fn, cp.x, cp.z)
 				g_min = minf(g_min, gy)
 				g_max = maxf(g_max, gy)
@@ -179,51 +258,53 @@ static func build_house(out: Array, base: Vector3, rot_y: float, style_id: Strin
 	# Fundação de pedra sob a casa (apenas para casas apoiadas no solo):
 	# sela qualquer desnível residual entre os 4 cantos e transições de LOD.
 	if lift <= 0.01:
-		var skirt_h: float = maxf((house_base.y - g_min) + 0.45, 0.45)
+		var skirt_h: float = maxf((house_base.y - g_min) + 0.48, 0.48)
 		var skirt_sy: float = skirt_h / h
 		var skirt_y: float = -skirt_h + 0.02
 		var inset := 0.02
-		for ix in n:
-			var x := -half + w * (float(ix) + 0.5)
+		for ix in nx:
+			var x := -half_x + w * (float(ix) + 0.5)
 			place_scaled_xyz(out, "Wall_UnevenBrick_Straight",
-				house_base + basis * Vector3(x, skirt_y, half - inset), rot_y, Vector3(1.0, skirt_sy, 1.0))
+				house_base + basis * Vector3(x, skirt_y, half_z - inset), rot_y, Vector3(1.0, skirt_sy, 1.0))
 			place_scaled_xyz(out, "Wall_UnevenBrick_Straight",
-				house_base + basis * Vector3(x, skirt_y, -half + inset), rot_y + PI, Vector3(1.0, skirt_sy, 1.0))
-		for iz in n:
-			var z := -half + w * (float(iz) + 0.5)
+				house_base + basis * Vector3(x, skirt_y, -half_z + inset), rot_y + PI, Vector3(1.0, skirt_sy, 1.0))
+		for iz in nz:
+			var z := -half_z + w * (float(iz) + 0.5)
 			place_scaled_xyz(out, "Wall_UnevenBrick_Straight",
-				house_base + basis * Vector3(half - inset, skirt_y, z), rot_y + PI * 0.5, Vector3(1.0, skirt_sy, 1.0))
+				house_base + basis * Vector3(half_x - inset, skirt_y, z), rot_y + PI * 0.5, Vector3(1.0, skirt_sy, 1.0))
 			place_scaled_xyz(out, "Wall_UnevenBrick_Straight",
-				house_base + basis * Vector3(-half + inset, skirt_y, z), rot_y - PI * 0.5, Vector3(1.0, skirt_sy, 1.0))
+				house_base + basis * Vector3(-half_x + inset, skirt_y, z), rot_y - PI * 0.5, Vector3(1.0, skirt_sy, 1.0))
 
 	# Pisos (térreo e laje intermediária no 2º andar).
 	var floor_piece: String = style["floor"]
-	for ix in n:
-		for iz in n:
-			var fx := -half + w * (float(ix) + 0.5)
-			var fz := -half + w * (float(iz) + 0.5)
+	for ix in nx:
+		for iz in nz:
+			var fx := -half_x + w * (float(ix) + 0.5)
+			var fz := -half_z + w * (float(iz) + 0.5)
 			place(out, floor_piece, house_base + basis * Vector3(fx, 0.02, fz), rot_y)
 			if floors >= 2:
 				place(out, floor_piece, house_base + basis * Vector3(fx, h, fz), rot_y)
 
 	# Andares de parede: +Z local sempre voltado para o exterior da casa.
-	var door_ix := n >> 1
-	var door_cx := -half + w * (float(door_ix) + 0.5)
+	var door_ix := nx >> 1
+	var door_cx := -half_x + w * (float(door_ix) + 0.5)
 	var wall_piece: String = style["wall"]
+	var wall_alt: String = String(style.get("wall_alt", wall_piece))
 	var win_piece: String = style["window"]
 	var win_pane: String = style["window_pane"]
 	var win_shutter: String = String(style.get("window_shutter", ""))
 	var door_wall: String = style["door"]
 	var door_frame: String = style["door_frame"]
 	var corner_piece: String = style["corner"]
-	var has_vines := (style_id == "elfico" or style_id == "sombrio")
+	var has_vines := (style_id == "elfico" or style_id == "sombrio" or style_id == "cabana")
 
 	for f in floors:
 		var y := float(f) * h
-		for ix in n:
-			var x := -half + w * (float(ix) + 0.5)
+		var use_wall := wall_alt if (f >= 1 or (variant % 3 == 2 and wall_alt != wall_piece)) else wall_piece
+		for ix in nx:
+			var x := -half_x + w * (float(ix) + 0.5)
 			# Parede frontal (+Z)
-			var fpos := house_base + basis * Vector3(x, y, half)
+			var fpos := house_base + basis * Vector3(x, y, half_z)
 			if f == 0 and ix == door_ix:
 				place(out, door_wall, fpos, rot_y)
 				place(out, door_frame, fpos, rot_y)
@@ -233,140 +314,179 @@ static func build_house(out: Array, base: Vector3, rot_y: float, style_id: Strin
 				if win_shutter != "":
 					place(out, win_shutter, fpos, rot_y)
 			else:
-				place(out, wall_piece, fpos, rot_y)
+				place(out, use_wall, fpos, rot_y)
 				if has_vines and f == 0 and (ix + variant) % 2 == 1:
 					var vine := "Prop_Vine1" if variant % 2 == 0 else "Prop_Vine2"
-					place(out, vine, house_base + basis * Vector3(x, y + 2.45, half + 0.03), rot_y)
+					place(out, vine, house_base + basis * Vector3(x, y + 2.45, half_z + 0.03), rot_y)
 			# Parede traseira (-Z)
-			var bpos := house_base + basis * Vector3(x, y, -half)
+			var bpos := house_base + basis * Vector3(x, y, -half_z)
 			if (ix + variant + f + 1) % 3 == 0:
 				place(out, win_piece, bpos, rot_y + PI)
 				place(out, win_pane, bpos, rot_y + PI)
 			else:
-				place(out, wall_piece, bpos, rot_y + PI)
+				place(out, use_wall, bpos, rot_y + PI)
 
-		for iz in n:
-			var z := -half + w * (float(iz) + 0.5)
+		for iz in nz:
+			var z := -half_z + w * (float(iz) + 0.5)
 			# Parede direita (+X): +PI/2 aponta +Z local para +X (exterior)
-			var rpos := house_base + basis * Vector3(half, y, z)
+			var rpos := house_base + basis * Vector3(half_x, y, z)
 			if (iz + variant + f) % 3 == 0:
 				place(out, win_piece, rpos, rot_y + PI * 0.5)
 				place(out, win_pane, rpos, rot_y + PI * 0.5)
+				if win_shutter != "" and f == 0:
+					place(out, win_shutter, rpos, rot_y + PI * 0.5)
 			else:
-				place(out, wall_piece, rpos, rot_y + PI * 0.5)
+				place(out, use_wall, rpos, rot_y + PI * 0.5)
+				if has_vines and f == 0 and iz == 0:
+					place(out, "Prop_Vine4", house_base + basis * Vector3(half_x + 0.03, y + 2.2, z), rot_y + PI * 0.5)
 			# Parede esquerda (-X): -PI/2 aponta +Z local para -X (exterior)
-			var lpos := house_base + basis * Vector3(-half, y, z)
+			var lpos := house_base + basis * Vector3(-half_x, y, z)
 			if (iz + variant + f + 1) % 3 == 0:
 				place(out, win_piece, lpos, rot_y - PI * 0.5)
 				place(out, win_pane, lpos, rot_y - PI * 0.5)
 			else:
-				place(out, wall_piece, lpos, rot_y - PI * 0.5)
+				place(out, use_wall, lpos, rot_y - PI * 0.5)
 
 		# 4 cantos exteriores rotacionados individualmente para abraçar cada quina.
-		place(out, corner_piece, house_base + basis * Vector3(-half, y, half), rot_y)
-		place(out, corner_piece, house_base + basis * Vector3(half, y, half), rot_y + PI * 0.5)
-		place(out, corner_piece, house_base + basis * Vector3(half, y, -half), rot_y + PI)
-		place(out, corner_piece, house_base + basis * Vector3(-half, y, -half), rot_y - PI * 0.5)
+		place(out, corner_piece, house_base + basis * Vector3(-half_x, y, half_z), rot_y)
+		place(out, corner_piece, house_base + basis * Vector3(half_x, y, half_z), rot_y + PI * 0.5)
+		place(out, corner_piece, house_base + basis * Vector3(half_x, y, -half_z), rot_y + PI)
+		place(out, corner_piece, house_base + basis * Vector3(-half_x, y, -half_z), rot_y - PI * 0.5)
 
 	# Folha da porta alinhada na dobradiça do vão real (door_cx) e aberta para dentro.
 	var door_leaf: String = style["door_leaf"]
-	place(out, door_leaf, house_base + basis * Vector3(door_cx - 0.54, 0.0, half - 0.14), rot_y + 1.50)
+	place(out, door_leaf, house_base + basis * Vector3(door_cx - 0.54, 0.0, half_z - 0.14), rot_y + 1.50)
 
 	# Colisão fiel às paredes: o vão da porta em door_cx é realmente passável.
 	var wall_t := 0.45
-	var wall_off := half - 0.10
+	var wall_off_x := half_x - 0.10
+	var wall_off_z := half_z - 0.10
 	if lift > 0.01:
 		colliders.append({
 			"tipo": "box",
 			"pos": house_base + basis * Vector3(0.0, -0.05, 0.0),
-			"size": Vector3(float(n) * w, 0.12, float(n) * w),
+			"size": Vector3(float(nx) * w, 0.12, float(nz) * w),
 			"rot": rot_y,
 		})
 	for f in floors:
 		var cy := float(f) * h + h * 0.5
 		colliders.append({
-			"tipo": "box", "pos": house_base + basis * Vector3(0.0, cy, -wall_off),
-			"size": Vector3(float(n) * w, h, wall_t), "rot": rot_y,
+			"tipo": "box", "pos": house_base + basis * Vector3(0.0, cy, -wall_off_z),
+			"size": Vector3(float(nx) * w, h, wall_t), "rot": rot_y,
 		})
 		for sx in [-1.0, 1.0]:
 			colliders.append({
-				"tipo": "box", "pos": house_base + basis * Vector3(sx * wall_off, cy, 0.0),
-				"size": Vector3(float(n) * w, h, wall_t), "rot": rot_y + PI * 0.5,
+				"tipo": "box", "pos": house_base + basis * Vector3(sx * wall_off_x, cy, 0.0),
+				"size": Vector3(float(nz) * w, h, wall_t), "rot": rot_y + PI * 0.5,
 			})
 		if f == 0:
-			var left_len := (door_cx - w * 0.5) + half
+			var left_len := (door_cx - w * 0.5) + half_x
 			if left_len > 0.05:
 				colliders.append({
 					"tipo": "box",
-					"pos": house_base + basis * Vector3((-half + door_cx - w * 0.5) * 0.5, cy, wall_off),
+					"pos": house_base + basis * Vector3((-half_x + door_cx - w * 0.5) * 0.5, cy, wall_off_z),
 					"size": Vector3(left_len, h, wall_t), "rot": rot_y,
 				})
 			var right_start := door_cx + w * 0.5
-			var right_len := half - right_start
+			var right_len := half_x - right_start
 			if right_len > 0.05:
 				colliders.append({
 					"tipo": "box",
-					"pos": house_base + basis * Vector3((right_start + half) * 0.5, cy, wall_off),
+					"pos": house_base + basis * Vector3((right_start + half_x) * 0.5, cy, wall_off_z),
 					"size": Vector3(right_len, h, wall_t), "rot": rot_y,
 				})
 		else:
 			colliders.append({
-				"tipo": "box", "pos": house_base + basis * Vector3(0.0, cy, wall_off),
-				"size": Vector3(float(n) * w, h, wall_t), "rot": rot_y,
+				"tipo": "box", "pos": house_base + basis * Vector3(0.0, cy, wall_off_z),
+				"size": Vector3(float(nx) * w, h, wall_t), "rot": rot_y,
 			})
 
 	# Telhado assentado exatamente no topo das paredes (y = floors * 3.0) + empenas.
 	var roof_y := float(floors) * h
-	var roof_height := _build_roof(out, house_base, basis, rot_y, n, half, roof_y, String(style["roof_type"]))
+	var chimney_piece: String = String(style.get("chimney", "Prop_Chimney"))
+	var roof_height := _build_roof(out, house_base, basis, rot_y, nx, nz, half_x, half_z, roof_y, String(style["roof_type"]), chimney_piece)
 
 	# Varanda no 2º andar com laje de apoio + guarda-corpo frontal e laterais.
 	if floors >= 2 and variant % 2 == 0:
-		place(out, "Floor_WoodDark_Half3", house_base + basis * Vector3(0.0, h, half), rot_y + PI)
-		place(out, "Balcony_Simple_Straight", house_base + basis * Vector3(0.0, h, half), rot_y)
+		var balc: String = String(style.get("balcony", "Balcony_Simple_Straight"))
+		place(out, "Floor_WoodDark_Half3", house_base + basis * Vector3(0.0, h, half_z), rot_y + PI)
+		place(out, balc, house_base + basis * Vector3(0.0, h, half_z), rot_y)
 		place_scaled_xyz(out, "Balcony_Simple_Straight",
-			house_base + basis * Vector3(0.0, h, half + 0.5), rot_y + PI * 0.5, Vector3(0.5, 1.0, 1.0))
+			house_base + basis * Vector3(0.0, h, half_z + 0.5), rot_y + PI * 0.5, Vector3(0.5, 1.0, 1.0))
 		place_scaled_xyz(out, "Balcony_Simple_Straight",
-			house_base + basis * Vector3(0.0, h, half + 0.5), rot_y - PI * 0.5, Vector3(0.5, 1.0, 1.0))
+			house_base + basis * Vector3(0.0, h, half_z + 0.5), rot_y - PI * 0.5, Vector3(0.5, 1.0, 1.0))
 
 	var total_h := roof_y + roof_height
-	return AABB(house_base - basis * Vector3(half, 0.0, half), Vector3(float(n) * w, total_h, float(n) * w))
+	return AABB(house_base - basis * Vector3(half_x, 0.0, half_z), Vector3(float(nx) * w, total_h, float(nz) * w))
+
+## Cabana rústica acolhedora (4×4 ou 4×6 m) com varandinha/degrau frontal, caixote e cerca opcional.
+static func build_cabin(out: Array, base: Vector3, rot_y: float, style_id: String, variant: int,
+		colliders: Array = [], ground_fn := Callable(), with_porch: bool = true) -> AABB:
+	var cabin_var := 0 if (variant % 2 == 0) else 2 # 4×4 m ou 4×6 m térrea
+	var box := build_house(out, base, rot_y, style_id, cabin_var, colliders, ground_fn, 0.0)
+	var dims := house_dims(cabin_var)
+	var half_x := float(dims.x) * WALL_W * 0.5
+	var half_z := float(dims.y) * WALL_W * 0.5
+	var basis := Basis(Vector3.UP, rot_y)
+	if with_porch:
+		# Patamar de madeira na porta + caixote lateral para silhueta acolhedora de cabana.
+		for sx in [-1.0, 1.0]:
+			var fp := base + basis * Vector3(sx, 0.0, half_z + 1.0)
+			var gy := ground_at(ground_fn, fp.x, fp.z) if ground_fn.is_valid() else base.y
+			place(out, "Floor_WoodDark", Vector3(fp.x, gy + 0.04, fp.z), rot_y)
+		var cp := base + basis * Vector3(-half_x + 0.65, 0.0, half_z + 1.25)
+		var cgy := ground_at(ground_fn, cp.x, cp.z) if ground_fn.is_valid() else base.y
+		place_grounded(out, "Prop_Crate", Vector3(cp.x, cgy + 0.04, cp.z), rot_y + 0.25)
+		colliders.append({
+			"tipo": "box",
+			"pos": Vector3(cp.x, cgy + 0.55, cp.z),
+			"size": Vector3(1.1, 1.1, 1.1),
+			"rot": rot_y + 0.25,
+		})
+	return box
 
 static func _build_roof(out: Array, house_base: Vector3, basis: Basis, rot_y: float,
-		n: int, half: float, roof_y: float, roof_type: String) -> float:
+		nx: int, nz: int, half_x: float, half_z: float, roof_y: float,
+		roof_type: String, chimney_piece: String = "Prop_Chimney") -> float:
 	if roof_type == "wooden":
-		# Telhado modular de madeira em 4 águas com cumeeira plana (100% vedado).
-		var inner := n - 1
-		var edge := half - 1.0
-		for ix in inner:
-			for iz in inner:
-				var mx := -float(inner - 1) + float(ix) * 2.0
-				var mz := -float(inner - 1) + float(iz) * 2.0
+		# Telhado modular de madeira em 4 águas com cumeeira plana (suporta qualquer nx × nz!).
+		var inner_x := nx - 1
+		var inner_z := nz - 1
+		var edge_x := half_x - 1.0
+		var edge_z := half_z - 1.0
+		for ix in inner_x:
+			for iz in inner_z:
+				var mx := -float(inner_x - 1) + float(ix) * 2.0
+				var mz := -float(inner_z - 1) + float(iz) * 2.0
 				place(out, "Roof_Wooden_2x1_Middle", house_base + basis * Vector3(mx, roof_y, mz), rot_y)
-		for k in inner:
-			var off := -float(inner - 1) + float(k) * 2.0
-			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(off, roof_y, edge), rot_y)
-			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(off, roof_y, -edge), rot_y + PI)
-			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(edge, roof_y, off), rot_y + PI * 0.5)
-			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(-edge, roof_y, off), rot_y - PI * 0.5)
-		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(edge, roof_y, -edge), rot_y)
-		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(-edge, roof_y, -edge), rot_y + PI * 0.5)
-		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(-edge, roof_y, edge), rot_y + PI)
-		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(edge, roof_y, edge), rot_y - PI * 0.5)
-		# Chaminé ancorada dentro do telhado de madeira.
-		place(out, "Prop_Chimney", house_base + basis * Vector3(half * 0.35, roof_y - 0.4, -0.3), rot_y)
+		for kx in inner_x:
+			var ox := -float(inner_x - 1) + float(kx) * 2.0
+			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(ox, roof_y, edge_z), rot_y)
+			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(ox, roof_y, -edge_z), rot_y + PI)
+		for kz in inner_z:
+			var oz := -float(inner_z - 1) + float(kz) * 2.0
+			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(edge_x, roof_y, oz), rot_y + PI * 0.5)
+			place(out, "Roof_Wooden_2x1_Center", house_base + basis * Vector3(-edge_x, roof_y, oz), rot_y - PI * 0.5)
+		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(edge_x, roof_y, -edge_z), rot_y)
+		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(-edge_x, roof_y, -edge_z), rot_y + PI * 0.5)
+		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(-edge_x, roof_y, edge_z), rot_y + PI)
+		place(out, "Roof_Wooden_2x1_Corner", house_base + basis * Vector3(edge_x, roof_y, edge_z), rot_y - PI * 0.5)
+		place(out, chimney_piece, house_base + basis * Vector3(half_x * 0.35, roof_y - 0.4, -0.3), rot_y)
 		return 1.25
-	# Telhado de telhas coloniais 4×4 ou 6×6 + empenas triangulares frente/fundo.
-	if n <= 2:
-		place(out, "Roof_RoundTiles_4x4", house_base + basis * Vector3(0.0, roof_y, 0.0), rot_y)
-		place(out, "Roof_Front_Brick4", house_base + basis * Vector3(0.0, roof_y, half), rot_y)
-		place(out, "Roof_Front_Brick4", house_base + basis * Vector3(0.0, roof_y, -half), rot_y + PI)
-		place(out, "Prop_Chimney", house_base + basis * Vector3(half * 0.45, roof_y + 0.5, -0.3), rot_y)
+	# Telhado de telhas coloniais 4×4, 4×6, 6×6 ou 6×8 + empenas triangulares frente/fundo.
+	if nx <= 2:
+		var tile_piece := "Roof_RoundTiles_4x6" if nz >= 3 else "Roof_RoundTiles_4x4"
+		place(out, tile_piece, house_base + basis * Vector3(0.0, roof_y, 0.0), rot_y)
+		place(out, "Roof_Front_Brick4", house_base + basis * Vector3(0.0, roof_y, half_z), rot_y)
+		place(out, "Roof_Front_Brick4", house_base + basis * Vector3(0.0, roof_y, -half_z), rot_y + PI)
+		place(out, chimney_piece, house_base + basis * Vector3(half_x * 0.45, roof_y + 0.5, -0.3), rot_y)
 		return 3.75
-	place(out, "Roof_RoundTiles_6x6", house_base + basis * Vector3(0.0, roof_y, 0.0), rot_y)
-	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, half), rot_y)
-	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, -half), rot_y + PI)
+	var wide_piece := "Roof_RoundTiles_6x8" if nz >= 4 else "Roof_RoundTiles_6x6"
+	place(out, wide_piece, house_base + basis * Vector3(0.0, roof_y, 0.0), rot_y)
+	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, half_z), rot_y)
+	place(out, "Roof_Front_Brick6", house_base + basis * Vector3(0.0, roof_y, -half_z), rot_y + PI)
 	place(out, "Roof_Dormer_RoundTile", house_base + basis * Vector3(1.15, roof_y + 0.55, 0.0), rot_y)
-	place(out, "Prop_Chimney", house_base + basis * Vector3(half * 0.45, roof_y + 1.4, -0.3), rot_y)
+	place(out, chimney_piece, house_base + basis * Vector3(half_x * 0.45, roof_y + 1.4, -0.3), rot_y)
 	return 4.90
 
 ## Praça central com piso de tijolos assentado no terreno e pavilhão aberto de

@@ -240,9 +240,7 @@ func _build_central_lake_island() -> void:
 	root.position = Vector3(center.x, gy, center.y)
 	add_child(root)
 
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#8f959e")
-	stone_mat.roughness = 0.85
+	var stone_mat := WorldPBR.make("stone", Color("#b2b8c2"), 0.84, 0.04, 0.24)
 
 	var crystal_mat := StandardMaterial3D.new()
 	crystal_mat.albedo_color = Color(0.55, 0.94, 1.0)
@@ -474,9 +472,7 @@ func _build_draconic_volcano_features() -> void:
 	root.add_child(lava_mi)
 
 	# 2. 14 Espirais de obsidiana dentadas ao redor da borda da cratera.
-	var obs_mat := StandardMaterial3D.new()
-	obs_mat.albedo_color = Color("#1b1518")
-	obs_mat.roughness = 0.85
+	var obs_mat := WorldPBR.make("stone", Color("#2a2228"), 0.86, 0.08, 0.14)
 	var spire_mesh := CylinderMesh.new()
 	spire_mesh.top_radius = 2.0
 	spire_mesh.bottom_radius = 13.0
@@ -695,7 +691,34 @@ func _build_fire_wyverns(center: Vector3) -> void:
 			"scale": 1.35 + float(i % 2) * 0.45,
 		})
 
-## Yggdrasil: Árvore-Mundo colossal (~102 m de altura) no coração do Reino dos Elfos.
+## Constrói um tronco/cone convexo (frustum) com precisão exata para Jolt Physics.
+static func _make_frustum_shape(r_bottom: float, r_top: float, height: float, sides: int = 16) -> ConvexPolygonShape3D:
+	var pts := PackedVector3Array()
+	pts.resize(sides * 2)
+	var half_h := height * 0.5
+	for i in sides:
+		var a := TAU * float(i) / float(sides)
+		var ca := cos(a)
+		var sa := sin(a)
+		pts[i] = Vector3(ca * r_bottom, -half_h, sa * r_bottom)
+		pts[sides + i] = Vector3(ca * r_top, half_h, sa * r_top)
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	return sh
+
+## Base ortonormal destra com +Y alinhado ao vetor de segmento `up_dir`.
+static func _segment_basis(up_dir: Vector3, ref_side: Vector3) -> Basis:
+	var y_axis := up_dir.normalized()
+	var x_axis := ref_side.normalized()
+	if absf(x_axis.dot(y_axis)) > 0.98:
+		x_axis = Vector3.RIGHT if absf(y_axis.x) < 0.9 else Vector3.FORWARD
+	var z_axis := x_axis.cross(y_axis).normalized()
+	x_axis = y_axis.cross(z_axis).normalized()
+	return Basis(x_axis, y_axis, z_axis)
+
+## Yggdrasil: Árvore-Mundo colossal (~104 m de altura) no coração do Reino dos Elfos.
+## Colisão física fiel ao tronco afilado (frustum convexo até 58 m), colar basal e
+## todas as 8 raízes colossais ancoradas no solo, impedindo o jogador de atravessá-la.
 func _build_yggdrasil() -> void:
 	var pos2 := Vector2(-700.0, -2100.0)
 	var gy := world_map.get_height(pos2.x, pos2.y)
@@ -704,24 +727,32 @@ func _build_yggdrasil() -> void:
 	root.position = Vector3(pos2.x, gy, pos2.y)
 	add_child(root)
 
-	var bark_mat := StandardMaterial3D.new()
-	bark_mat.albedo_color = Color("#5a412d")
-	bark_mat.roughness = 0.95
-	bark_mat.metallic_specular = 0.05
+	var bark_mat := WorldPBR.make("bark", Color("#9c7b5c"), 0.92, 0.0, 0.16)
+	bark_mat.metallic_specular = 0.08
+	var root_bark_mat := WorldPBR.make("bark", Color("#87684c"), 0.94, 0.0, 0.22)
+	root_bark_mat.metallic_specular = 0.06
 
 	var rune_mat := StandardMaterial3D.new()
 	rune_mat.albedo_color = Color(0.45, 0.98, 0.84)
 	rune_mat.emission_enabled = true
 	rune_mat.emission = Color(0.36, 0.96, 0.78)
-	rune_mat.emission_energy_multiplier = 2.0
-	rune_mat.roughness = 0.3
+	rune_mat.emission_energy_multiplier = 2.4
+	rune_mat.roughness = 0.28
 
-	# Tronco monumental (60 m de altura, base 6,2 m de raio).
+	# Corpo estático único com colisão sólida em camada WORLD (1) para tronco, colar, raízes e galhos.
+	var body := StaticBody3D.new()
+	body.name = "ColisaoYggdrasil"
+	body.collision_layer = CombatLayers.WORLD
+	body.collision_mask = 0
+	root.add_child(body)
+
+	# 1. Tronco monumental (60 m de altura: y = -2..+58 m, raio 6,2 m na base -> 3,5 m no topo).
 	var trunk_mesh := CylinderMesh.new()
 	trunk_mesh.bottom_radius = 6.2
 	trunk_mesh.top_radius = 3.5
 	trunk_mesh.height = 60.0
-	trunk_mesh.radial_segments = 12
+	trunk_mesh.radial_segments = 24
+	trunk_mesh.rings = 8
 	var trunk_mi := MeshInstance3D.new()
 	trunk_mi.name = "TroncoYggdrasil"
 	trunk_mi.mesh = trunk_mesh
@@ -730,33 +761,100 @@ func _build_yggdrasil() -> void:
 	trunk_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	root.add_child(trunk_mi)
 
-	# 8 Raízes colossais em ângulos 22,5° + k*45° (deixando Waystone em 45° e rampas em 0°/180° livres!).
+	var trunk_col := CollisionShape3D.new()
+	trunk_col.name = "ColisaoTronco"
+	trunk_col.shape = _make_frustum_shape(6.24, 3.56, 60.0, 16)
+	trunk_col.position.y = 28.0
+	body.add_child(trunk_col)
+
+	# 1b. Base alargada (sapopema) integrando o tronco ao solo (y = -1,6..+4,8 m, raio 7,0 -> 5,95 m).
+	var collar_mesh := CylinderMesh.new()
+	collar_mesh.bottom_radius = 7.0
+	collar_mesh.top_radius = 5.95
+	collar_mesh.height = 6.4
+	collar_mesh.radial_segments = 24
+	var collar_mi := MeshInstance3D.new()
+	collar_mi.name = "BaseTroncoYggdrasil"
+	collar_mi.mesh = collar_mesh
+	collar_mi.material_override = root_bark_mat
+	collar_mi.position.y = 1.6
+	collar_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	root.add_child(collar_mi)
+
+	var collar_col := CollisionShape3D.new()
+	collar_col.name = "ColisaoBaseTronco"
+	collar_col.shape = _make_frustum_shape(7.04, 5.98, 6.4, 16)
+	collar_col.position.y = 1.6
+	body.add_child(collar_col)
+
+	# 2. 8 Raízes-sapopemas colossais descendo do tronco até o chão em 22,5° + k*45°
+	#    (deixando Waystone em 45° e rampas em 0°/180° livres), TODAS com colisão exata!
+	var root_seg_len := Vector2(12.6 - 4.5, 8.2 - (-1.2)).length()
 	var root_mesh := CylinderMesh.new()
-	root_mesh.bottom_radius = 2.4
-	root_mesh.top_radius = 0.9
-	root_mesh.height = 15.5
-	root_mesh.radial_segments = 8
+	root_mesh.bottom_radius = 1.15
+	root_mesh.top_radius = 2.35
+	root_mesh.height = root_seg_len
+	root_mesh.radial_segments = 12
+	var root_col_shape := _make_frustum_shape(1.18, 2.38, root_seg_len, 10)
+
+	var foot_seg_len := Vector2(14.3 - 10.6, 0.85 - (-0.85)).length()
+	var foot_mesh := CylinderMesh.new()
+	foot_mesh.bottom_radius = 0.58
+	foot_mesh.top_radius = 1.25
+	foot_mesh.height = foot_seg_len
+	foot_mesh.radial_segments = 10
+	var foot_col_shape := _make_frustum_shape(0.60, 1.28, foot_seg_len, 8)
+
 	for k in 8:
 		var a := PI * 0.125 + TAU * float(k) / 8.0
+		var rdir := Vector3(cos(a), 0.0, sin(a))
+		var side := Vector3(-rdir.z, 0.0, rdir.x)
+
+		# Segmento principal: emerge grosso do tronco (y = +8,2 m, r = 4,5 m) e mergulha no solo (y = -1,2 m, r = 12,6 m).
+		var p_top := rdir * 4.5 + Vector3(0.0, 8.2, 0.0)
+		var p_bot := rdir * 12.6 + Vector3(0.0, -1.2, 0.0)
+		var r_basis := _segment_basis(p_top - p_bot, side)
+		var r_mid := (p_top + p_bot) * 0.5
+
 		var rmi := MeshInstance3D.new()
 		rmi.mesh = root_mesh
-		rmi.material_override = bark_mat
-		var rdir := Vector3(cos(a), 0.0, sin(a))
-		rmi.position = rdir * 7.6 + Vector3(0.0, 4.2, 0.0)
-		var yaw := atan2(rdir.x, rdir.z)
-		rmi.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.88)
-		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rmi.material_override = root_bark_mat
+		rmi.transform = Transform3D(r_basis, r_mid)
 		rmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		root.add_child(rmi)
 
-	# 3 Anéis rúnicos turquesa-dourados abraçando o tronco sagrado.
+		var rcol := CollisionShape3D.new()
+		rcol.shape = root_col_shape
+		rcol.transform = Transform3D(r_basis, r_mid)
+		body.add_child(rcol)
+
+		# Ponta rasteira da raiz agarrando o chão (r = 10,6 -> 14,3 m) com colisão alinhada.
+		var f_top := rdir * 10.6 + Vector3(0.0, 0.85, 0.0)
+		var f_bot := rdir * 14.3 + Vector3(0.0, -0.85, 0.0)
+		var f_basis := _segment_basis(f_top - f_bot, side)
+		var f_mid := (f_top + f_bot) * 0.5
+
+		var fmi := MeshInstance3D.new()
+		fmi.mesh = foot_mesh
+		fmi.material_override = root_bark_mat
+		fmi.transform = Transform3D(f_basis, f_mid)
+		fmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		root.add_child(fmi)
+
+		var fcol := CollisionShape3D.new()
+		fcol.shape = foot_col_shape
+		fcol.transform = Transform3D(f_basis, f_mid)
+		body.add_child(fcol)
+
+	# 3. 3 Anéis rúnicos turquesa-dourados abraçando o tronco sagrado + aura luminosa no santuário.
 	for ring_info in [[10.0, 5.75], [26.0, 4.95], [42.0, 4.20]]:
 		var torus := TorusMesh.new()
 		var r_base: float = float(ring_info[1])
 		torus.inner_radius = r_base - 0.18
-		torus.outer_radius = r_base + 0.34
-		torus.rings = 16
-		torus.ring_segments = 8
+		torus.outer_radius = r_base + 0.36
+		torus.rings = 24
+		torus.ring_segments = 10
 		var tmi := MeshInstance3D.new()
 		tmi.mesh = torus
 		tmi.material_override = rune_mat
@@ -765,57 +863,77 @@ func _build_yggdrasil() -> void:
 		tmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		root.add_child(tmi)
 
-	# 8 Galhos monumentais sustentando a copa aérea.
+	var sacred_light := OmniLight3D.new()
+	sacred_light.light_color = Color(0.42, 0.98, 0.80)
+	sacred_light.light_energy = 2.6
+	sacred_light.omni_range = 38.0
+	sacred_light.shadow_enabled = false
+	sacred_light.distance_fade_enabled = true
+	sacred_light.distance_fade_begin = 120.0
+	sacred_light.distance_fade_length = 40.0
+	sacred_light.position = Vector3(0.0, 11.0, 0.0)
+	sacred_light.set_meta("base_energy", 2.8)
+	sacred_light.set_meta("day_ratio", 0.35)
+	sacred_light.add_to_group("night_light")
+	root.add_child(sacred_light)
+
+	# 4. 8 Galhos monumentais sustentando a copa aérea (com colisão para montarias voadoras).
 	var bough_mesh := CylinderMesh.new()
 	bough_mesh.bottom_radius = 2.0
 	bough_mesh.top_radius = 0.85
 	bough_mesh.height = 30.0
-	bough_mesh.radial_segments = 8
+	bough_mesh.radial_segments = 12
+	var bough_col_shape := _make_frustum_shape(1.95, 0.88, 29.0, 8)
 	for k in 8:
 		var a := TAU * float(k) / 8.0 + 0.2
+		var bdir := Vector3(cos(a), 0.0, sin(a))
+		var yaw := atan2(bdir.x, bdir.z)
+		var b_xf := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.72), bdir * 13.5 + Vector3(0.0, 58.0, 0.0))
 		var bmi := MeshInstance3D.new()
 		bmi.mesh = bough_mesh
 		bmi.material_override = bark_mat
-		var bdir := Vector3(cos(a), 0.0, sin(a))
-		bmi.position = bdir * 13.5 + Vector3(0.0, 58.0, 0.0)
-		var yaw := atan2(bdir.x, bdir.z)
-		bmi.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, 0.72)
+		bmi.transform = b_xf
 		bmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		root.add_child(bmi)
 
-	# Copa colossal esmeralda/jade (~68 m de largura, alcançando ~102 m de altura; zero emissão noturna!).
-	var leaf_colors := [Color("#1e7a52"), Color("#2c9665"), Color("#1b6948"), Color("#39ab74")]
+		var bcol := CollisionShape3D.new()
+		bcol.shape = bough_col_shape
+		bcol.transform = b_xf
+		body.add_child(bcol)
+
+	# 5. Copa colossal esmeralda/jade com textura de folhagem estilizada (~72 m de largura, ~104 m de altura).
+	var leaf_colors := [Color("#248a5c"), Color("#34aa72"), Color("#1c734e"), Color("#48c284")]
 	var leaf_mats: Array[StandardMaterial3D] = []
 	for col in leaf_colors:
-		var lm := StandardMaterial3D.new()
-		lm.albedo_color = col
-		lm.roughness = 0.94
-		lm.metallic_specular = 0.04
+		var lm := WorldPBR.make("leaves", col, 0.90, 0.0, 0.14)
+		lm.metallic_specular = 0.06
 		leaf_mats.append(lm)
 
 	var crowns := [
-		[Vector3(0.0, 84.0, 0.0), 22.0, 0.72, 1],
-		[Vector3(0.0, 94.0, 0.0), 15.0, 0.65, 3],
-		[Vector3(24.0, 68.0, 0.0), 17.0, 0.68, 0],
-		[Vector3(-24.0, 68.0, 0.0), 17.0, 0.68, 2],
-		[Vector3(0.0, 69.0, 24.0), 17.0, 0.68, 1],
-		[Vector3(0.0, 69.0, -24.0), 17.0, 0.68, 0],
-		[Vector3(18.0, 74.0, 18.0), 16.0, 0.70, 3],
-		[Vector3(-18.0, 74.0, 18.0), 16.0, 0.70, 1],
-		[Vector3(18.0, 74.0, -18.0), 16.0, 0.70, 2],
-		[Vector3(-18.0, 74.0, -18.0), 16.0, 0.70, 0],
-		[Vector3(13.0, 84.0, -10.0), 14.0, 0.70, 1],
-		[Vector3(-13.0, 84.0, 10.0), 14.0, 0.70, 3],
-		[Vector3(0.0, 62.0, 0.0), 19.0, 0.62, 2],
+		[Vector3(0.0, 85.0, 0.0), 23.0, 0.72, 1],
+		[Vector3(0.0, 96.0, 0.0), 16.0, 0.65, 3],
+		[Vector3(24.0, 68.0, 0.0), 17.5, 0.68, 0],
+		[Vector3(-24.0, 68.0, 0.0), 17.5, 0.68, 2],
+		[Vector3(0.0, 69.0, 24.0), 17.5, 0.68, 1],
+		[Vector3(0.0, 69.0, -24.0), 17.5, 0.68, 0],
+		[Vector3(18.0, 74.0, 18.0), 16.5, 0.70, 3],
+		[Vector3(-18.0, 74.0, 18.0), 16.5, 0.70, 1],
+		[Vector3(18.0, 74.0, -18.0), 16.5, 0.70, 2],
+		[Vector3(-18.0, 74.0, -18.0), 16.5, 0.70, 0],
+		[Vector3(13.0, 85.0, -10.0), 14.5, 0.70, 1],
+		[Vector3(-13.0, 85.0, 10.0), 14.5, 0.70, 3],
+		[Vector3(-14.0, 84.0, -12.0), 14.0, 0.68, 2],
+		[Vector3(14.0, 83.0, 12.0), 14.0, 0.68, 0],
+		[Vector3(0.0, 62.0, 0.0), 19.5, 0.62, 2],
 	]
 	for cr in crowns:
 		var sph := SphereMesh.new()
 		var rad: float = float(cr[1])
 		sph.radius = rad
 		sph.height = rad * 2.0
-		sph.radial_segments = 10
-		sph.rings = 5
+		sph.radial_segments = 16
+		sph.rings = 8
 		var cmi := MeshInstance3D.new()
 		cmi.mesh = sph
 		cmi.material_override = leaf_mats[int(cr[3]) % leaf_mats.size()]
@@ -825,10 +943,10 @@ func _build_yggdrasil() -> void:
 		cmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		root.add_child(cmi)
 
-	# Esporos dourado-esmeralda caindo suavemente da copa da Yggdrasil.
+	# 6. Esporos dourado-esmeralda caindo suavemente da copa da Yggdrasil.
 	var sp := GPUParticles3D.new()
 	sp.position.y = 48.0
-	sp.amount = maxi(14, int(36 * Graphics.particle_scale))
+	sp.amount = maxi(18, int(44 * Graphics.particle_scale))
 	sp.lifetime = 9.0
 	sp.preprocess = 4.0
 	sp.visibility_aabb = AABB(Vector3(-42, -48, -42), Vector3(84, 58, 84))
@@ -852,23 +970,11 @@ func _build_yggdrasil() -> void:
 	sqm.albedo_color = Color(0.55, 1.0, 0.82, 0.80)
 	sqm.emission_enabled = true
 	sqm.emission = Color(0.45, 1.0, 0.78)
-	sqm.emission_energy_multiplier = 1.8
+	sqm.emission_energy_multiplier = 2.0
 	sq.material = sqm
 	sp.draw_pass_1 = sq
 	root.add_child(sp)
 	_distance_emitters.append({"node": sp, "range": 520.0})
-
-	# Colisão física do tronco central (raio 5,4 m).
-	var body := StaticBody3D.new()
-	body.name = "ColisaoYggdrasil"
-	var shape := CollisionShape3D.new()
-	var cyl := CylinderShape3D.new()
-	cyl.radius = 5.4
-	cyl.height = 30.0
-	shape.shape = cyl
-	shape.position.y = 14.0
-	body.add_child(shape)
-	root.add_child(body)
 
 	var lbl := Label3D.new()
 	lbl.text = "Yggdrasil · Árvore Sagrada"
@@ -934,10 +1040,9 @@ func _build_eldros_mountain_vault() -> void:
 			_st_quad_colored(st_in, ip00, ip10, ip11, ip01, ic_lo, ic_hi)
 
 	st_out.generate_normals()
-	var out_mat := StandardMaterial3D.new()
+	var out_mat := WorldPBR.make("stone", Color("#d8dde6"), 0.90, 0.04, 0.06)
 	out_mat.vertex_color_use_as_albedo = true
-	out_mat.roughness = 0.94
-	out_mat.metallic_specular = 0.06
+	out_mat.metallic_specular = 0.08
 	var out_mi := MeshInstance3D.new()
 	out_mi.name = "ExteriorMontanhaEldros"
 	out_mi.mesh = st_out.commit()
@@ -947,9 +1052,8 @@ func _build_eldros_mountain_vault() -> void:
 	root.add_child(out_mi)
 
 	st_in.generate_normals()
-	var in_mat := StandardMaterial3D.new()
+	var in_mat := WorldPBR.make("stone", Color("#b8b4bc"), 0.92, 0.04, 0.08)
 	in_mat.vertex_color_use_as_albedo = true
-	in_mat.roughness = 0.92
 	in_mat.metallic_specular = 0.08
 	var in_mi := MeshInstance3D.new()
 	in_mi.name = "AbobadaSubterraneaEldros"
@@ -960,9 +1064,7 @@ func _build_eldros_mountain_vault() -> void:
 	root.add_child(in_mi)
 
 	# Portão Monumental Sul de Eldros (vão livre 16 m × 12,5 m em x ∈ [-8, +8], z = +75 m).
-	var stone_mat := StandardMaterial3D.new()
-	stone_mat.albedo_color = Color("#4a4c54")
-	stone_mat.roughness = 0.90
+	var stone_mat := WorldPBR.make("brick", Color("#767b88"), 0.88, 0.06, 0.16)
 	var gold_mat := StandardMaterial3D.new()
 	gold_mat.albedo_color = Color(1.0, 0.72, 0.22)
 	gold_mat.emission_enabled = true
@@ -1144,7 +1246,7 @@ func _build_orc_toxic_bogs() -> void:
 
 	for h in hazards:
 		var pos2: Vector2 = h["pos"]
-		var rad: float = float(h["raio"])
+		var rad: float = float(h.get("radius", h.get("raio", 14.0)))
 		var gy := world_map.get_height(pos2.x, pos2.y)
 		var node := Node3D.new()
 		node.position = Vector3(pos2.x, gy, pos2.y)
@@ -1186,9 +1288,7 @@ func _build_shadow_monoliths() -> void:
 	root.name = "Monolitos_Sombrios"
 	add_child(root)
 
-	var ash_mat := StandardMaterial3D.new()
-	ash_mat.albedo_color = Color("#2e2936")
-	ash_mat.roughness = 0.94
+	var ash_mat := WorldPBR.make("stone", Color("#4e465c"), 0.90, 0.05, 0.20)
 	var violet_mat := StandardMaterial3D.new()
 	violet_mat.albedo_color = Color(0.68, 0.34, 1.0)
 	violet_mat.emission_enabled = true

@@ -554,28 +554,31 @@ func _apply_atmosphere(t: float) -> void:
 			wm.set_shader_parameter("night_factor", clampf(night + _cur_w_darken * 0.35, 0.0, 1.0))
 			wm.set_shader_parameter("sun_dir", sun_dir)
 			wm.set_shader_parameter("sun_color", final_sun)
+			wm.set_shader_parameter("sky_top_color", final_top)
+			wm.set_shader_parameter("sky_horizon_color", final_hor)
 
 	# Sincroniza DirectionalLight3D com sol (dia), lua (noite) e relâmpagos.
 	var light_dir := sun_dir if day_height >= 0.02 else -sun_dir
 	if absf(light_dir.y) < 0.995:
 		sun.basis = Basis.looking_at(-light_dir, Vector3.UP)
-	var weather_sun_mul := 1.0 - _cur_w_darken * 0.58
+	var weather_sun_mul := 1.0 - _cur_w_darken * 0.56
 	if day_height >= 0.02:
 		sun.light_color = final_sun
-		sun.light_energy = lerpf(0.35, 1.35, smoothstep(0.02, 0.38, day_height)) * weather_sun_mul
+		sun.light_energy = lerpf(0.42, 1.52, smoothstep(0.02, 0.38, day_height)) * weather_sun_mul
 	else:
-		sun.light_color = Color(0.46, 0.60, 0.86).lerp(Color(0.95, 0.26, 0.22), _cur_blood_moon * 0.85)
-		sun.light_energy = lerpf(0.10, 0.24, smoothstep(-0.02, -0.25, day_height)) * lerpf(1.0, 0.65, _cur_w_darken) * (1.0 + _cur_blood_moon * 0.35)
+		sun.light_color = Color(0.46, 0.62, 0.90).lerp(Color(0.95, 0.26, 0.22), _cur_blood_moon * 0.85)
+		sun.light_energy = lerpf(0.12, 0.28, smoothstep(-0.02, -0.25, day_height)) * lerpf(1.0, 0.65, _cur_w_darken) * (1.0 + _cur_blood_moon * 0.35)
 	if _lightning_flash > 0.02:
 		sun.light_energy += _lightning_flash * 1.45
 		sun.light_color = sun.light_color.lerp(Color(0.86, 0.94, 1.0), _lightning_flash * 0.75)
 
 	env.fog_light_color = final_fog
-	env.fog_light_energy = lerpf(0.75, 0.20, night) * lerpf(1.0, 0.82, _cur_w_darken)
+	env.fog_light_energy = lerpf(0.80, 0.22, night) * lerpf(1.0, 0.82, _cur_w_darken)
 	env.fog_density = _cur_fog_density * _cur_w_fog_mul
-	env.ambient_light_color = final_fog.darkened(0.60)
-	env.ambient_light_energy = lerpf(0.95, 0.22, night) * lerpf(1.0, 0.72, _cur_w_darken) + _lightning_flash * 0.35
-	env.ambient_light_sky_contribution = lerpf(0.68, 0.30, night)
+	env.fog_sun_scatter = lerpf(0.32 + sunset * 0.34, 0.06, night) * (1.0 - _cur_w_darken * 0.70)
+	env.ambient_light_color = final_fog.darkened(0.55)
+	env.ambient_light_energy = lerpf(0.86, 0.24, night) * lerpf(1.0, 0.72, _cur_w_darken) + _lightning_flash * 0.35
+	env.ambient_light_sky_contribution = lerpf(0.72, 0.34, night)
 	if _pquad_mat != null:
 		_pquad_mat.emission_energy_multiplier = lerpf(0.65, 0.25, night)
 
