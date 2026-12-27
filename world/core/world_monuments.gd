@@ -21,10 +21,10 @@ const WOOD_ALBEDO := "res://assets/packs/medieval_village/glTF/T_WoodTrim_BaseCo
 
 const MONUMENT_LOAD_DIST := 460.0
 const MONUMENT_UNLOAD_DIST := 580.0
-const GRASS_CELL := 4.5
-const GRASS_RADIUS := 44.0
-const MAX_GRASS := 1200
-const MAX_FLOWERS := 340
+const GRASS_CELL := 3.9
+const GRASS_RADIUS := 50.0
+const MAX_GRASS := 1650
+const MAX_FLOWERS := 540
 
 ## Catálogo dos 6 Portões de Fronteira nas estradas continentais.
 static func border_gates() -> Array[Dictionary]:
@@ -672,36 +672,36 @@ func _rebuild_grass_ring(center: Vector2) -> void:
 			match bid:
 				&"humano":
 					col = Color("#62b43c").lerp(Color("#9ac448"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.28
-					flower_col = Color("#ffe25e") if density_r < 0.45 else (Color("#ffffff") if density_r < 0.78 else Color("#ff8aa8"))
+					flower_chance = 0.36
+					flower_col = Color("#ffe25e") if density_r < 0.34 else (Color("#ffffff") if density_r < 0.60 else (Color("#ff8aa8") if density_r < 0.82 else Color("#7ec4ff")))
 				&"elfo":
 					col = Color("#3eb874").lerp(Color("#66d48e"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.34
-					flower_col = Color("#6ef6e4") if density_r < 0.5 else Color("#d2a8ff")
+					flower_chance = 0.42
+					flower_col = Color("#6ef6e4") if density_r < 0.40 else (Color("#d2a8ff") if density_r < 0.76 else Color("#f2fff8"))
 				&"orc":
-					if density_r > 0.72:
+					if density_r > 0.78:
 						continue
 					col = Color("#46642a").lerp(Color("#647832"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.10
-					flower_col = Color("#b8f052")
+					flower_chance = 0.16
+					flower_col = Color("#b8f052") if density_r < 0.6 else Color("#e4c848")
 				&"anao":
-					if density_r > 0.58 or h > 145.0:
+					if density_r > 0.64 or h > 150.0:
 						continue
 					col = Color("#5d8450").lerp(Color("#889a64"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.14
-					flower_col = Color("#a8d6ff")
+					flower_chance = 0.20
+					flower_col = Color("#a8d6ff") if density_r < 0.65 else Color("#f0e49c")
 				&"sombrio":
-					if density_r > 0.62:
+					if density_r > 0.68:
 						continue
 					col = Color("#483e5e").lerp(Color("#62527a"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.14
-					flower_col = Color("#c87aff")
+					flower_chance = 0.22
+					flower_col = Color("#c87aff") if density_r < 0.65 else Color("#9cb4ff")
 				&"draconiano":
-					if density_r > 0.28 or h > 85.0:
+					if density_r > 0.34 or h > 90.0:
 						continue
 					col = Color("#6e4832").lerp(Color("#8c5634"), _cell_hash(gx, gz, 4))
-					flower_chance = 0.08
-					flower_col = Color("#ff7628")
+					flower_chance = 0.14
+					flower_col = Color("#ff7628") if density_r < 0.6 else Color("#ff4638")
 
 			# 2 tufos por célula fértil para cobertura orgânica e natural.
 			for k in 2:

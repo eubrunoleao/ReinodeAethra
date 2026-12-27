@@ -236,11 +236,17 @@ func _spawn_homestead(entry: Dictionary) -> void:
 	var lgy := float(gfn.call(lan_p.x, lan_p.z))
 	_add_lantern(root, placements, Vector3(lan_p.x, lgy, lan_p.z), _race_light(raca))
 
+	# Fogueira acolhedora de quintal + tora-banco + fardos de feno nos sítios/fazendas.
+	if kind != "stilt":
+		var camp_p := basis * Vector3(-3.2, 0.0, 5.8)
+		var cgy := float(gfn.call(camp_p.x, camp_p.z))
+		_add_yard_campfire(root, Vector3(camp_p.x, cgy, camp_p.z), yaw, _race_light(raca), kind == "farm")
+
 	_add_chimney_smoke(root, Vector3(0.0, main_box.end.y + 0.2, 0.0), raca)
 	_batch(root, placements, raca)
 	_build_colliders(root, colliders)
 
-	# Morador NPC animado (1 por sítio/cabana) para dar vida real à paisagem!
+	# Moradores NPC animados com papéis vivos (lavrador, lenhador, casal de fazendeiros)!
 	var raca_str := String(raca)
 	var genero := "feminino" if rng.randf() < 0.5 else "masculino"
 	var cpath := SettlementData.character_path(raca_str, genero)
@@ -248,11 +254,24 @@ func _spawn_homestead(entry: Dictionary) -> void:
 		cpath = SettlementData.character_path(raca_str, "masculino")
 	if ResourceLoader.exists(cpath):
 		var np := basis * Vector3(-1.4, 0.0, 5.4)
+		var main_role: StringName = &"farmer" if kind == "farm" else (&"lumberjack" if (rng.randi() % 2 == 0) else &"farmer")
 		_npc_queue.append({
 			"root": root, "path": cpath,
 			"pos": Vector3(np.x, float(gfn.call(np.x, np.z)) + 0.8, np.z),
-			"wander": 5.5, "raca": raca_str,
+			"wander": 6.2, "raca": raca_str, "role": main_role,
 		})
+	if kind == "farm":
+		var gen2 := "masculino" if genero == "feminino" else "feminino"
+		var cpath2 := SettlementData.character_path(raca_str, gen2)
+		if not ResourceLoader.exists(cpath2):
+			cpath2 = SettlementData.character_path(raca_str, "masculino")
+		if ResourceLoader.exists(cpath2):
+			var np2 := basis * Vector3(3.4, 0.0, 5.2)
+			_npc_queue.append({
+				"root": root, "path": cpath2,
+				"pos": Vector3(np2.x, float(gfn.call(np2.x, np2.z)) + 0.8, np2.z),
+				"wander": 5.5, "raca": raca_str, "role": &"citizen",
+			})
 
 	var lbl := Label3D.new()
 	lbl.text = String(entry["nome"])
@@ -279,9 +298,74 @@ func _process_npc_queue() -> void:
 	npc.position = task["pos"]
 	npc.set_script(load("res://world/npc/wanderer.gd"))
 	npc.wander_radius = float(task["wander"])
-	npc.race_id = String(task["raca"])
+	npc.race_id = StringName(task["raca"])
 	npc.is_guard = false
+	npc.role = task.get("role", &"citizen")
 	root.add_child(npc)
+
+func _add_yard_campfire(root: Node3D, pos: Vector3, yaw: float, color: Color, with_hay: bool) -> void:
+	var camp := Node3D.new()
+	camp.position = pos
+	camp.rotation.y = yaw
+	root.add_child(camp)
+
+	var stone_mat := WorldPBR.make("stone", Color("#6e6c68"), 0.90, 0.0, 0.45)
+	var wood_mat := WorldPBR.make("wood", Color("#54381e"), 0.88, 0.0, 0.35)
+	var fire_col := color.lerp(Color(1.0, 0.56, 0.16), 0.65)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ember_mat.albedo_color = fire_col
+	ember_mat.emission_enabled = true; ember_mat.emission = fire_col
+	ember_mat.emission_energy_multiplier = 3.0
+
+	for i in 6:
+		var a := TAU * float(i) / 6.0
+		var st := MeshInstance3D.new()
+		var bm := BoxMesh.new(); bm.size = Vector3(0.32, 0.22, 0.28)
+		st.mesh = bm; st.material_override = stone_mat
+		st.position = Vector3(cos(a) * 0.65, 0.10, sin(a) * 0.65)
+		st.rotation.y = a
+		st.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		st.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		camp.add_child(st)
+
+	var orb := MeshInstance3D.new()
+	var sp := SphereMesh.new(); sp.radius = 0.26; sp.height = 0.36; sp.radial_segments = 6; sp.rings = 4
+	orb.mesh = sp; orb.material_override = ember_mat; orb.position = Vector3(0.0, 0.22, 0.0)
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	camp.add_child(orb)
+
+	# Tora-banco ao lado da fogueira.
+	var log_b := MeshInstance3D.new()
+	var cm := CylinderMesh.new(); cm.top_radius = 0.20; cm.bottom_radius = 0.22; cm.height = 1.65; cm.radial_segments = 7
+	log_b.mesh = cm; log_b.material_override = wood_mat
+	log_b.position = Vector3(0.0, 0.20, 1.45); log_b.rotation.z = PI * 0.5
+	log_b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	log_b.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	camp.add_child(log_b)
+
+	# Fardos de feno dourado nos sítios/fazendas.
+	if with_hay:
+		var hay_mat := StandardMaterial3D.new()
+		hay_mat.albedo_color = Color("#cfa242"); hay_mat.roughness = 0.94
+		for hpos in [Vector3(-1.85, 0.42, -0.6), Vector3(-2.35, 0.42, 0.25), Vector3(-2.05, 1.18, -0.18)]:
+			var hay := MeshInstance3D.new()
+			var hcm := CylinderMesh.new(); hcm.top_radius = 0.42; hcm.bottom_radius = 0.44; hcm.height = 0.84; hcm.radial_segments = 8
+			hay.mesh = hcm; hay.material_override = hay_mat
+			hay.position = hpos; hay.rotation.z = PI * 0.5
+			hay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hay.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			camp.add_child(hay)
+
+	var lt := OmniLight3D.new()
+	lt.light_color = fire_col; lt.light_energy = 1.6; lt.omni_range = 14.0
+	lt.shadow_enabled = false; lt.distance_fade_enabled = true
+	lt.distance_fade_begin = 68.0; lt.distance_fade_length = 22.0
+	lt.position = Vector3(0.0, 1.05, 0.0)
+	lt.set_meta("base_energy", 1.75); lt.set_meta("day_ratio", 0.30); lt.set_meta("flicker", 0.12)
+	lt.add_to_group("night_light")
+	camp.add_child(lt)
 
 func _add_lantern(root: Node3D, out: Array, pos: Vector3, color: Color) -> void:
 	HouseFactory.place_scaled_xyz(out, "Corner_Exterior_Wood",

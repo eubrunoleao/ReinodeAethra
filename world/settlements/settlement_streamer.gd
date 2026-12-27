@@ -78,6 +78,7 @@ func _spawn(def: Dictionary) -> void:
 		"colliders": [],
 		"occupied": [],
 		"smoke_spots": [],
+		"stall_spots": [],
 		"rng": rng,
 		"radius": float(def["raio"]),
 		"capital": def["tipo"] == "capital",
@@ -130,6 +131,7 @@ func _spawn(def: Dictionary) -> void:
 			var tz := sin(ta) * torch_r_small
 			if _is_clear(ctx, tx, tz, 0.8):
 				_torch(ctx, tx, tz, light_color)
+	_build_living_plaza(ctx)
 	_batch(root, ctx["placements"], StringName(ctx["raca"]))
 	_build_racial_banners(ctx)
 	_build_chimney_smoke(ctx)
@@ -137,7 +139,7 @@ func _spawn(def: Dictionary) -> void:
 		_add_collider(root, c)
 	_build_settlement_occluder(root, ctx["colliders"])
 	var plaza_npc_r := 15.0 if bool(ctx["capital"]) else (11.5 if bool(ctx["city"]) else (6.5 if bool(ctx["hamlet"]) else 8.5))
-	_spawn_npcs(root, def, rng, plaza_npc_r)
+	_spawn_npcs(root, def, rng, plaza_npc_r, ctx["stall_spots"])
 	_spawn_guards(root, def, rng)
 	_spawn_monsters(root, def, rng, float(def["raio"]))
 	_active[def["id"]] = root
@@ -1683,10 +1685,262 @@ func _collect_parts(node: Node, xf: Transform3D, parts: Array) -> void:
 	for c in node.get_children():
 		_collect_parts(c, t, parts)
 
-func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaza_r: float) -> void:
+## Adiciona vida arquitetônica à praça de cada cidade, vila e aldeia:
+## - Bancas de mercado com toldo colorido da raça, balcão de madeira, caixas e lanterna noturna
+## - Fogueira comunitária acolhedora com bancos de madeira em cidades, vilas e aldeias
+func _build_living_plaza(ctx: Dictionary) -> void:
+	var root: Node3D = ctx["root"]
+	var raca: StringName = StringName(ctx["raca"])
+	var is_cap: bool = bool(ctx["capital"])
+	var is_city: bool = bool(ctx.get("city", false))
+	var is_hamlet: bool = bool(ctx.get("hamlet", false))
+	var is_elf_cap := is_cap and raca == &"elfo"
+	var is_dwarf_cap := is_cap and raca == &"anao"
+	var avoid_roads := (raca == &"humano")
+	var plaza_r := 15.0 if is_cap else (11.5 if is_city else (6.0 if is_hamlet else 8.5))
+	var pal := _race_banner_colors(raca)
+	var awning_col: Color = pal[0]
+	var trim_col: Color = pal[1]
+	var light_col := _race_light(raca)
+
+	# 1. Bancas de mercado coloridas ao redor da praça (sem sobrepor casas, estátua ou bardo).
+	var want_stalls := 3 if is_cap else (3 if is_city else (1 if is_hamlet else 2))
+	var stall_ring := 14.5 if is_elf_cap else (17.0 if is_dwarf_cap else (plaza_r - 1.2 if is_cap else plaza_r + 1.8))
+	var stall_angles: Array[float] = [0.68, 2.42, 3.88, 5.55, 1.25, 4.95]
+	var placed_stalls := 0
+	for a in stall_angles:
+		if placed_stalls >= want_stalls:
+			break
+		var sx := cos(a) * stall_ring
+		var sz := sin(a) * stall_ring
+		# Evita colidir com a Estátua da Capital (0, -24), o Bardo (-12.5, 11.5) e ruas cardeais.
+		if is_cap and (Vector2(sx, sz).distance_to(Vector2(0.0, -24.0)) < 8.5 or Vector2(sx, sz).distance_to(Vector2(-12.5, 11.5)) < 6.5):
+			continue
+		if avoid_roads and (absf(sx) < 5.5 or absf(sz) < 5.5):
+			continue
+		if not _is_clear(ctx, sx, sz, 2.2, avoid_roads):
+			continue
+		var yaw := atan2(-sx, -sz)
+		_add_market_stall(ctx, Vector2(sx, sz), yaw, awning_col, trim_col, light_col)
+		_reserve(ctx, sx, sz, 2.4)
+		(ctx["stall_spots"] as Array).append({"pos": Vector2(sx, sz), "yaw": yaw})
+		placed_stalls += 1
+
+	# 2. Fogueira comunitária + bancos rústicos em cidades, vilas e aldeias (capitais já têm chafariz/braseiro).
+	if not is_cap:
+		var fire_pos := Vector2(0.0, 0.0)
+		var can_fire := (raca != &"orc")
+		if raca == &"draconiano":
+			fire_pos = Vector2(3.8, 3.4)
+		elif is_city:
+			fire_pos = Vector2(0.0, 0.0)
+		if can_fire:
+			_add_community_campfire(ctx, fire_pos, light_col)
+
+func _add_market_stall(ctx: Dictionary, p2: Vector2, yaw: float,
+		awning_col: Color, trim_col: Color, light_col: Color) -> void:
+	var root: Node3D = ctx["root"]
+	var gy := _ground(ctx, p2.x, p2.y)
+	var stall := Node3D.new()
+	stall.position = Vector3(p2.x, gy, p2.y)
+	stall.rotation.y = yaw
+	root.add_child(stall)
+
+	var wood_mat := WorldPBR.make("wood", Color("#6b4a2c"), 0.86, 0.0, 0.35)
+	var counter_mat := WorldPBR.make("wood", Color("#8a613a"), 0.82, 0.0, 0.32)
+	var awning_mat := StandardMaterial3D.new()
+	awning_mat.albedo_color = awning_col; awning_mat.roughness = 0.84
+	awning_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = trim_col; trim_mat.roughness = 0.72
+	var goods_mat := StandardMaterial3D.new()
+	goods_mat.albedo_color = Color("#c89844"); goods_mat.roughness = 0.85
+	var goods2_mat := StandardMaterial3D.new()
+	goods2_mat.albedo_color = Color("#a8382c"); goods2_mat.roughness = 0.82
+
+	# 4 postes verticais + balcão frontal + toldo inclinado com barra heráldica.
+	for px in [-1.35, 1.35]:
+		for pz in [-0.72, 0.72]:
+			var h := 2.48 if pz < 0.0 else 2.18
+			_quick_box(stall, Vector3(0.11, h, 0.11), Vector3(px, h * 0.5, pz), wood_mat)
+	_quick_box(stall, Vector3(2.86, 0.92, 0.76), Vector3(0.0, 0.46, 0.42), counter_mat)
+	_quick_box(stall, Vector3(2.96, 0.08, 0.86), Vector3(0.0, 0.95, 0.42), wood_mat)
+	# Toldo inclinado
+	var roof := _quick_box(stall, Vector3(3.12, 0.08, 1.98), Vector3(0.0, 2.38, 0.02), awning_mat)
+	roof.rotation.x = 0.20
+	_quick_box(stall, Vector3(3.14, 0.24, 0.07), Vector3(0.0, 2.10, 0.98), trim_mat)
+	# Mercadorias coloridas sobre o balcão (cestas, frutos, rolos de tecido).
+	_quick_box(stall, Vector3(0.55, 0.28, 0.42), Vector3(-0.78, 1.12, 0.40), goods_mat)
+	_quick_box(stall, Vector3(0.46, 0.22, 0.38), Vector3(0.12, 1.09, 0.42), goods2_mat)
+	_quick_box(stall, Vector3(0.50, 0.26, 0.40), Vector3(0.84, 1.11, 0.38), trim_mat)
+
+	# Lanterna pendente na frente da banca.
+	var orb := MeshInstance3D.new()
+	var sp := SphereMesh.new(); sp.radius = 0.12; sp.height = 0.24; sp.radial_segments = 6; sp.rings = 4
+	orb.mesh = sp
+	var lmat := StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.albedo_color = light_col; lmat.emission_enabled = true
+	lmat.emission = light_col; lmat.emission_energy_multiplier = 2.6
+	orb.material_override = lmat
+	orb.position = Vector3(1.18, 1.88, 0.82)
+	orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	orb.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	stall.add_child(orb)
+
+	# Caixa de apoio lateral (do kit real via placements) + colisor do balcão.
+	var basis := Basis(Vector3.UP, yaw)
+	var crate_p := Vector3(p2.x, gy, p2.y) + basis * Vector3(-1.85, 0.03, 0.15)
+	HouseFactory.place_grounded(ctx["placements"], "Prop_Crate", crate_p, yaw + 0.2)
+	(ctx["colliders"] as Array).append({
+		"tipo": "box", "pos": Vector3(p2.x, gy + 0.65, p2.y) + basis * Vector3(0.0, 0.0, 0.35),
+		"size": Vector3(2.9, 1.3, 1.0), "rot": yaw,
+	})
+
+func _add_community_campfire(ctx: Dictionary, p2: Vector2, light_col: Color) -> void:
+	var root: Node3D = ctx["root"]
+	var gy := _ground(ctx, p2.x, p2.y)
+	var camp := Node3D.new()
+	camp.position = Vector3(p2.x, gy, p2.y)
+	root.add_child(camp)
+
+	var stone_mat := WorldPBR.make("stone", Color("#72706c"), 0.90, 0.0, 0.45)
+	var wood_mat := WorldPBR.make("wood", Color("#50341c"), 0.90, 0.0, 0.35)
+	var fire_col := light_col.lerp(Color(1.0, 0.56, 0.16), 0.58)
+	var ember_mat := StandardMaterial3D.new()
+	ember_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ember_mat.albedo_color = fire_col
+	ember_mat.emission_enabled = true; ember_mat.emission = fire_col
+	ember_mat.emission_energy_multiplier = 3.4
+
+	# Anel de pedras + toras cruzadas + brasas vivas.
+	for i in 8:
+		var a := TAU * float(i) / 8.0
+		_quick_box(camp, Vector3(0.42, 0.28, 0.36), Vector3(cos(a) * 0.92, 0.12, sin(a) * 0.92), stone_mat, Vector3(0.0, a, 0.0))
+	for i in 3:
+		var a := float(i) * (PI / 3.0)
+		_quick_box(camp, Vector3(1.15, 0.14, 0.16), Vector3(0.0, 0.16, 0.0), wood_mat, Vector3(0.18, a, 0.0))
+	var flame := MeshInstance3D.new()
+	var sm := SphereMesh.new(); sm.radius = 0.36; sm.height = 0.52; sm.radial_segments = 8; sm.rings = 5
+	flame.mesh = sm; flame.material_override = ember_mat; flame.position = Vector3(0.0, 0.30, 0.0)
+	flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flame.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	camp.add_child(flame)
+
+	# 2 bancos de madeira acolhedores ao redor da fogueira.
+	for ba in [0.45, 3.55]:
+		var bp := Vector3(cos(ba) * 2.55, 0.0, sin(ba) * 2.55)
+		var byaw := atan2(-bp.x, -bp.z)
+		_quick_box(camp, Vector3(1.75, 0.10, 0.44), bp + Vector3(0.0, 0.46, 0.0), wood_mat, Vector3(0.0, byaw, 0.0))
+		for lx in [-0.66, 0.66]:
+			var lpos := bp + Basis(Vector3.UP, byaw) * Vector3(lx, 0.22, 0.0)
+			_quick_box(camp, Vector3(0.14, 0.44, 0.38), lpos, wood_mat, Vector3(0.0, byaw, 0.0))
+
+	# Luz quente tremeluzente controlada pelo ciclo dia/noite.
+	var lt := OmniLight3D.new()
+	lt.light_color = fire_col; lt.light_energy = 2.0; lt.omni_range = 18.0
+	lt.shadow_enabled = false; lt.distance_fade_enabled = true
+	lt.distance_fade_begin = 70.0; lt.distance_fade_length = 24.0
+	lt.position = Vector3(0.0, 1.35, 0.0)
+	lt.set_meta("base_energy", 2.2); lt.set_meta("day_ratio", 0.38); lt.set_meta("flicker", 0.14)
+	lt.add_to_group("night_light")
+	camp.add_child(lt)
+
+	# Fagulhas subindo suavemente da fogueira.
+	var pm := ParticleProcessMaterial.new()
+	pm.direction = Vector3(0.0, 1.0, 0.0); pm.spread = 22.0
+	pm.initial_velocity_min = 1.0; pm.initial_velocity_max = 2.1
+	pm.gravity = Vector3(0.25, 0.35, 0.12)
+	pm.scale_min = 0.08; pm.scale_max = 0.18
+	var em := GPUParticles3D.new()
+	em.position = Vector3(0.0, 0.45, 0.0)
+	em.amount = maxi(4, int(10.0 * Graphics.particle_scale))
+	em.lifetime = 1.9; em.preprocess = 0.8
+	em.visibility_aabb = AABB(Vector3(-3, -1, -3), Vector3(6, 7, 6))
+	em.process_material = pm
+	var qm := QuadMesh.new(); qm.size = Vector2(0.24, 0.24); qm.material = ember_mat
+	em.draw_pass_1 = qm
+	camp.add_child(em)
+
+	(ctx["colliders"] as Array).append({
+		"tipo": "box", "pos": Vector3(p2.x, gy + 0.35, p2.y),
+		"size": Vector3(1.8, 0.7, 1.8), "rot": 0.0,
+	})
+
+static func _quick_box(parent: Node3D, sz: Vector3, pos: Vector3, mat: Material, rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new(); bm.size = sz
+	mi.mesh = bm; mi.material_override = mat; mi.position = pos; mi.rotation = rot
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	parent.add_child(mi)
+	return mi
+
+static func _race_guard_weapon(raca: String) -> String:
+	match raca:
+		"elfo": return "arco"
+		"anao": return "martelo"
+		"orc": return "clava"
+		"sombrio": return "foice"
+		"draconiano": return "tridente"
+		_: return "espada"
+
+func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaza_r: float,
+		stall_spots: Array = []) -> void:
 	var raca: String = String(def["raca"])
-	var is_elf_cap := (StringName(def["raca"]) == &"elfo" and String(def["tipo"]) == "capital")
-	var is_dwarf_cap := (StringName(def["raca"]) == &"anao" and String(def["tipo"]) == "capital")
+	var tipo_str := String(def["tipo"])
+	var is_elf_cap := (StringName(def["raca"]) == &"elfo" and tipo_str == "capital")
+	var is_dwarf_cap := (StringName(def["raca"]) == &"anao" and tipo_str == "capital")
+	var is_big := (tipo_str == "capital" or tipo_str == "cidade")
+
+	# 1. Mercadores dedicados sob o toldo atrás do balcão de cada banca da praça!
+	for si in stall_spots.size():
+		var st: Dictionary = stall_spots[si]
+		var sp2: Vector2 = st["pos"] as Vector2
+		var syaw: float = float(st["yaw"])
+		var back := Vector2(-sin(syaw), -cos(syaw)) * 0.55
+		var mp := sp2 + back
+		var genero := "feminino" if (si % 2 == 0) else "masculino"
+		var cpath := SettlementData.character_path(raca, genero)
+		if not ResourceLoader.exists(cpath):
+			cpath = SettlementData.character_path(raca, "masculino")
+		if ResourceLoader.exists(cpath):
+			var my := world_map.get_height(root.position.x + mp.x, root.position.z + mp.y) - root.position.y + 1.1
+			_npc_queue.append({
+				"root": root, "path": cpath, "pos": Vector3(mp.x, my, mp.y),
+				"wander": 0.55, "raca": raca, "guard": false, "facing": syaw,
+				"role": &"merchant", "look_yaw": syaw,
+			})
+
+	# 2. Duplas conversando na praça (1 dupla em vilas/aldeias, 2 duplas em capitais/cidades).
+	var pair_count := 2 if is_big else 1
+	for pi in pair_count:
+		var pa := 1.15 + float(pi) * PI
+		var pr := 13.5 if is_elf_cap else (8.5 if is_dwarf_cap else minf(plaza_r * 0.56, 7.5))
+		var base2 := Vector2(cos(pa) * pr, sin(pa) * pr)
+		var sep := Vector2(-sin(pa), cos(pa)) * 0.85
+		var p_a := base2 - sep
+		var p_b := base2 + sep
+		var ya := world_map.get_height(root.position.x + p_a.x, root.position.z + p_a.y) - root.position.y + 1.1
+		var yb := world_map.get_height(root.position.x + p_b.x, root.position.z + p_b.y) - root.position.y + 1.1
+		var pos_a := Vector3(p_a.x, ya, p_a.y)
+		var pos_b := Vector3(p_b.x, yb, p_b.y)
+		for k in 2:
+			var gstr := "masculino" if ((pi + k) % 2 == 0) else "feminino"
+			var cpath := SettlementData.character_path(raca, gstr)
+			if not ResourceLoader.exists(cpath):
+				cpath = SettlementData.character_path(raca, "masculino")
+			if ResourceLoader.exists(cpath):
+				_npc_queue.append({
+					"root": root, "path": cpath,
+					"pos": pos_a if k == 0 else pos_b,
+					"wander": 4.2, "raca": raca, "guard": false, "facing": 0.0,
+					"role": &"chatter",
+					"has_partner": true,
+					"partner_pos": root.position + (pos_b if k == 0 else pos_a),
+				})
+
+	# 3. Cidadãos, lavradores, lenhadores e dançarinos festivos circulando pelo assentamento.
 	var total: int = int(def.get("npcs", 6))
 	for i in total:
 		var genero := "masculino" if rng.randf() < 0.5 else "feminino"
@@ -1696,7 +1950,8 @@ func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaz
 		var nx := 0.0
 		var nz := 0.0
 		var y := 0.0
-		var wander_r := 8.0
+		var wander_r := 9.0
+		var npc_role: StringName = &"citizen"
 		if is_elf_cap and i < 6:
 			# 6 elfos passeando nas varandas aéreas da cidade nas árvores (+6,5 m)!
 			var pa := TAU * float(i) / 6.0
@@ -1706,16 +1961,26 @@ func _spawn_npcs(root: Node3D, def: Dictionary, rng: RandomNumberGenerator, plaz
 			wander_r = 2.6
 		else:
 			var a := rng.randf() * TAU
-			var r_min := 11.5 if is_elf_cap else (6.5 if is_dwarf_cap else 3.0)
-			var r_max := 18.5 if is_elf_cap else (maxf(plaza_r * 0.9, r_min + 2.0))
+			var r_min := 11.5 if is_elf_cap else (6.5 if is_dwarf_cap else 3.2)
+			var r_max := 18.5 if is_elf_cap else (maxf(plaza_r * 1.12, r_min + 3.0))
 			var r := rng.randf_range(r_min, r_max)
 			nx = cos(a) * r
 			nz = sin(a) * r
 			y = world_map.get_height(root.position.x + nx, root.position.z + nz) - root.position.y + 1.5
-		# Instanciação cara (esqueleto + bibliotecas de animação): feita em
-		# fila, um NPC por frame, para não travar o streaming do terreno.
-		_npc_queue.append({"root": root, "path": path, "pos": Vector3(nx, y, nz),
-			"wander": wander_r, "raca": raca, "guard": false, "facing": 0.0})
+			if is_big and i == 0:
+				npc_role = &"dancer"
+				wander_r = 4.5
+			elif (i % 4 == 1) and (raca == "humano" or raca == "elfo" or raca == "orc"):
+				npc_role = &"farmer"
+				wander_r = 7.5
+			elif (i % 5 == 2):
+				npc_role = &"lumberjack"
+				wander_r = 6.5
+		_npc_queue.append({
+			"root": root, "path": path, "pos": Vector3(nx, y, nz),
+			"wander": wander_r, "raca": raca, "guard": false, "facing": 0.0,
+			"role": npc_role,
+		})
 
 ## Guardas posicionados nos acessos/portões das cidades (campo "guarda" do catálogo).
 func _spawn_guards(root: Node3D, def: Dictionary, rng: RandomNumberGenerator) -> void:
@@ -1783,7 +2048,16 @@ func _process_npc_queue() -> void:
 	npc.race_id = task["raca"]
 	npc.is_guard = bool(task.get("guard", false))
 	npc.guard_facing = float(task.get("facing", 0.0))
+	npc.role = task.get("role", &"citizen")
+	npc.has_partner = bool(task.get("has_partner", false))
+	npc.partner_pos = task.get("partner_pos", Vector3.ZERO)
+	npc.look_yaw = float(task.get("look_yaw", 0.0))
 	root.add_child(npc)
+	# Equipa os guardas de portão com armas reais KayKit próprias de cada raça!
+	if npc.is_guard:
+		var skel := WorldPresets.find_skeleton(npc)
+		if skel != null:
+			WorldPresets.attach_weapon(skel, _race_guard_weapon(String(task["raca"])))
 
 ## Monstros vivos de combate na zona externa de cada território (fora da zona segura).
 const BIOME_MONSTERS := {

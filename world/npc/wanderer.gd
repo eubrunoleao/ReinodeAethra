@@ -1,11 +1,11 @@
 class_name Wanderer
 extends CharacterBody3D
-## NPC de mundo vivo:
-## - Rotina Dia/Noite: de dia circula por praças/mercados; à noite acende lanterna
-##   e recolhe-se perto da taverna/casas; guardas acendem tochas e fazem ronda noturna.
-## - Reação ao Clima: durante chuva/tempestade, moradores apressam o passo para abrigo.
-## - Balões de fala contextuais: reagem ao clima, horário, reputação no reino, casa
-##   construída e feitos contra Sub-Chefes e o Dragão Ancestral!
+## NPC de mundo vivo com papéis ocupacionais, conversas em dupla e reações ao jogador:
+## - Papéis: citizen, farmer, lumberjack, merchant, chatter (duplas conversando), dancer e guard.
+## - Rotina Dia/Noite: de dia trabalham, negociam ou passeiam; à noite acendem lanternas;
+##   guardas fazem rondas armadas (e rondas noturnas com tochas).
+## - Reação ao Clima & Jogador: moradores correm para abrigo na chuva; viram-se para
+##   cumprimentar o jogador de perto reagindo à montaria, estação, horário, clima e feitos!
 
 @export var home: Vector3 = Vector3.ZERO
 @export var wander_radius: float = 12.0
@@ -13,6 +13,10 @@ extends CharacterBody3D
 @export var race_id: StringName = &"humano"
 @export var is_guard: bool = false
 @export var guard_facing: float = 0.0
+@export var role: StringName = &"citizen"
+@export var partner_pos: Vector3 = Vector3.ZERO
+@export var has_partner: bool = false
+@export var look_yaw: float = 0.0
 ## Correção de orientação do modelo (glTF exporta olhando +Z; Godot usa -Z).
 @export var model_yaw_offset := PI
 
@@ -21,7 +25,19 @@ const IDLES := [
 	"UAL2/Idle_Lantern", "UAL1/Sitting_Idle",
 ]
 const GUARD_IDLES := [
-	"UAL1/Idle", "UAL2/Idle_FoldArms", "UAL2/Idle_Lantern",
+	"UAL1/Sword_Idle", "UAL2/Idle_Shield", "UAL2/Idle_FoldArms", "UAL1/Idle",
+]
+const FARMER_IDLES := [
+	"UAL2/Farm_Harvest", "UAL2/Farm_PlantSeed", "UAL2/Farm_Watering", "UAL1/Idle",
+]
+const LUMBER_IDLES := [
+	"UAL2/TreeChopping", "UAL2/Idle_FoldArms", "UAL1/Idle",
+]
+const MERCHANT_IDLES := [
+	"UAL1/Idle_Talking", "UAL2/Idle_FoldArms", "UAL1/Idle",
+]
+const CHATTER_IDLES := [
+	"UAL1/Idle_Talking", "UAL1/Idle", "UAL2/Idle_FoldArms",
 ]
 
 var _target: Vector3
@@ -39,6 +55,10 @@ var _guard_patrolling := false
 var _speech_lbl: Label3D
 var _speech_timer := 0.0
 var _speech_cd := 4.0
+var _greet_check := 0.0
+var _greeting_player := false
+var _greet_yaw := 0.0
+var _carry_walk := false
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -46,7 +66,8 @@ func _ready() -> void:
 	home = global_position
 	_target = home
 	walk_speed = _rng.randf_range(1.45, 2.25)
-	_speech_cd = _rng.randf_range(3.0, 9.0)
+	_speech_cd = _rng.randf_range(2.5, 8.0)
+	_greet_check = _rng.randf_range(0.1, 0.7)
 	_anim = _find_anim(self)
 	if _anim and _anim.has_animation("UAL1/Idle"):
 		_anim.play("UAL1/Idle")
@@ -54,8 +75,28 @@ func _ready() -> void:
 	if is_guard:
 		rotation.y = guard_facing
 		_pick_guard_idle()
+	elif role == &"merchant":
+		rotation.y = look_yaw
+		_pick_target()
+	elif role == &"chatter" and has_partner:
+		_face_point(partner_pos)
+		_idle_time = _rng.randf_range(4.5, 9.5)
+		_idle_anim = _resolve_anim(CHATTER_IDLES[_rng.randi() % CHATTER_IDLES.size()])
 	else:
 		_pick_target()
+
+func _resolve_anim(clip: String) -> String:
+	if _anim != null and _anim.has_animation(clip):
+		return clip
+	if _anim != null and _anim.has_animation("UAL1/Idle"):
+		return "UAL1/Idle"
+	return clip
+
+func _face_point(pt: Vector3) -> void:
+	var dir := pt - global_position
+	dir.y = 0.0
+	if dir.length_squared() > 0.001:
+		rotation.y = atan2(dir.x, dir.z)
 
 func _find_anim(node: Node) -> AnimationPlayer:
 	if node is AnimationPlayer:
@@ -70,38 +111,77 @@ func _pick_guard_idle() -> void:
 	_guard_patrolling = false
 	_idle_time = _rng.randf_range(3.5, 7.5)
 	if _night_mode:
-		_idle_anim = "UAL2/Idle_Lantern"
+		_idle_anim = _resolve_anim("UAL2/Idle_Lantern")
 	else:
-		_idle_anim = GUARD_IDLES[_rng.randi() % GUARD_IDLES.size()]
+		_idle_anim = _resolve_anim(GUARD_IDLES[_rng.randi() % GUARD_IDLES.size()])
 
 func _pick_guard_patrol() -> void:
 	_guard_patrolling = true
 	_guard_patrol_dir = -_guard_patrol_dir
 	var side := Vector3(cos(guard_facing), 0.0, -sin(guard_facing))
-	_target = home + side * (_guard_patrol_dir * _rng.randf_range(2.6, 4.6))
+	_target = home + side * (_guard_patrol_dir * _rng.randf_range(2.6, 4.8))
 	_idle_time = 0.0
 	_stuck_time = 0.0
 
 func _pick_target() -> void:
+	_carry_walk = false
 	var a := _rng.randf() * TAU
 	var eff_rad := wander_radius
 	if _rain_mode:
 		eff_rad = minf(wander_radius * 0.24, 2.6)
 	elif _night_mode:
 		eff_rad = wander_radius * 0.48
+	elif role == &"merchant":
+		eff_rad = minf(wander_radius, 1.65)
+	elif role == &"chatter" and has_partner:
+		# Alterna entre ficar conversando com o parceiro (78%) e dar um pequeno passeio.
+		if _rng.randf() < 0.78:
+			_target = home
+			_idle_time = _rng.randf_range(4.2, 8.5)
+			_idle_anim = _resolve_anim(CHATTER_IDLES[_rng.randi() % CHATTER_IDLES.size()])
+			_stuck_time = 0.0
+			return
+		eff_rad = minf(wander_radius, 4.5)
+
 	var r := sqrt(_rng.randf()) * eff_rad
 	_target = home + Vector3(cos(a) * r, 0.0, sin(a) * r)
 	if _rain_mode:
 		_idle_time = _rng.randf_range(3.5, 8.0)
-		_idle_anim = "UAL2/Idle_FoldArms"
+		_idle_anim = _resolve_anim("UAL2/Idle_FoldArms")
 	elif _night_mode:
 		_idle_time = _rng.randf_range(2.6, 6.8)
-		_idle_anim = "UAL2/Idle_Lantern" if _rng.randf() < 0.72 else "UAL1/Sitting_Idle"
+		if role == &"dancer" and _rng.randf() < 0.55:
+			_idle_anim = _resolve_anim("UAL1/Dance")
+		else:
+			_idle_anim = _resolve_anim("UAL2/Idle_Lantern" if _rng.randf() < 0.72 else "UAL1/Sitting_Idle")
 	else:
-		_idle_time = _rng.randf_range(1.4, 4.8)
-		_idle_anim = IDLES[_rng.randi() % IDLES.size()]
-		if _idle_time > 3.6:
-			_idle_anim = "UAL1/Sitting_Idle"
+		match role:
+			&"farmer":
+				_idle_time = _rng.randf_range(3.8, 7.6)
+				_idle_anim = _resolve_anim(FARMER_IDLES[_rng.randi() % FARMER_IDLES.size()])
+				_carry_walk = _rng.randf() < 0.35
+			&"lumberjack":
+				_idle_time = _rng.randf_range(3.6, 7.2)
+				_idle_anim = _resolve_anim(LUMBER_IDLES[_rng.randi() % LUMBER_IDLES.size()])
+				_carry_walk = _rng.randf() < 0.45
+			&"merchant":
+				_idle_time = _rng.randf_range(4.5, 9.5)
+				_idle_anim = _resolve_anim(MERCHANT_IDLES[_rng.randi() % MERCHANT_IDLES.size()])
+			&"dancer":
+				_idle_time = _rng.randf_range(4.5, 9.0)
+				var tod := WorldAtmosphere.global_time_of_day
+				if tod > 0.46 or _rng.randf() < 0.65:
+					_idle_anim = _resolve_anim("UAL1/Dance")
+				else:
+					_idle_anim = _resolve_anim("UAL1/Idle_Talking")
+			&"chatter":
+				_idle_time = _rng.randf_range(3.8, 7.5)
+				_idle_anim = _resolve_anim(CHATTER_IDLES[_rng.randi() % CHATTER_IDLES.size()])
+			_:
+				_idle_time = _rng.randf_range(1.6, 5.2)
+				_idle_anim = _resolve_anim(IDLES[_rng.randi() % IDLES.size()])
+				if _idle_time > 3.9:
+					_idle_anim = _resolve_anim("UAL1/Sitting_Idle")
 	_stuck_time = 0.0
 
 func _sync_world_routine(delta: float) -> void:
@@ -196,18 +276,36 @@ func _update_speech(delta: float) -> void:
 		_speech_timer -= delta
 		if _speech_timer <= 0.0 and _speech_lbl != null:
 			_speech_lbl.visible = false
+
+	# Verifica proximidade do jogador para olhar educadamente e cumprimentar.
+	_greet_check -= delta
+	if _greet_check <= 0.0:
+		_greet_check = 0.55
+		var p_near := get_tree().get_first_node_in_group("player") as Node3D
+		if p_near != null and not _rain_mode:
+			var diff := p_near.global_position - global_position
+			diff.y = 0.0
+			var d := diff.length()
+			if d < 6.4 and d > 0.35:
+				_greeting_player = true
+				_greet_yaw = atan2(diff.x, diff.z)
+			else:
+				_greeting_player = false
+		else:
+			_greeting_player = false
+
 	if _speech_cd > 0.0:
 		_speech_cd -= delta
 		return
-	_speech_cd = 1.4
+	_speech_cd = 1.2
 	var p := get_tree().get_first_node_in_group("player") as Node3D
 	if p == null:
 		return
 	var dist := global_position.distance_to(p.global_position)
-	if dist > 8.2:
+	if dist > 9.2:
 		return
-	_speech_cd = _rng.randf_range(16.0, 26.0)
-	if _rng.randf() > 0.62:
+	_speech_cd = _rng.randf_range(13.0, 22.0)
+	if _rng.randf() > 0.72:
 		return
 	_say_bubble(_pick_contextual_line(p))
 
@@ -253,6 +351,55 @@ func _pick_contextual_line(p: Node3D) -> String:
 		elif tier >= 2:
 			pool.append("Sempre bem-vindo, Aliado! Os mercadores comentam bem de você.")
 
+	# Reação à montaria do jogador, Lua de Sangue e estação atual!
+	if bool(p.get("mounted")):
+		pool.append("Bela montaria! Viajar a galope pelas estradas é outro nível!")
+		pool.append("Cuidado nas pontes estreitas com esse cavalo fogoso!")
+	if WorldAtmosphere.global_blood_moon:
+		pool.append("Olhe para o céu... a Lua de Sangue desperta sombras por toda Aethra!")
+	match WorldSeasons.global_season:
+		WorldSeasons.Season.PRIMAVERA:
+			pool.append("A primavera trouxe flores e borboletas por todos os campos!")
+		WorldSeasons.Season.VERAO:
+			pool.append("Dias quentes de verão... os peixes estão saltando no Lago Central!")
+		WorldSeasons.Season.OUTONO:
+			pool.append("As folhas douradas do outono deixam as estradas ainda mais belas.")
+		WorldSeasons.Season.INVERNO:
+			pool.append("Que frio de inverno! Dizem que dá até para cruzar o Lago Central no gelo!")
+
+	# Falas próprias do papel ocupacional do NPC.
+	match role:
+		&"merchant":
+			pool.append("Mercadorias frescas da caravana! Pães, especiarias e aço polido!")
+			pool.append("Aproxime-se, viajante! Os melhores preços do reino estão nesta banca!")
+			pool.append("Chegou carga nova de Valedouro e Eldros hoje cedo!")
+		&"farmer":
+			pool.append("A colheita está farta este ano — terra abençoada pelas chuvas!")
+			pool.append("Preciso plantar mais mudas antes que o sol se ponha.")
+			pool.append("As galinhas e ovelhas estão agitadas hoje, sinal de tempo bom!")
+		&"lumberjack":
+			pool.append("Madeira firme de carvalho para reforçar as cabanas e carroças!")
+			pool.append("O cheiro de lenha recém-cortada traz paz a qualquer viajante.")
+		&"chatter":
+			pool.append("Você viu a quantidade de caravanas e batedores nas estradas hoje?")
+			pool.append("Estávamos comentando sobre os navios mercantes na costa!")
+		&"dancer":
+			pool.append("Música, fogo quente e boa companhia — é assim que celebramos em Aethra!")
+			pool.append("Dance um pouco antes de voltar às estradas, aventureiro!")
+
+	# Sabor cultural de cada raça.
+	match race_id:
+		&"elfo":
+			pool.append("Que a brisa de Yggdrasil guie seus passos sob as copas eternas.")
+		&"anao":
+			pool.append("Pedra firme, forja quente e hidromel gelado — saúde, viajante!")
+		&"orc":
+			pool.append("Força nos braços! Quem vence o pântano não teme nenhuma fera.")
+		&"draconiano":
+			pool.append("As brasas do vulcão temperam o aço e a coragem dos guerreiros.")
+		&"sombrio":
+			pool.append("Entre a névoa e os cristais violetas, o Véu sussurra antigos segredos.")
+
 	if _rain_mode:
 		if WorldAtmosphere.global_weather_id == &"tempestade":
 			pool.append("Tempestade brava! Melhor procurar abrigo até passar!")
@@ -264,20 +411,20 @@ func _pick_contextual_line(p: Node3D) -> String:
 			pool.append("Ronda noturna tranquila. Mantenha sua tocha acesa, viajante.")
 			pool.append("Os portões seguem firmes durante a noite.")
 		else:
-			pool.append("A noite caiu rápido... hora de passar na taverna aquecida.")
-			pool.append("As lanternas deixam a praça tão acolhedora à noite.")
+			pool.append("A noite caiu rápido... hora de aquecer perto da fogueira.")
+			pool.append("Os vagalumes e lanternas deixam a vila tão viva à noite!")
 	else:
 		var tod := WorldAtmosphere.global_time_of_day
 		if tod < 0.34:
-			pool.append("Bom dia! Nada como o ar fresco do amanhecer em Aethra.")
+			pool.append("Bom dia! Nada como o ar fresco e o canto dos pássaros ao amanhecer!")
 		elif tod > 0.68:
-			pool.append("Belo entardecer! As caravanas já estão recolhendo carga.")
+			pool.append("Belo entardecer! As fogueiras da praça já estão acendendo.")
 		elif is_guard:
 			pool.append("Tudo calmo nos portões. Fique atento a cercos nas fronteiras!")
 			pool.append("Se avistar saqueadores na estrada, a guarda agradece ajuda!")
 		else:
-			pool.append("Os mercadores trouxeram suprimentos novos hoje na praça.")
-			pool.append("Dizem que a Forja Real agora aplica encantamentos elementais!")
+			pool.append("As bancas do mercado estão movimentadas hoje na praça!")
+			pool.append("Dizem que há novas cabanas e vilarejos florescendo por todo o reino!")
 
 	if pool.is_empty():
 		return "Saudações, viajante!"
@@ -301,7 +448,7 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 
 	if is_guard:
-		if _night_mode and _guard_patrolling:
+		if _guard_patrolling:
 			var to_g := _target - global_position
 			to_g.y = 0.0
 			_stuck_time += delta
@@ -321,9 +468,12 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity.x = 0.0
 			velocity.z = 0.0
+			var target_rot := _greet_yaw if _greeting_player else guard_facing
+			rotation.y = lerp_angle(rotation.y, target_rot, clampf(delta * 4.2, 0.0, 1.0))
 			_idle_time -= delta
 			if _idle_time <= 0.0:
-				if _night_mode and _rng.randf() < 0.55:
+				var patrol_chance := 0.65 if _night_mode else 0.32
+				if _rng.randf() < patrol_chance:
 					_pick_guard_patrol()
 				else:
 					_pick_guard_idle()
@@ -338,8 +488,17 @@ func _physics_process(delta: float) -> void:
 		_idle_time -= delta
 		velocity.x = 0.0
 		velocity.z = 0.0
-		if _anim and _anim.current_animation != _idle_anim and _anim.has_animation(_idle_anim):
-			_anim.play(_idle_anim)
+		if _greeting_player:
+			rotation.y = lerp_angle(rotation.y, _greet_yaw, clampf(delta * 4.5, 0.0, 1.0))
+		elif role == &"merchant":
+			rotation.y = lerp_angle(rotation.y, look_yaw, clampf(delta * 3.0, 0.0, 1.0))
+		elif role == &"chatter" and has_partner:
+			var dp := partner_pos - global_position
+			if dp.x * dp.x + dp.z * dp.z > 0.05:
+				rotation.y = lerp_angle(rotation.y, atan2(dp.x, dp.z), clampf(delta * 3.5, 0.0, 1.0))
+		var play_clip := "UAL1/Idle_Talking" if (_greeting_player and _speech_timer > 0.0 and _anim != null and _anim.has_animation("UAL1/Idle_Talking")) else _idle_anim
+		if _anim and _anim.current_animation != play_clip and _anim.has_animation(play_clip):
+			_anim.play(play_clip)
 	else:
 		_stuck_time += delta
 		if to.length() < 0.8 or _stuck_time > 9.0:
@@ -354,7 +513,8 @@ func _physics_process(delta: float) -> void:
 			if look.distance_squared_to(global_position) > 0.001:
 				look_at(look, Vector3.UP)
 				rotation.y += model_yaw_offset
-			var move_anim := "UAL1/Run" if (_rain_mode and _anim != null and _anim.has_animation("UAL1/Run")) else "UAL1/Walk"
+			var move_anim := "UAL1/Jog_Fwd" if (_rain_mode and _anim != null and _anim.has_animation("UAL1/Jog_Fwd")) else (
+				"UAL2/Walk_Carry" if (_carry_walk and _anim != null and _anim.has_animation("UAL2/Walk_Carry")) else "UAL1/Walk")
 			if _anim and _anim.current_animation != move_anim and _anim.has_animation(move_anim):
 				_anim.play(move_anim)
 	move_and_slide()

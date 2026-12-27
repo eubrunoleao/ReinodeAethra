@@ -44,6 +44,7 @@ var _wind_player: AudioStreamPlayer
 var _rain_player: AudioStreamPlayer
 var _water_player: AudioStreamPlayer
 var _magma_player: AudioStreamPlayer
+var _town_player: AudioStreamPlayer
 var _thunder_player: AudioStreamPlayer
 var _nature_player: AudioStreamPlayer
 var _combat_sfx_players: Array[AudioStreamPlayer] = []
@@ -58,21 +59,28 @@ var _sfx_bird: AudioStreamWAV
 var _sfx_cricket: AudioStreamWAV
 var _sfx_frog: AudioStreamWAV
 var _sfx_shadow_chime: AudioStreamWAV
+var _sfx_rooster: AudioStreamWAV
+var _sfx_anvil: AudioStreamWAV
+var _sfx_seagull: AudioStreamWAV
+var _sfx_owl: AudioStreamWAV
 var _sfx_thunder: AudioStreamWAV
 var _sfx_combat: Dictionary = {}
 
 var _rng := RandomNumberGenerator.new()
 var _sample_timer: float = 0.0
-var _nature_timer: float = 5.0
+var _nature_timer: float = 3.5
 
 var _target_wind: float = 0.15
 var _target_rain: float = 0.0
 var _target_water: float = 0.0
 var _target_magma: float = 0.0
+var _target_town: float = 0.0
 var _cur_wind: float = 0.0
 var _cur_rain: float = 0.0
 var _cur_water: float = 0.0
 var _cur_magma: float = 0.0
+var _cur_town: float = 0.0
+var _in_settlement: bool = false
 var _pad_blend: float = 1.0
 var _combat_timer: float = 0.0
 
@@ -119,6 +127,7 @@ func _build_loop_players() -> void:
 	_rain_player = _make_loop_player("SomChuva", _synth_filtered_noise(2.2, 0.48, 0.10, 0.28), _sfx_bus)
 	_water_player = _make_loop_player("SomAgua", _synth_water_loop(2.6), _sfx_bus)
 	_magma_player = _make_loop_player("SomMagma", _synth_magma_loop(2.6), _sfx_bus)
+	_town_player = _make_loop_player("SomVila", _synth_town_murmur(3.2), _sfx_bus)
 
 func _build_oneshot_streams() -> void:
 	_thunder_player = AudioStreamPlayer.new()
@@ -136,6 +145,10 @@ func _build_oneshot_streams() -> void:
 	_sfx_cricket = _synth_cricket_pulse()
 	_sfx_frog = _synth_frog_croak()
 	_sfx_shadow_chime = _synth_shadow_chime()
+	_sfx_rooster = _synth_rooster_crow()
+	_sfx_anvil = _synth_anvil_clink()
+	_sfx_seagull = _synth_seagull_call()
+	_sfx_owl = _synth_owl_hoot()
 
 	_combat_sfx_players.clear()
 	for i in 3:
@@ -191,11 +204,13 @@ func _process(delta: float) -> void:
 	_cur_rain = lerpf(_cur_rain, _target_rain, smooth)
 	_cur_water = lerpf(_cur_water, _target_water, smooth)
 	_cur_magma = lerpf(_cur_magma, _target_magma, smooth)
+	_cur_town = lerpf(_cur_town, _target_town, smooth)
 
 	_set_linear_volume(_wind_player, _cur_wind * 0.24)
 	_set_linear_volume(_rain_player, _cur_rain * 0.20)
 	_set_linear_volume(_water_player, _cur_water * 0.22)
 	_set_linear_volume(_magma_player, _cur_magma * 0.24)
+	_set_linear_volume(_town_player, _cur_town * 0.14)
 
 	# Crossfade suave entre pads musicais ao mudar de território.
 	if _pad_blend < 1.0:
@@ -265,6 +280,11 @@ func _evaluate_environment() -> void:
 			magma_prox = maxf(magma_prox, clampf(1.0 - near_m / 75.0, 0.0, 1.0))
 	_target_magma = magma_prox
 
+	# 4b. Vida urbana suave (murmúrio de praça/mercado ao entrar em cidades, vilas e aldeias).
+	_in_settlement = world_map.is_in_settlement(pos.x, pos.z)
+	var is_late_night := atmosphere != null and atmosphere.night_factor() > 0.65
+	_target_town = (0.35 if is_late_night else 0.95) if _in_settlement else 0.0
+
 	# 5. Trilha musical adaptativa: Combate > Navegação no Barco > Território atual.
 	var want_theme: StringName = bid
 	if _combat_timer > 0.0:
@@ -300,7 +320,9 @@ func _on_thunder_struck(intensity: float) -> void:
 	_thunder_player.play()
 
 func _trigger_nature_call() -> void:
-	_nature_timer = _rng.randf_range(4.8, 11.5)
+	var tod := WorldAtmosphere.global_time_of_day
+	var is_dawn := tod >= 0.21 and tod <= 0.34
+	_nature_timer = _rng.randf_range(2.8, 6.2) if is_dawn else _rng.randf_range(3.6, 8.8)
 	if _nature_player == null or _nature_player.playing or atmosphere == null:
 		return
 	if atmosphere.storm_intensity() > 0.45:
@@ -310,24 +332,52 @@ func _trigger_nature_call() -> void:
 	var stream: AudioStreamWAV = null
 	var vol := 0.10
 	var pitch := _rng.randf_range(0.90, 1.14)
-	match bid:
-		&"humano", &"elfo":
-			if is_night:
-				stream = _sfx_cricket
-				vol = 0.08
-			elif atmosphere.rain_intensity() < 0.3:
-				stream = _sfx_bird
-				vol = 0.11
-		&"orc":
-			stream = _sfx_frog
-			vol = 0.12
-			pitch = _rng.randf_range(0.82, 1.08)
-		&"sombrio":
-			stream = _sfx_shadow_chime
+
+	# Sons vivos de vilarejo: galo ao amanhecer e bigorna de ferreiro durante o dia!
+	if _in_settlement and not is_night:
+		if is_dawn and _rng.randf() < 0.42:
+			stream = _sfx_rooster
+			vol = 0.13
+			pitch = _rng.randf_range(0.92, 1.08)
+		elif _rng.randf() < 0.38:
+			stream = _sfx_anvil
 			vol = 0.10
-			pitch = _rng.randf_range(0.86, 1.12)
-		_:
-			return
+			pitch = _rng.randf_range(0.88, 1.15)
+
+	# Gaivotas perto do mar e do Lago Central durante o dia!
+	if stream == null and not is_night and _target_water > 0.40 and atmosphere.rain_intensity() < 0.35 and _rng.randf() < 0.45:
+		stream = _sfx_seagull
+		vol = 0.10
+		pitch = _rng.randf_range(0.88, 1.12)
+
+	if stream == null:
+		match bid:
+			&"humano", &"elfo":
+				if is_night:
+					stream = _sfx_owl if _rng.randf() < 0.28 else _sfx_cricket
+					vol = 0.09
+				elif atmosphere.rain_intensity() < 0.3:
+					stream = _sfx_bird
+					vol = 0.12
+			&"orc":
+				stream = _sfx_frog
+				vol = 0.12
+				pitch = _rng.randf_range(0.82, 1.08)
+			&"sombrio":
+				stream = _sfx_owl if (is_night and _rng.randf() < 0.35) else _sfx_shadow_chime
+				vol = 0.10
+				pitch = _rng.randf_range(0.86, 1.12)
+			&"anao":
+				if is_night:
+					stream = _sfx_owl
+					vol = 0.09
+				elif _in_settlement:
+					stream = _sfx_anvil
+					vol = 0.12
+				else:
+					return
+			_:
+				return
 	if stream == null:
 		return
 	_nature_player.stream = stream
@@ -521,6 +571,104 @@ func _synth_shadow_chime() -> AudioStreamWAV:
 		var env := smoothstep(0.0, 0.06, u) * exp(-u * 3.8)
 		var tone := sin(TAU * 554.37 * t) * 0.6 + sin(TAU * 830.61 * t) * 0.28 + sin(TAU * 1108.73 * t) * 0.12
 		raw[i] = tone * env * 0.30
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_town_murmur(dur: float) -> AudioStreamWAV:
+	var count := int(dur * float(NOISE_RATE))
+	var fade := int(0.35 * float(NOISE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count + fade)
+	var lp := 0.0
+	var hp := 0.0
+	for i in count + fade:
+		var t := float(i) / float(NOISE_RATE)
+		var white := _rng.randf_range(-1.0, 1.0)
+		lp += (white - lp) * 0.16
+		hp += (lp - hp) * 0.04
+		var band := lp - hp
+		var voice_mod := 0.65 + 0.35 * sin(TAU * 1.4 * t) * cos(TAU * 0.65 * t)
+		var warmth := sin(TAU * 220.0 * t) * 0.06 + sin(TAU * 330.0 * t) * 0.04
+		raw[i] = clampf((band * 1.55 + warmth) * 0.36 * voice_mod, -0.95, 0.95)
+	return _pack_loop_wav(raw, count, fade, NOISE_RATE)
+
+func _synth_rooster_crow() -> AudioStreamWAV:
+	var dur := 0.95
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var env := 0.0
+		var freq := 820.0
+		if t < 0.16:
+			var u := t / 0.16
+			env = sin(PI * u) * 0.72
+			freq = lerpf(720.0, 1080.0, u)
+		elif t > 0.22 and t < 0.36:
+			var u := (t - 0.22) / 0.14
+			env = sin(PI * u) * 0.85
+			freq = lerpf(980.0, 1280.0, u)
+		elif t > 0.42 and t < 0.90:
+			var u := (t - 0.42) / 0.48
+			env = smoothstep(0.0, 0.12, u) * exp(-maxf(u - 0.3, 0.0) * 3.8)
+			freq = lerpf(1360.0, 880.0, smoothstep(0.35, 1.0, u))
+		phase += TAU * freq / float(TONE_RATE)
+		raw[i] = (sin(phase) * 0.68 + sin(phase * 2.0) * 0.24 + sin(phase * 3.0) * 0.08) * env * 0.34
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_anvil_clink() -> AudioStreamWAV:
+	var dur := 0.68
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var s := 0.0
+		for hit_t in [0.0, 0.28]:
+			if t >= hit_t:
+				var dt := t - float(hit_t)
+				var env := exp(-dt * 11.5)
+				var ring := sin(TAU * 1180.0 * dt) * 0.50 + sin(TAU * 1840.0 * dt) * 0.32 + sin(TAU * 2760.0 * dt) * 0.18
+				s += ring * env * (0.42 if hit_t == 0.0 else 0.32)
+		raw[i] = clampf(s, -0.95, 0.95)
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_seagull_call() -> AudioStreamWAV:
+	var dur := 0.64
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var u := t / dur
+		var env := sin(PI * u) * (0.85 + 0.15 * sin(TAU * 16.0 * t))
+		var freq := lerpf(1650.0, 2380.0, sin(PI * minf(u * 1.4, 1.0))) - u * 420.0
+		phase += TAU * freq / float(TONE_RATE)
+		raw[i] = (sin(phase) * 0.72 + sin(phase * 2.0) * 0.28) * env * 0.28
+	return _pack_oneshot_wav(raw, TONE_RATE)
+
+func _synth_owl_hoot() -> AudioStreamWAV:
+	var dur := 0.85
+	var count := int(dur * float(TONE_RATE))
+	var raw := PackedFloat32Array()
+	raw.resize(count)
+	var phase := 0.0
+	for i in count:
+		var t := float(i) / float(TONE_RATE)
+		var env := 0.0
+		var freq := 420.0
+		if t < 0.24:
+			var u := t / 0.24
+			env = sin(PI * u) * 0.75
+			freq = lerpf(440.0, 405.0, u)
+		elif t > 0.36 and t < 0.80:
+			var u := (t - 0.36) / 0.44
+			env = sin(PI * u)
+			freq = lerpf(415.0, 345.0, u)
+		phase += TAU * freq / float(TONE_RATE)
+		raw[i] = (sin(phase) * 0.88 + sin(phase * 2.0) * 0.12) * env * 0.32
 	return _pack_oneshot_wav(raw, TONE_RATE)
 
 func _synth_swing() -> AudioStreamWAV:

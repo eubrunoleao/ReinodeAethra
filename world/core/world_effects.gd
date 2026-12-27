@@ -19,6 +19,10 @@ var _splash_mat: StandardMaterial3D
 var _ground_mist: GPUParticles3D
 var _mist_mat: StandardMaterial3D
 
+var _ambient_life: GPUParticles3D
+var _life_pmat: ParticleProcessMaterial
+var _life_mat: StandardMaterial3D
+
 var _last_pos: Vector3 = Vector3.ZERO
 var _had_pos: bool = false
 var _was_in_water: bool = false
@@ -33,6 +37,7 @@ func setup(p_map: WorldMap, p_target: Node3D, p_atmo = null) -> void:
 	_build_dust_emitter()
 	_build_splash_emitter()
 	_build_ground_mist()
+	_build_ambient_life()
 
 static func _get_soft_tex() -> Texture2D:
 	if _soft_tex != null:
@@ -142,6 +147,44 @@ func _build_ground_mist() -> void:
 	_ground_mist.draw_pass_1 = quad
 	add_child(_ground_mist)
 
+func _build_ambient_life() -> void:
+	_ambient_life = GPUParticles3D.new()
+	_ambient_life.name = "VidaAmbienteParticulas"
+	_ambient_life.amount = maxi(18, int(52.0 * Graphics.particle_scale))
+	_ambient_life.lifetime = 5.4
+	_ambient_life.preprocess = 2.4
+	_ambient_life.emitting = true
+	_ambient_life.visibility_aabb = AABB(Vector3(-30, -8, -30), Vector3(60, 22, 60))
+	_life_pmat = ParticleProcessMaterial.new()
+	_life_pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	_life_pmat.emission_box_extents = Vector3(24.0, 5.5, 24.0)
+	_life_pmat.direction = Vector3(0.45, 0.15, 0.20)
+	_life_pmat.spread = 65.0
+	_life_pmat.initial_velocity_min = 0.35
+	_life_pmat.initial_velocity_max = 1.15
+	_life_pmat.gravity = Vector3(0.25, -0.18, 0.12)
+	_life_pmat.turbulence_enabled = true
+	_life_pmat.turbulence_noise_strength = 1.15
+	_life_pmat.turbulence_noise_scale = 2.8
+	_life_pmat.scale_min = 0.26
+	_life_pmat.scale_max = 0.62
+	_ambient_life.process_material = _life_pmat
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.32, 0.32)
+	_life_mat = StandardMaterial3D.new()
+	_life_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_life_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_life_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_life_mat.albedo_texture = _get_soft_tex()
+	_life_mat.albedo_color = Color(1.0, 0.94, 0.68, 0.72)
+	_life_mat.emission_enabled = true
+	_life_mat.emission = Color(1.0, 0.92, 0.58)
+	_life_mat.emission_energy_multiplier = 0.85
+	quad.material = _life_mat
+	_ambient_life.draw_pass_1 = quad
+	add_child(_ambient_life)
+
 func _process(delta: float) -> void:
 	if target == null or world_map == null or delta <= 0.0001:
 		return
@@ -209,3 +252,72 @@ func _process(delta: float) -> void:
 				_mist_mat.albedo_color = Color(0.54, 0.42, 0.70, 0.18)
 			else:
 				_mist_mat.albedo_color = Color(0.82, 0.88, 0.94, 0.16)
+
+		# 4. Vida atmosférica flutuante (pétalas, pólen, folhas de outono, brasas, esporos e vaga-lumes noturnos).
+		if _ambient_life != null:
+			var base_life_y := maxf(gh, wl if wl != -INF else 0.0)
+			_ambient_life.global_position = Vector3(pos.x, base_life_y + 4.2, pos.z)
+			var is_night := WorldAtmosphere.global_night_factor > 0.35
+			var season := WorldSeasons.global_season
+			if is_night and bid != &"anao":
+				var fcol := Color(0.96, 1.0, 0.46, 0.88)
+				if bid == &"elfo":
+					fcol = Color(0.42, 1.0, 0.80, 0.90)
+				elif bid == &"sombrio":
+					fcol = Color(0.78, 0.44, 1.0, 0.90)
+				elif bid == &"draconiano":
+					fcol = Color(1.0, 0.48, 0.14, 0.92)
+				elif bid == &"orc":
+					fcol = Color(0.64, 0.98, 0.34, 0.86)
+				_life_mat.albedo_color = fcol
+				_life_mat.emission = Color(fcol.r, fcol.g, fcol.b)
+				_life_mat.emission_energy_multiplier = 2.4
+				_life_pmat.gravity = Vector3(0.08, 0.18, 0.06)
+			else:
+				match bid:
+					&"draconiano":
+						_life_mat.albedo_color = Color(1.0, 0.48, 0.14, 0.88)
+						_life_mat.emission = Color(1.0, 0.42, 0.08)
+						_life_mat.emission_energy_multiplier = 2.2
+						_life_pmat.gravity = Vector3(0.45, 0.95, 0.18)
+					&"elfo":
+						_life_mat.albedo_color = Color(0.54, 1.0, 0.82, 0.78)
+						_life_mat.emission = Color(0.40, 0.98, 0.78)
+						_life_mat.emission_energy_multiplier = 1.45
+						_life_pmat.gravity = Vector3(0.18, 0.16, 0.12)
+					&"sombrio":
+						_life_mat.albedo_color = Color(0.76, 0.48, 1.0, 0.76)
+						_life_mat.emission = Color(0.70, 0.36, 1.0)
+						_life_mat.emission_energy_multiplier = 1.55
+						_life_pmat.gravity = Vector3(0.12, 0.24, 0.08)
+					&"orc":
+						_life_mat.albedo_color = Color(0.66, 0.96, 0.38, 0.72)
+						_life_mat.emission = Color(0.56, 0.90, 0.30)
+						_life_mat.emission_energy_multiplier = 1.05
+						_life_pmat.gravity = Vector3(0.14, 0.14, 0.10)
+					&"anao":
+						_life_mat.albedo_color = Color(0.90, 0.96, 1.0, 0.72)
+						_life_mat.emission = Color(0.78, 0.90, 1.0)
+						_life_mat.emission_energy_multiplier = 0.55
+						_life_pmat.gravity = Vector3(0.65, -0.85, 0.25)
+					_:
+						if season == WorldSeasons.Season.OUTONO:
+							_life_mat.albedo_color = Color(0.98, 0.58, 0.22, 0.82)
+							_life_mat.emission = Color(0.96, 0.54, 0.20)
+							_life_mat.emission_energy_multiplier = 0.40
+							_life_pmat.gravity = Vector3(0.52, -0.58, 0.24)
+						elif season == WorldSeasons.Season.INVERNO:
+							_life_mat.albedo_color = Color(0.92, 0.97, 1.0, 0.76)
+							_life_mat.emission = Color(0.84, 0.92, 1.0)
+							_life_mat.emission_energy_multiplier = 0.45
+							_life_pmat.gravity = Vector3(0.45, -0.75, 0.20)
+						elif season == WorldSeasons.Season.PRIMAVERA:
+							_life_mat.albedo_color = Color(1.0, 0.82, 0.90, 0.80)
+							_life_mat.emission = Color(1.0, 0.80, 0.86)
+							_life_mat.emission_energy_multiplier = 0.55
+							_life_pmat.gravity = Vector3(0.32, -0.24, 0.16)
+						else:
+							_life_mat.albedo_color = Color(1.0, 0.95, 0.68, 0.72)
+							_life_mat.emission = Color(1.0, 0.92, 0.56)
+							_life_mat.emission_energy_multiplier = 0.75
+							_life_pmat.gravity = Vector3(0.28, -0.14, 0.15)

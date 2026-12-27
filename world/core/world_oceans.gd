@@ -14,13 +14,30 @@ signal profile_changed
 const AETHRA_THEME := preload("res://world/ui/aethra_theme.gd")
 const SpellVFX := preload("res://world/vfx/spell_vfx.gd")
 const SeaSerpentBossScript := preload("res://world/npc/sea_serpent_boss.gd")
+const BANNER_SHADER := preload("res://world/shaders/banner_wind.gdshader")
 
 const LOAD_DIST := 520.0
 const UNLOAD_DIST := 660.0
+const SHIP_LOAD_DIST := 780.0
+const SHIP_UNLOAD_DIST := 920.0
 const SERPENT_LOAD_DIST := 440.0
 const SERPENT_UNLOAD_DIST := 580.0
 const INTERACT_DIST := 17.5
 const SHOAL_RESPAWN := 95.0
+
+## Rotas navais vivas (barcos pesqueiros no Lago Central + caravelas mercantes costeiras).
+const SHIP_ROUTES := [
+	{"id": "lake_boat_1", "nome": "Veleiro do Lago", "center": Vector2(0.0, -150.0), "rx": 245.0, "rz": 225.0, "speed": 0.042, "phase": 0.4, "lake": true,  "scale": 0.72, "sail": Color("#f2e8cf"), "trim": Color("#2a58a8")},
+	{"id": "lake_boat_2", "nome": "Barco de Pesca",  "center": Vector2(0.0, -150.0), "rx": 310.0, "rz": 290.0, "speed": -0.034,"phase": 3.6, "lake": true,  "scale": 0.66, "sail": Color("#e8dec6"), "trim": Color("#288a68")},
+	{"id": "sea_ship_sw", "nome": "Caravela Real",   "center": Vector2(-3950.0, 2280.0), "rx": 290.0, "rz": 240.0, "speed": 0.032, "phase": 0.0, "lake": false, "scale": 1.15, "sail": Color("#f5ecd8"), "trim": Color("#1d4588")},
+	{"id": "sea_ship_w",  "nome": "Mercador Oeste",  "center": Vector2(-4460.0, 420.0),  "rx": 220.0, "rz": 380.0, "speed": -0.028,"phase": 1.2, "lake": false, "scale": 1.10, "sail": Color("#eee4cc"), "trim": Color("#c89834")},
+	{"id": "sea_ship_nw", "nome": "Veleiro do Brejo","center": Vector2(-3850.0, -2260.0),"rx": 320.0, "rz": 240.0, "speed": 0.030, "phase": 2.1, "lake": false, "scale": 1.05, "sail": Color("#dfd8be"), "trim": Color("#466e2c")},
+	{"id": "sea_ship_n",  "nome": "Cisne de Elysiania","center": Vector2(-1320.0, -3420.0),"rx": 380.0,"rz": 210.0,"speed": 0.031, "phase": 0.8, "lake": false, "scale": 1.15, "sail": Color("#eefaf2"), "trim": Color("#1f8a68")},
+	{"id": "sea_ship_ne", "nome": "Quebra-Gelo Anão","center": Vector2(1980.0, -3480.0), "rx": 340.0, "rz": 220.0, "speed": -0.027,"phase": 4.0, "lake": false, "scale": 1.20, "sail": Color("#e4e8ee"), "trim": Color("#d89032")},
+	{"id": "sea_ship_e",  "nome": "Galeão do Véu",   "center": Vector2(4460.0, -480.0),  "rx": 220.0, "rz": 390.0, "speed": 0.029, "phase": 1.7, "lake": false, "scale": 1.15, "sail": Color("#d4cbe4"), "trim": Color("#6d38b8")},
+	{"id": "sea_ship_se", "nome": "Navio das Cinzas","center": Vector2(2760.0, 3080.0),  "rx": 320.0, "rz": 240.0, "speed": -0.030,"phase": 2.8, "lake": false, "scale": 1.18, "sail": Color("#e6d2c2"), "trim": Color("#a82c1c")},
+	{"id": "sea_ship_s",  "nome": "Brigantim do Sul","center": Vector2(-1280.0, 3220.0), "rx": 400.0, "rz": 190.0, "speed": 0.033, "phase": 5.1, "lake": false, "scale": 1.08, "sail": Color("#f2e7d0"), "trim": Color("#b46e2a")},
+]
 
 const SEA_SERPENT_DEF := {
 	"id": "boss_leviata_mares",
@@ -96,6 +113,7 @@ var profile: PlayerProfile
 
 var _wrecks: Array[Dictionary] = []
 var _shoals: Array[Dictionary] = []
+var _ships: Array[Dictionary] = []
 var _serpent_node: Node3D
 var _near_wreck: Dictionary = {}
 var _near_shoal: Dictionary = {}
@@ -136,6 +154,13 @@ func _init_catalogs() -> void:
 		s["ring_pivot"] = null
 		s["respawn"] = 0.0
 		_shoals.append(s)
+
+	_ships.clear()
+	for sh_any in SHIP_ROUTES:
+		var sh: Dictionary = (sh_any as Dictionary).duplicate()
+		sh["node"] = null
+		sh["water_y"] = float(world_map.lake.get("nivel", 2.0)) if bool(sh["lake"]) else 0.0
+		_ships.append(sh)
 
 func _water_y_at(p2: Vector2, hint: String) -> float:
 	if world_map != null:
@@ -184,6 +209,39 @@ func _process(delta: float) -> void:
 		var rp = s["ring_pivot"]
 		if rp != null and is_instance_valid(rp):
 			(rp as Node3D).rotation.y += delta * 1.45
+
+	# Atualiza posição e balanço suave das embarcações vivas no Lago Central e oceanos.
+	var pp2 := Vector2(player.global_position.x, player.global_position.z)
+	for sh in _ships:
+		var ctr: Vector2 = sh["center"] as Vector2
+		var rx: float = float(sh["rx"])
+		var rz: float = float(sh["rz"])
+		var spd: float = float(sh["speed"])
+		var ang := float(sh["phase"]) + _anim_t * spd
+		var sx := ctr.x + cos(ang) * rx
+		var sz := ctr.y + sin(ang) * rz
+		var is_lake := bool(sh["lake"])
+		var ice_block := is_lake and WorldSeasons.global_ice_active
+		var d2 := pp2.distance_to(Vector2(sx, sz))
+		var nd: Node3D = sh["node"]
+		if nd == null and not ice_block and d2 <= SHIP_LOAD_DIST:
+			nd = _spawn_ship_3d(sh)
+			sh["node"] = nd
+		elif nd != null and (ice_block or d2 >= SHIP_UNLOAD_DIST):
+			if is_instance_valid(nd):
+				nd.queue_free()
+			sh["node"] = null
+			nd = null
+		if nd != null and is_instance_valid(nd):
+			var tx := -sin(ang) * rx * spd
+			var tz := cos(ang) * rz * spd
+			var yaw := atan2(tx, tz)
+			var wy: float = float(sh["water_y"])
+			var bob := sin(_anim_t * 1.7 + float(sh["phase"])) * 0.14
+			var roll := sin(_anim_t * 1.3 + float(sh["phase"]) * 1.7) * 0.055
+			var pitch := cos(_anim_t * 1.5 + float(sh["phase"])) * 0.035
+			nd.position = Vector3(sx, wy + bob, sz)
+			nd.rotation = Vector3(pitch, yaw, roll)
 
 	_check_timer += delta
 	if _check_timer < 0.20:
@@ -397,6 +455,81 @@ func _spawn_shoal_3d(s: Dictionary) -> Dictionary:
 	lbl.position = Vector3(0.0, 2.2, 0.0); lbl.visibility_range_end = 110.0
 	root.add_child(lbl)
 	return {"root": root, "pivot": pivot}
+
+func _spawn_ship_3d(sh: Dictionary) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Navio_" + String(sh["id"])
+	var sc := float(sh.get("scale", 1.0))
+	root.scale = Vector3(sc, sc, sc)
+	add_child(root)
+
+	var hull_mat := WorldPBR.make("wood", Color("#5e3f25"), 0.84, 0.0, 0.30)
+	var deck_mat := WorldPBR.make("wood", Color("#8a643d"), 0.82, 0.0, 0.28)
+	var trim_mat := _make_mat(sh["trim"] as Color, 0.65)
+	var mast_mat := WorldPBR.make("wood", Color("#4e341e"), 0.86, 0.0, 0.32)
+
+	# Casco elegante + proa afunilada + castelo de popa + amuradas laterais.
+	_add_box(root, Vector3(0.0, 0.55, 0.0), Vector3(3.1, 1.35, 8.2), hull_mat)
+	_add_box(root, Vector3(0.0, 0.68, 4.95), Vector3(1.85, 1.15, 2.3), hull_mat)
+	_add_box(root, Vector3(0.0, 1.24, 0.2), Vector3(2.85, 0.14, 7.8), deck_mat)
+	_add_box(root, Vector3(0.0, 1.75, -2.95), Vector3(2.95, 1.15, 2.5), hull_mat)
+	_add_box(root, Vector3(0.0, 2.36, -2.95), Vector3(3.05, 0.12, 2.6), deck_mat)
+	for sx in [-1.52, 1.52]:
+		_add_box(root, Vector3(sx, 1.48, 0.2), Vector3(0.14, 0.45, 7.6), hull_mat)
+		_add_box(root, Vector3(sx * 1.02, 1.12, 0.0), Vector3(0.08, 0.22, 8.3), trim_mat)
+	# Gurupés na proa.
+	var bowsprit := _add_cyl(root, Vector3(0.0, 1.65, 6.45), 0.08, 0.14, 3.4, mast_mat)
+	bowsprit.rotation.x = 1.22
+
+	# Mastro principal + vergas + vela enfunada animada pelo shader de vento!
+	_add_cyl(root, Vector3(0.0, 4.9, 0.35), 0.11, 0.18, 8.2, mast_mat)
+	var yard := _add_cyl(root, Vector3(0.0, 7.4, 0.48), 0.07, 0.07, 5.2, mast_mat)
+	yard.rotation.z = PI * 0.5
+	var yard_lo := _add_cyl(root, Vector3(0.0, 3.0, 0.48), 0.06, 0.06, 4.8, mast_mat)
+	yard_lo.rotation.z = PI * 0.5
+
+	var sail_mi := MeshInstance3D.new()
+	var sq := QuadMesh.new()
+	sq.size = Vector2(4.7, 4.3)
+	sq.subdivide_width = 3
+	sq.subdivide_depth = 5
+	sail_mi.mesh = sq
+	var smat := ShaderMaterial.new()
+	smat.shader = BANNER_SHADER
+	smat.set_shader_parameter("primary_color", sh["sail"] as Color)
+	smat.set_shader_parameter("accent_color", sh["trim"] as Color)
+	smat.set_shader_parameter("wind_strength", 0.34)
+	smat.set_shader_parameter("wind_speed", 2.4)
+	AssetLoader.register_wind_material(smat, 0.34, 2.4, 0.0)
+	sail_mi.material_override = smat
+	sail_mi.position = Vector3(0.0, 5.2, 0.58)
+	sail_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	sail_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	root.add_child(sail_mi)
+
+	# Lanterna dourada na popa que ilumina o navio ao anoitecer!
+	var lan_orb := MeshInstance3D.new()
+	var lsp := SphereMesh.new(); lsp.radius = 0.22; lsp.height = 0.44; lsp.radial_segments = 6; lsp.rings = 4
+	lan_orb.mesh = lsp
+	var lmat := StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.albedo_color = Color(1.0, 0.88, 0.52)
+	lmat.emission_enabled = true; lmat.emission = Color(1.0, 0.80, 0.40); lmat.emission_energy_multiplier = 3.2
+	lan_orb.material_override = lmat
+	lan_orb.position = Vector3(0.0, 3.05, -4.15)
+	lan_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lan_orb.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	root.add_child(lan_orb)
+
+	var lt := OmniLight3D.new()
+	lt.light_color = Color(1.0, 0.82, 0.46); lt.light_energy = 2.0; lt.omni_range = 24.0
+	lt.shadow_enabled = false; lt.distance_fade_enabled = true
+	lt.distance_fade_begin = 90.0; lt.distance_fade_length = 30.0
+	lt.position = Vector3(0.0, 3.25, -4.15)
+	lt.set_meta("base_energy", 2.2); lt.set_meta("day_ratio", 0.08); lt.set_meta("flicker", 0.10)
+	lt.add_to_group("night_light")
+	root.add_child(lt)
+	return root
 
 func _build_ui() -> void:
 	_ui_layer = CanvasLayer.new()

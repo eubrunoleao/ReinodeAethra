@@ -14,6 +14,8 @@ extends Node3D
 
 const LOAD_RADIUS := 290.0
 const UNLOAD_RADIUS := 370.0
+const TRAVELER_LOAD_RADIUS := 230.0
+const TRAVELER_UNLOAD_RADIUS := 300.0
 const CRATE_PATH := "res://assets/packs/medieval_village/glTF/Prop_Crate.gltf"
 const WOOD_TEX_ALBEDO := "res://assets/packs/medieval_village/glTF/T_WoodTrim_BaseColor.png"
 const WOOD_TEX_NORMAL := "res://assets/packs/medieval_village/glTF/T_WoodTrim_Normal.png"
@@ -29,48 +31,80 @@ const ROAD_THEMES := {
 	"Estrada Real": {
 		"nome": "Caravana Real · Asmeridios", "raca": "humano",
 		"tarp": Color("#214c8c"), "trim": Color("#e0b848"), "coat": Color("#6e3e22"),
-		"speed": 4.7, "count": 2,
+		"speed": 4.7, "count": 3, "riders": 2, "walkers": 3,
 	},
 	"Estrada do Sul": {
 		"nome": "Comboio da Fronteira Sul", "raca": "humano",
 		"tarp": Color("#945e28"), "trim": Color("#e8c868"), "coat": Color("#825232"),
-		"speed": 4.6, "count": 2,
+		"speed": 4.6, "count": 3, "riders": 2, "walkers": 3,
 	},
 	"Trilha do Pântano": {
 		"nome": "Caravana do Pântano", "raca": "orc",
 		"tarp": Color("#46642a"), "trim": Color("#b4c852"), "coat": Color("#4b3526"),
-		"speed": 4.2, "count": 1,
+		"speed": 4.2, "count": 2, "riders": 1, "walkers": 2,
 	},
 	"Via Élfica": {
 		"nome": "Escoltas de Elysiania", "raca": "elfo",
 		"tarp": Color("#1e7e5c"), "trim": Color("#d8f0dc"), "coat": Color("#cfc2aa"),
-		"speed": 4.9, "count": 1,
+		"speed": 4.9, "count": 2, "riders": 2, "walkers": 3,
 	},
 	"Rota da Cordilheira": {
 		"nome": "Comboio de Ferro · Eldros", "raca": "anao",
 		"tarp": Color("#4a586b"), "trim": Color("#e6a23c"), "coat": Color("#382b24"),
-		"speed": 4.3, "count": 2,
+		"speed": 4.3, "count": 2, "riders": 1, "walkers": 2,
 	},
 	"Estrada das Cinzas": {
 		"nome": "Caravana das Cinzas", "raca": "draconiano",
 		"tarp": Color("#8c281c"), "trim": Color("#f58a2c"), "coat": Color("#2a2224"),
-		"speed": 4.5, "count": 1,
+		"speed": 4.5, "count": 2, "riders": 1, "walkers": 2,
 	},
 	"Estrada do Vale": {
 		"nome": "Mercadores do Vale", "raca": "humano",
 		"tarp": Color("#7d5434"), "trim": Color("#e4be64"), "coat": Color("#7c4e2c"),
-		"speed": 4.5, "count": 1,
+		"speed": 4.5, "count": 2, "riders": 1, "walkers": 2,
 	},
 	"Passagem do Norte": {
 		"nome": "Patrulha do Norte", "raca": "sombrio",
 		"tarp": Color("#4e2c72"), "trim": Color("#be92f2"), "coat": Color("#262030"),
-		"speed": 4.6, "count": 1,
+		"speed": 4.6, "count": 2, "riders": 2, "walkers": 2,
+	},
+	"Rota de Valedouro": {
+		"nome": "Comboio de Valedouro", "raca": "humano",
+		"tarp": Color("#2d6e4e"), "trim": Color("#ecc452"), "coat": Color("#7a4a28"),
+		"speed": 4.7, "count": 2, "riders": 1, "walkers": 3,
+	},
+	"Estrada da Penumbra": {
+		"nome": "Caravana do Crepúsculo", "raca": "sombrio",
+		"tarp": Color("#3d255e"), "trim": Color("#b48cf6"), "coat": Color("#2d2638"),
+		"speed": 4.5, "count": 2, "riders": 1, "walkers": 2,
+	},
+	"Trilha das Copas": {
+		"nome": "Mensageiros da Floresta", "raca": "elfo",
+		"tarp": Color("#2b8668"), "trim": Color("#a8f2d8"), "coat": Color("#d4c8b4"),
+		"speed": 4.8, "count": 2, "riders": 1, "walkers": 2,
 	},
 }
+
+const TRAVELER_LINES := [
+	"Boa viagem pelas estradas de Aethra!",
+	"A estalagem adiante tem sopa quente e lareira acesa!",
+	"As estradas estão muito mais movimentadas e seguras hoje!",
+	"Acabei de passar pela praça da vila — o mercado está cheio!",
+	"Se for cruzar o Lago Central, procure a balsa no cais!",
+	"Que o vento sopre a favor da sua jornada, aventureiro!",
+]
+const RIDER_LINES := [
+	"Patrulha das estradas! Caminho livre adiante!",
+	"Levando despachos urgentes entre as cidades do reino!",
+	"Mantenha a guarda erguida fora das muralhas, viajante!",
+	"Saudações a cavalo! Belo dia para galopar por Aethra!",
+]
 
 var world_map: WorldMap
 var target: Node3D
 var _caravans: Array[Dictionary] = []
+var _riders: Array[Dictionary] = []
+var _travelers: Array[Dictionary] = []
 var _broken_bridges: Dictionary = {}   # bridge_id -> Vector2 pos
 var _bridge_positions: Dictionary = {} # bridge_id -> Vector2 pos
 var _time: float = 0.0
@@ -92,9 +126,13 @@ func set_bridge_broken(bridge_id: String, broken: bool) -> void:
 
 func _build_routes() -> void:
 	_caravans.clear()
+	_riders.clear()
+	_travelers.clear()
 	if world_map == null:
 		return
 	var cid := 0
+	var rid := 0
+	var tid := 0
 	for road in world_map.roads:
 		var rname: String = String(road.get("nome", "Estrada"))
 		var pts: PackedVector2Array = road["pontos"]
@@ -110,7 +148,7 @@ func _build_routes() -> void:
 		var theme: Dictionary = ROAD_THEMES.get(rname, {
 			"nome": "Caravana Mercante", "raca": "humano",
 			"tarp": Color("#7c6244"), "trim": Color("#d8b458"), "coat": Color("#6e3e22"),
-			"speed": 4.5, "count": 1,
+			"speed": 4.5, "count": 1, "riders": 1, "walkers": 2,
 		})
 		var n_units: int = int(theme["count"])
 		for k in n_units:
@@ -139,6 +177,53 @@ func _build_routes() -> void:
 				"last_y": -INF,
 			})
 			cid += 1
+
+		# Batedores e mensageiros montados patrulhando as estradas entre cidades.
+		var n_riders: int = int(theme.get("riders", 1))
+		for k in n_riders:
+			var rfrac := fposmod(0.18 + (float(k) + 0.5) / float(maxi(n_riders, 1)), 0.92)
+			_riders.append({
+				"id": rid,
+				"raca": String(theme["raca"]),
+				"tarp": theme["tarp"] as Color,
+				"trim": theme["trim"] as Color,
+				"coat": (theme["coat"] as Color).lightened(0.08 if k % 2 == 0 else -0.06),
+				"pts": pts, "cum": cum, "total_len": total_len,
+				"dist": total_len * clampf(rfrac, 0.08, 0.92),
+				"dir": 1.0 if (rid % 2 == 0) else -1.0,
+				"speed": 6.6 + float(rid % 3) * 0.45,
+				"side": 1.85 if (rid % 2 == 0) else -1.85,
+				"gait_t": float(rid) * 1.7,
+				"smooth_yaw": INF,
+				"last_y": -INF,
+				"greet_cd": 0.0,
+				"greet_timer": 0.0,
+				"node": null, "rig": {},
+			})
+			rid += 1
+
+		# Viajantes, peregrinos e mascates caminhando pelo acostamento das estradas!
+		var n_walkers: int = int(theme.get("walkers", 2))
+		for k in n_walkers:
+			var wfrac := (float(k) + 0.22) / float(maxi(n_walkers, 1))
+			_travelers.append({
+				"id": tid,
+				"raca": String(theme["raca"]),
+				"tarp": theme["tarp"] as Color,
+				"trim": theme["trim"] as Color,
+				"pts": pts, "cum": cum, "total_len": total_len,
+				"dist": total_len * clampf(wfrac, 0.06, 0.94),
+				"dir": 1.0 if (tid % 2 == 0) else -1.0,
+				"speed": 1.95 + float(tid % 3) * 0.22,
+				"side": 2.25 if (tid % 2 == 0) else -2.25,
+				"is_peddler": (tid % 2 == 0),
+				"smooth_yaw": INF,
+				"last_y": -INF,
+				"greet_cd": 0.0,
+				"greet_timer": 0.0,
+				"node": null, "rig": {},
+			})
+			tid += 1
 
 func _process(delta: float) -> void:
 	if world_map == null or target == null:
@@ -188,6 +273,9 @@ func _process(delta: float) -> void:
 
 		if node != null:
 			_update_caravan_visual(c, delta, blocked, d_player, is_night)
+
+	_update_riders(delta, tp, is_night)
+	_update_travelers(delta, tp, is_night)
 
 func _update_caravan_visual(c: Dictionary, delta: float, blocked: bool,
 		d_player: float, is_night: bool) -> void:
@@ -445,6 +533,273 @@ func _spawn_visual(c: Dictionary) -> void:
 	add_child(root)
 	c["node"] = root
 	c["rig"] = rig
+
+# --- Cavaleiros Patrulheiros & Viajantes a Pé nas 11 Estradas ----------------
+
+func _is_route_blocked(pos2: Vector2, tang: Vector2) -> bool:
+	if _broken_bridges.is_empty():
+		return false
+	var ahead := pos2 + tang * 18.0
+	for bid in _broken_bridges:
+		var bpos: Vector2 = _broken_bridges[bid]
+		if ahead.distance_to(bpos) < 32.0 and pos2.distance_to(bpos) > 9.0:
+			return true
+	return false
+
+func _update_riders(delta: float, tp: Vector2, is_night: bool) -> void:
+	for r in _riders:
+		var sample := _sample_route(r["pts"], r["cum"], float(r["dist"]))
+		var pos2: Vector2 = sample["pos"]
+		var tang: Vector2 = (sample["dir"] as Vector2) * float(r["dir"])
+		var blocked := _is_route_blocked(pos2, tang)
+		if not blocked:
+			var next_d := float(r["dist"]) + float(r["speed"]) * float(r["dir"]) * delta
+			var tlen := float(r["total_len"])
+			if next_d >= tlen - 35.0:
+				next_d = tlen - 35.0; r["dir"] = -1.0
+			elif next_d <= 35.0:
+				next_d = 35.0; r["dir"] = 1.0
+			r["dist"] = next_d
+
+		var d_player := pos2.distance_to(tp)
+		var node: Node3D = r["node"]
+		if d_player < TRAVELER_LOAD_RADIUS and node == null:
+			_spawn_rider_visual(r)
+			node = r["node"]
+		elif d_player > TRAVELER_UNLOAD_RADIUS and node != null:
+			node.queue_free()
+			r["node"] = null
+			r["rig"] = {}
+			r["last_y"] = -INF
+			r["smooth_yaw"] = INF
+			node = null
+
+		if node == null:
+			continue
+		var cur := _sample_route(r["pts"], r["cum"], float(r["dist"]))
+		var cp2: Vector2 = cur["pos"]
+		var fwd2: Vector2 = (cur["dir"] as Vector2) * float(r["dir"])
+		var right2 := Vector2(fwd2.y, -fwd2.x)
+		var near_bridge := _is_near_any_bridge(cp2)
+		var eff_side := 0.55 * signf(float(r["side"])) if near_bridge else float(r["side"])
+		var wp2 := cp2 + right2 * eff_side
+		var prev_y := float(r.get("last_y", -INF))
+		var gh := _sample_caravan_ground(wp2.x, wp2.y, near_bridge, prev_y)
+		r["last_y"] = gh
+
+		var target_yaw := atan2(fwd2.x, fwd2.y)
+		var cur_yaw := float(r.get("smooth_yaw", INF))
+		cur_yaw = target_yaw if cur_yaw == INF else lerp_angle(cur_yaw, target_yaw, clampf(delta * 5.0, 0.0, 1.0))
+		r["smooth_yaw"] = cur_yaw
+		var hf := _sample_caravan_ground(wp2.x + fwd2.x * 1.4, wp2.y + fwd2.y * 1.4, near_bridge, gh)
+		var hb := _sample_caravan_ground(wp2.x - fwd2.x * 1.4, wp2.y - fwd2.y * 1.4, near_bridge, gh)
+		var pitch := clampf(atan2(hb - hf, 2.8), -0.35, 0.35)
+		node.position = Vector3(wp2.x, gh + 0.02, wp2.y)
+		node.rotation = Vector3(pitch, cur_yaw, 0.0)
+
+		var spd := 0.0 if blocked else float(r["speed"])
+		var gait_t := float(r["gait_t"]) + delta * (clampf(spd * 1.32, 5.5, 9.2) if spd > 0.1 else 0.0)
+		r["gait_t"] = gait_t
+		var rig: Dictionary = r["rig"]
+		_animate_horse(rig, gait_t, _time + float(r["id"]), spd, delta)
+		var lantern: Node3D = rig.get("lantern")
+		if lantern != null:
+			lantern.visible = is_night
+		var r_anim: AnimationPlayer = rig.get("rider_anim")
+		if r_anim != null:
+			_ensure_anim(r_anim, "UAL1/Sitting_Idle", 1.05 if spd > 0.2 else 0.85)
+		_tick_road_greeting(r, rig, d_player, 11.5, delta, RIDER_LINES)
+
+func _spawn_rider_visual(r: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "Cavaleiro_%d" % int(r["id"])
+	var rig: Dictionary = {}
+	var coat_col: Color = r["coat"] as Color
+	var tarp_col: Color = r["tarp"] as Color
+	var trim_col: Color = r["trim"] as Color
+	var raca := String(r["raca"])
+	var leather_mat := _mat(Color("#472714"), 0.68)
+	var gold_mat := _mat(trim_col, 0.36, 0.54)
+
+	# Reutiliza o cavalo articulado centralizado em z = 0 (offset -2.48 do anchor da caravana).
+	var horse_holder := Node3D.new()
+	horse_holder.position = Vector3(0.0, 0.0, -2.48)
+	root.add_child(horse_holder)
+	_build_articulated_horse(horse_holder, rig, coat_col, tarp_col, trim_col, leather_mat, gold_mat)
+
+	var body_p: Node3D = rig.get("horse_body")
+	if body_p != null:
+		var saddle := Node3D.new()
+		saddle.position = Vector3(0.0, 0.34, -0.06)
+		body_p.add_child(saddle)
+		var gstr := "masculino" if (int(r["id"]) % 3 != 0) else "feminino"
+		var res := _spawn_seated_npc(saddle, raca, gstr, float(r["id"]) * 0.6, 1.0)
+		rig["rider_anim"] = res.get("anim")
+		var rnode: Node3D = res.get("node")
+		if rnode != null:
+			var skel := WorldPresets.find_skeleton(rnode)
+			if skel != null:
+				WorldPresets.attach_weapon(skel, "espada" if raca == "humano" else ("arco" if raca == "elfo" else "tridente"))
+		# Lanterna noturna presa à sela do batedor.
+		var lan := Node3D.new()
+		lan.position = Vector3(0.42, 0.48, 0.42)
+		lan.visible = WorldAtmosphere.global_night_factor > 0.35
+		var orb := MeshInstance3D.new()
+		var sp := SphereMesh.new(); sp.radius = 0.095; sp.height = 0.19; sp.radial_segments = 6; sp.rings = 4
+		orb.mesh = sp
+		var lmat := StandardMaterial3D.new()
+		lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lmat.albedo_color = Color(1.0, 0.86, 0.46)
+		lmat.emission_enabled = true; lmat.emission = Color(1.0, 0.80, 0.38); lmat.emission_energy_multiplier = 3.2
+		orb.material_override = lmat; orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lan.add_child(orb)
+		body_p.add_child(lan)
+		rig["lantern"] = lan
+
+	var bubble := Label3D.new()
+	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bubble.font_size = 22; bubble.pixel_size = 0.0065; bubble.outline_size = 5
+	bubble.modulate = Color(0.92, 0.96, 1.0)
+	bubble.position = Vector3(0.0, 2.85, 0.0)
+	bubble.visibility_range_end = 28.0
+	bubble.visible = false
+	root.add_child(bubble)
+	rig["bubble"] = bubble
+
+	add_child(root)
+	r["node"] = root
+	r["rig"] = rig
+
+func _update_travelers(delta: float, tp: Vector2, is_night: bool) -> void:
+	for tr_item in _travelers:
+		var sample := _sample_route(tr_item["pts"], tr_item["cum"], float(tr_item["dist"]))
+		var pos2: Vector2 = sample["pos"]
+		var tang: Vector2 = (sample["dir"] as Vector2) * float(tr_item["dir"])
+		var blocked := _is_route_blocked(pos2, tang)
+		if not blocked:
+			var next_d := float(tr_item["dist"]) + float(tr_item["speed"]) * float(tr_item["dir"]) * delta
+			var tlen := float(tr_item["total_len"])
+			if next_d >= tlen - 30.0:
+				next_d = tlen - 30.0; tr_item["dir"] = -1.0
+			elif next_d <= 30.0:
+				next_d = 30.0; tr_item["dir"] = 1.0
+			tr_item["dist"] = next_d
+
+		var d_player := pos2.distance_to(tp)
+		var node: Node3D = tr_item["node"]
+		if d_player < TRAVELER_LOAD_RADIUS and node == null:
+			_spawn_traveler_visual(tr_item)
+			node = tr_item["node"]
+		elif d_player > TRAVELER_UNLOAD_RADIUS and node != null:
+			node.queue_free()
+			tr_item["node"] = null
+			tr_item["rig"] = {}
+			tr_item["last_y"] = -INF
+			tr_item["smooth_yaw"] = INF
+			node = null
+
+		if node == null:
+			continue
+		var cur := _sample_route(tr_item["pts"], tr_item["cum"], float(tr_item["dist"]))
+		var cp2: Vector2 = cur["pos"]
+		var fwd2: Vector2 = (cur["dir"] as Vector2) * float(tr_item["dir"])
+		var right2 := Vector2(fwd2.y, -fwd2.x)
+		var near_bridge := _is_near_any_bridge(cp2)
+		var eff_side := 0.75 * signf(float(tr_item["side"])) if near_bridge else float(tr_item["side"])
+		var wp2 := cp2 + right2 * eff_side
+		var prev_y := float(tr_item.get("last_y", -INF))
+		var gh := _sample_caravan_ground(wp2.x, wp2.y, near_bridge, prev_y)
+		tr_item["last_y"] = gh
+
+		var target_yaw := atan2(fwd2.x, fwd2.y)
+		var cur_yaw := float(tr_item.get("smooth_yaw", INF))
+		cur_yaw = target_yaw if cur_yaw == INF else lerp_angle(cur_yaw, target_yaw, clampf(delta * 6.0, 0.0, 1.0))
+		tr_item["smooth_yaw"] = cur_yaw
+		node.position = Vector3(wp2.x, gh, wp2.y)
+		node.rotation = Vector3(0.0, cur_yaw, 0.0)
+
+		var rig: Dictionary = tr_item["rig"]
+		var lan: Node3D = rig.get("lantern")
+		if lan != null:
+			lan.visible = is_night
+		var anim: AnimationPlayer = rig.get("anim")
+		if anim != null:
+			if blocked:
+				_ensure_anim(anim, "UAL2/Idle_Lantern" if is_night else "UAL1/Idle", 1.0)
+			else:
+				var clip := "UAL2/Walk_Carry" if (bool(tr_item["is_peddler"]) and anim.has_animation("UAL2/Walk_Carry")) else "UAL1/Walk"
+				_ensure_anim(anim, clip, clampf(float(tr_item["speed"]) / 1.9, 0.85, 1.25))
+		_tick_road_greeting(tr_item, rig, d_player, 9.5, delta, TRAVELER_LINES)
+
+func _spawn_traveler_visual(tr_item: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "Viajante_%d" % int(tr_item["id"])
+	var raca := String(tr_item["raca"])
+	var gstr := "feminino" if (int(tr_item["id"]) % 2 == 1) else "masculino"
+	var inst := _instantiate_race_character(raca, gstr)
+	var rig: Dictionary = {}
+	if inst != null:
+		root.add_child(inst)
+		var anim := _find_anim_player(inst)
+		rig["anim"] = anim
+		var sy := _get_model_scale_y(inst)
+		# Mochila de couro nas costas do viajante/mascate!
+		if bool(tr_item["is_peddler"]):
+			var pack_mat := _mat(Color("#6b4628"), 0.88)
+			var roll_mat := _mat(tr_item["tarp"] as Color, 0.86)
+			_box(root, Vector3(0.42, 0.48, 0.24), pack_mat, Vector3(0.0, 1.16 * sy, -0.24))
+			_cyl(root, 0.09, 0.09, 0.46, 7, roll_mat, Vector3(0.0, 1.44 * sy, -0.24), Vector3(0.0, 0.0, PI * 0.5))
+		# Lanterna de mão que acende à noite.
+		var lan := Node3D.new()
+		lan.position = Vector3(-0.34, 1.08 * sy, 0.24)
+		lan.visible = WorldAtmosphere.global_night_factor > 0.35
+		var orb := MeshInstance3D.new()
+		var sp := SphereMesh.new(); sp.radius = 0.08; sp.height = 0.16; sp.radial_segments = 6; sp.rings = 4
+		orb.mesh = sp
+		var lmat := StandardMaterial3D.new()
+		lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		lmat.albedo_color = Color(1.0, 0.88, 0.48)
+		lmat.emission_enabled = true; lmat.emission = Color(1.0, 0.82, 0.40); lmat.emission_energy_multiplier = 2.9
+		orb.material_override = lmat; orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lan.add_child(orb)
+		root.add_child(lan)
+		rig["lantern"] = lan
+
+	var bubble := Label3D.new()
+	bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	bubble.font_size = 22; bubble.pixel_size = 0.0062; bubble.outline_size = 5
+	bubble.modulate = Color(1.0, 0.96, 0.84)
+	bubble.position = Vector3(0.0, 2.28, 0.0)
+	bubble.visibility_range_end = 24.0
+	bubble.visible = false
+	root.add_child(bubble)
+	rig["bubble"] = bubble
+
+	add_child(root)
+	tr_item["node"] = root
+	tr_item["rig"] = rig
+
+func _tick_road_greeting(entry: Dictionary, rig: Dictionary, d_player: float,
+		trigger_dist: float, delta: float, lines: Array) -> void:
+	var bubble: Label3D = rig.get("bubble")
+	if bubble == null:
+		return
+	var gt := float(entry.get("greet_timer", 0.0))
+	if gt > 0.0:
+		gt -= delta
+		entry["greet_timer"] = gt
+		if gt <= 0.0:
+			bubble.visible = false
+	var gcd := float(entry.get("greet_cd", 0.0))
+	if gcd > 0.0:
+		entry["greet_cd"] = gcd - delta
+		return
+	if d_player <= trigger_dist:
+		var idx := (int(entry["id"]) + int(_time)) % lines.size()
+		bubble.text = "\"%s\"" % String(lines[idx])
+		bubble.visible = true
+		entry["greet_timer"] = 4.2
+		entry["greet_cd"] = 22.0
 
 ## Construtor reutilizável da caravana refinada (usado tanto nas estradas quanto no evento
 ## Caravana Sob Ataque em world_events.gd!).
