@@ -45,6 +45,8 @@ var magma_material: Material
 var viewer: Node3D
 ## Lista de ShaderMaterials de água criados para sincronização com dia/noite.
 var water_materials: Array[ShaderMaterial] = []
+## Material dedicado do Lago Central (permite Reflexo Planar sem afetar rios/oceanos).
+var lake_material: ShaderMaterial
 
 var _mist_emitters: Array[GPUParticles3D] = []
 var _cull_timer: float = 0.0
@@ -322,8 +324,18 @@ func _build_lake() -> void:
 	st.index()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
-	mi.material_override = water_material
+	if water_material is ShaderMaterial:
+		lake_material = (water_material as ShaderMaterial).duplicate() as ShaderMaterial
+		lake_material.set_shader_parameter("wave_strength", 0.10)
+		lake_material.set_shader_parameter("wave_speed", 0.48)
+		lake_material.set_shader_parameter("planar_distortion", 0.030)
+		water_materials.append(lake_material)
+		mi.material_override = lake_material
+	else:
+		mi.material_override = water_material
 	mi.name = "Lago_Aethra"
+	# Camada visual 2: visível pela câmera principal, ignorada pela câmera de Reflexo Planar.
+	mi.layers = 2
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(mi)

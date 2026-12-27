@@ -575,10 +575,42 @@ func _apply_atmosphere(t: float) -> void:
 	env.fog_light_color = final_fog
 	env.fog_light_energy = lerpf(0.80, 0.22, night) * lerpf(1.0, 0.82, _cur_w_darken)
 	env.fog_density = _cur_fog_density * _cur_w_fog_mul
-	env.fog_sun_scatter = lerpf(0.32 + sunset * 0.34, 0.06, night) * (1.0 - _cur_w_darken * 0.70)
+	env.fog_sun_scatter = lerpf(0.36 + sunset * 0.42, 0.06, night) * (1.0 - _cur_w_darken * 0.70)
 	env.ambient_light_color = final_fog.darkened(0.55)
 	env.ambient_light_energy = lerpf(0.86, 0.24, night) * lerpf(1.0, 0.72, _cur_w_darken) + _lightning_flash * 0.35
-	env.ambient_light_sky_contribution = lerpf(0.72, 0.34, night)
+	env.ambient_light_sky_contribution = lerpf(0.74, 0.34, night)
+
+	# Luz Volumétrica / Raios Crepusculares dinâmicos sincronizados com sol, lua, bioma e clima!
+	var v_base := 0.0020
+	if _biome_id == &"orc" or _biome_id == &"sombrio":
+		v_base = 0.0046
+	elif _biome_id == &"elfo" or _biome_id == &"draconiano":
+		v_base = 0.0032
+	var weather_vol_mul := 1.0 + (_cur_w_fog_mul - 1.0) * 0.85
+	var golden_boost := 1.0 + sunset * 0.65
+	env.volumetric_fog_density = clampf(v_base * weather_vol_mul * golden_boost * lerpf(1.0, 0.68, night), 0.0012, 0.011)
+	env.volumetric_fog_albedo = final_fog.lerp(final_sun, 0.22 + sunset * 0.34)
+	env.volumetric_fog_anisotropy = lerpf(0.76 + sunset * 0.08, 0.48, maxf(night, _cur_w_darken * 0.7))
+	env.volumetric_fog_ambient_inject = lerpf(0.28, 0.14, night)
+	if _biome_id == &"draconiano":
+		env.volumetric_fog_emission = Color(0.28, 0.09, 0.03)
+		env.volumetric_fog_emission_energy = 0.22
+	elif _biome_id == &"sombrio":
+		env.volumetric_fog_emission = Color(0.14, 0.07, 0.24)
+		env.volumetric_fog_emission_energy = 0.16
+	elif _biome_id == &"elfo":
+		env.volumetric_fog_emission = Color(0.06, 0.20, 0.15)
+		env.volumetric_fog_emission_energy = 0.10
+	else:
+		env.volumetric_fog_emission = Color.BLACK
+		env.volumetric_fog_emission_energy = 0.0
+	sun.light_volumetric_fog_energy = lerpf(1.65 + sunset * 0.95, 0.68, night) * lerpf(1.0, 0.55, _cur_w_darken)
+
+	# Correção de cor dinâmica sutil acompanhando hora dourada, noite e Lua de Sangue.
+	if Settings.color_grading:
+		env.adjustment_saturation = clampf(1.08 + sunset * 0.10 - night * 0.08 + _cur_blood_moon * 0.14, 0.94, 1.24)
+		env.adjustment_contrast = clampf(1.04 + sunset * 0.04 + night * 0.04, 1.0, 1.12)
+
 	if _pquad_mat != null:
 		_pquad_mat.emission_energy_multiplier = lerpf(0.65, 0.25, night)
 

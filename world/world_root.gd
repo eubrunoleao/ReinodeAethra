@@ -9,6 +9,8 @@ const WorldHudExtrasUI := preload("res://world/ui/world_hud_extras.gd")
 const WorldAtmosphereScript := preload("res://world/core/world_atmosphere.gd")
 const WorldAudioScript := preload("res://world/core/world_audio.gd")
 const WorldEffectsScript := preload("res://world/core/world_effects.gd")
+const PlanarReflectionScript := preload("res://world/core/planar_reflection.gd")
+const CameraPostFXScript := preload("res://world/core/camera_postfx.gd")
 const WorldHorizonScript := preload("res://world/core/world_horizon.gd")
 const WorldLandmarksScript := preload("res://world/core/world_landmarks.gd")
 const WorldCaravansScript := preload("res://world/core/world_caravans.gd")
@@ -62,6 +64,8 @@ var world_horizon
 var world_atmosphere
 var world_audio
 var world_effects
+var planar_reflection
+var camera_postfx
 var world_landmarks
 var world_caravans
 var lake_ferry
@@ -212,6 +216,7 @@ func _ready() -> void:
 	_build_atmosphere()
 	_build_audio()
 	_build_effects()
+	_build_postfx()
 	_build_hud()
 	_build_map_overlay()
 	_build_hud_extras()
@@ -265,20 +270,29 @@ func _make_biome(id: StringName, nome: String, area: float, center: Vector2, rad
 func _build_materials() -> void:
 	_terrain_mat = ShaderMaterial.new()
 	_terrain_mat.shader = load("res://world/shaders/toon_terrain.gdshader")
-	_terrain_mat.set_shader_parameter("detail_tex", _make_detail_texture())
-	_terrain_mat.set_shader_parameter("detail_strength", 0.56)
-	_terrain_mat.set_shader_parameter("bump_strength", 0.34)
+	var terrain_maps := _build_terrain_pbr_maps()
+	_terrain_mat.set_shader_parameter("detail_tex", terrain_maps["detail"])
+	_terrain_mat.set_shader_parameter("terrain_normal_tex", terrain_maps["normal"])
+	_terrain_mat.set_shader_parameter("terrain_roughness_tex", terrain_maps["roughness"])
+	_terrain_mat.set_shader_parameter("detail_strength", 0.58)
+	_terrain_mat.set_shader_parameter("procedural_noise_strength", 0.64)
+	_terrain_mat.set_shader_parameter("ao_strength", 0.72)
+	_terrain_mat.set_shader_parameter("bump_strength", 0.42)
 	_terrain_mat.set_shader_parameter("bands", 4.0)
-	_terrain_mat.set_shader_parameter("softness", 0.48)
+	_terrain_mat.set_shader_parameter("softness", 0.52)
 	var kit_dir := "res://assets/packs/medieval_village/glTF/"
 	if ResourceLoader.exists(kit_dir + "T_RockTrim_BaseColor.png"):
 		_terrain_mat.set_shader_parameter("rock_albedo_tex", load(kit_dir + "T_RockTrim_BaseColor.png"))
 	if ResourceLoader.exists(kit_dir + "T_RockTrim_Normal.png"):
 		_terrain_mat.set_shader_parameter("rock_normal_tex", load(kit_dir + "T_RockTrim_Normal.png"))
+	if ResourceLoader.exists(kit_dir + "T_RockTrim_ORM.png"):
+		_terrain_mat.set_shader_parameter("rock_orm_tex", load(kit_dir + "T_RockTrim_ORM.png"))
 	if ResourceLoader.exists(kit_dir + "T_UnevenBrick_BaseColor.png"):
 		_terrain_mat.set_shader_parameter("road_albedo_tex", load(kit_dir + "T_UnevenBrick_BaseColor.png"))
 	if ResourceLoader.exists(kit_dir + "T_UnevenBrick_Normal.png"):
 		_terrain_mat.set_shader_parameter("road_normal_tex", load(kit_dir + "T_UnevenBrick_Normal.png"))
+	if ResourceLoader.exists(kit_dir + "T_UnevenBrick_Roughness.png"):
+		_terrain_mat.set_shader_parameter("road_roughness_tex", load(kit_dir + "T_UnevenBrick_Roughness.png"))
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = load("res://world/shaders/water_stylized.gdshader")
 	# Água do pântano de Oritio: escura, esverdeada e quase parada.
@@ -292,16 +306,140 @@ func _build_materials() -> void:
 	_magma_mat = ShaderMaterial.new()
 	_magma_mat.shader = load("res://world/shaders/magma.gdshader")
 
-## Textura de detalhe procedural sem emendas (seamless 256×256 com mipmaps).
-func _make_detail_texture() -> Texture2D:
+## Gera mapas PBR procedurais sem emendas (Detalhe + Normal Map Sobel + Roughness Map, 256×256 com mipmaps).
+func _build_terrain_pbr_maps() -> Dictionary:
+	var sz := 256
 	var noise := FastNoiseLite.new()
 	noise.seed = config.world_seed
 	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.frequency = 0.028
-	noise.fractal_octaves = 4
-	var img := noise.get_seamless_image(256, 256)
-	img.generate_mipmaps()
+	noise.frequency = 0.032
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 5
+	noise.fractal_gain = 0.54
+	var detail_img := noise.get_seamless_image(sz, sz)
+
+	var cell := FastNoiseLite.new()
+	cell.seed = config.world_seed + 709
+	cell.noise_type = FastNoiseLite.TYPE_CELLULAR
+	cell.frequency = 0.085
+	cell.cellular_return_type = FastNoiseLite.CELLULAR_RETURN_DISTANCE
+	var cell_img := cell.get_seamless_image(sz, sz)
+
+	# Deriva Normal Map tangente (Sobel sem emendas) e Roughness Map rico em micro-variação.
+	var norm_img := Image.create(sz, sz, false, Image.FORMAT_RGB8)
+	var rough_img := Image.create(sz, sz, false, Image.FORMAT_RGB8)
+	var hbuf := PackedFloat32Array()
+	hbuf.resize(sz * sz)
+	for y in sz:
+		for x in sz:
+			var h_fbm := detail_img.get_pixel(x, y).r
+			var h_cel := cell_img.get_pixel(x, y).r
+			var h_mix := h_fbm * 0.76 + (1.0 - h_cel) * 0.24
+			hbuf[y * sz + x] = h_mix
+			var r_val := clampf(0.42 + h_cel * 0.44 + (1.0 - h_fbm) * 0.14, 0.08, 0.98)
+			rough_img.set_pixel(x, y, Color(r_val, r_val, r_val, 1.0))
+
+	var strength := 3.4
+	for y in sz:
+		var ym := (y - 1 + sz) % sz
+		var yp := (y + 1) % sz
+		for x in sz:
+			var xm := (x - 1 + sz) % sz
+			var xp := (x + 1) % sz
+			var tl := hbuf[ym * sz + xm]; var tc := hbuf[ym * sz + x]; var tr := hbuf[ym * sz + xp]
+			var ml := hbuf[y * sz + xm];                                 var mr := hbuf[y * sz + xp]
+			var bl := hbuf[yp * sz + xm]; var bc := hbuf[yp * sz + x]; var br := hbuf[yp * sz + xp]
+			var dx := (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl)
+			var dy := (bl + 2.0 * bc + br) - (tl + 2.0 * tc + tr)
+			var n := Vector3(-dx * strength, -dy * strength, 1.0).normalized()
+			norm_img.set_pixel(x, y, Color(n.x * 0.5 + 0.5, n.y * 0.5 + 0.5, n.z * 0.5 + 0.5, 1.0))
+
+	detail_img.generate_mipmaps()
+	norm_img.generate_mipmaps()
+	rough_img.generate_mipmaps()
+	return {
+		"detail": ImageTexture.create_from_image(detail_img),
+		"normal": ImageTexture.create_from_image(norm_img),
+		"roughness": ImageTexture.create_from_image(rough_img),
+	}
+
+## Gera um panorama HDRI equiretangular Float32 (FORMAT_RGBAF) para o céu e reflexos IBL PBR.
+func _build_hdri_sky_panorama() -> ImageTexture:
+	var w := 256
+	var h := 128
+	var img := Image.create(w, h, false, Image.FORMAT_RGBAF)
+	var n_cirrus := FastNoiseLite.new()
+	n_cirrus.seed = config.world_seed + 313
+	n_cirrus.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n_cirrus.frequency = 2.4
+	n_cirrus.fractal_type = FastNoiseLite.FRACTAL_FBM
+	n_cirrus.fractal_octaves = 4
+	var n_nebula := FastNoiseLite.new()
+	n_nebula.seed = config.world_seed + 919
+	n_nebula.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	n_nebula.frequency = 3.2
+	n_nebula.fractal_octaves = 3
+
+	for y in h:
+		var v := (float(y) + 0.5) / float(h)
+		var theta := v * PI
+		var sin_t := sin(theta)
+		var cos_t := cos(theta) # +1 no zênite, 0 no horizonte, -1 no nadir
+		for x in w:
+			var u := (float(x) + 0.5) / float(w)
+			var phi := u * TAU
+			var dx := sin_t * cos(phi)
+			var dz := sin_t * sin(phi)
+			var dy := cos_t
+			# R: modulação HDR de luminosidade celeste; G: banda atmosférica do horizonte;
+			# B: densidade nebulosa da Via Láctea; A: nuvens cirrus altas sem emenda 3D.
+			var c_raw := n_cirrus.get_noise_3d(dx * 1.4, dy * 3.6, dz * 1.4) * 0.5 + 0.5
+			var cirrus := clampf((c_raw - 0.44) / 0.42, 0.0, 1.0)
+			var sky_rad := 0.72 + clampf(dy, 0.0, 1.0) * 0.42 + (1.0 - absf(dy)) * 0.22 + cirrus * 0.35
+			var hor_glow := exp(-absf(dy) * 7.5) * 1.35
+			var neb := clampf(n_nebula.get_noise_3d(dx * 1.9, dy * 1.9, dz * 1.9) * 0.5 + 0.5, 0.0, 1.0)
+			img.set_pixel(x, y, Color(sky_rad, hor_glow, neb * neb * 1.4, cirrus))
 	return ImageTexture.create_from_image(img)
+
+## Gera um LUT 3D cinematográfico de Correção de Cor (16×16×16 ImageTexture3D):
+## - Curva S fílmica suave preservando preto/branco puros
+## - Split-toning sutil (luzes douradas quentes + sombras azuis luminosas) e vibrance natural.
+func _build_filmic_lut() -> ImageTexture3D:
+	var dim := 16
+	var inv_d := 1.0 / float(dim - 1)
+	var slices: Array[Image] = []
+	for bi in dim:
+		var b_in := float(bi) * inv_d
+		var img := Image.create(dim, dim, false, Image.FORMAT_RGB8)
+		for gi in dim:
+			var g_in := float(gi) * inv_d
+			for ri in dim:
+				var r_in := float(ri) * inv_d
+				# 1. Curva S fílmica suave.
+				var r := lerpf(r_in, r_in * r_in * (3.0 - 2.0 * r_in), 0.14)
+				var g := lerpf(g_in, g_in * g_in * (3.0 - 2.0 * g_in), 0.14)
+				var b := lerpf(b_in, b_in * b_in * (3.0 - 2.0 * b_in), 0.14)
+				# 2. Split-toning cinematográfico (sombras frescas, altas-luzes douradas, extremos preservados).
+				var lum := r * 0.299 + g * 0.587 + b * 0.114
+				var safe_mid := smoothstep(0.0, 0.08, lum) * smoothstep(1.0, 0.90, lum)
+				var shd_w := pow(clampf(1.0 - lum, 0.0, 1.0), 1.7) * safe_mid
+				var hi_w := pow(clampf(lum, 0.0, 1.0), 1.5) * safe_mid
+				r += hi_w * 0.030 - shd_w * 0.015
+				g += hi_w * 0.015 + shd_w * 0.002
+				b += shd_w * 0.028 - hi_w * 0.016
+				# 3. Vibrance seletiva (realça verdes/azuis/terracotas sem saturar cores já intensas).
+				var max_c := maxf(r, maxf(g, b))
+				var min_c := minf(r, minf(g, b))
+				var sat := max_c - min_c
+				var vib := 1.0 + (1.0 - sat) * 0.11 * safe_mid
+				r = clampf(lerpf(lum, r, vib), 0.0, 1.0)
+				g = clampf(lerpf(lum, g, vib), 0.0, 1.0)
+				b = clampf(lerpf(lum, b, vib), 0.0, 1.0)
+				img.set_pixel(ri, gi, Color(r, g, b, 1.0))
+		slices.append(img)
+	var lut := ImageTexture3D.new()
+	lut.create(Image.FORMAT_RGB8, dim, dim, dim, false, slices)
+	return lut
 
 func _build_environment() -> void:
 	var we := WorldEnvironment.new()
@@ -310,47 +448,69 @@ func _build_environment() -> void:
 	var sky := Sky.new()
 	_sky_mat = ShaderMaterial.new()
 	_sky_mat.shader = load("res://world/shaders/sky_fantasy.gdshader")
+	_sky_mat.set_shader_parameter("hdri_panorama", _build_hdri_sky_panorama())
+	_sky_mat.set_shader_parameter("hdri_exposure", 1.12)
+	_sky_mat.set_shader_parameter("hdri_strength", 0.74)
 	sky.sky_material = _sky_mat
-	# Radiância incremental em 32×32: evita reconvolução 256×256 todo frame na GPU (~10x mais leve).
+	# Radiância incremental em 128×128: reflexos IBL HDRI nítidos em metais, água e armaduras.
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_sky_contribution = 0.72
+	env.ambient_light_sky_contribution = 0.74
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.04
-	env.tonemap_white = 6.0
+	env.tonemap_exposure = 1.02
+	env.tonemap_white = 6.5
 	env.fog_enabled = true
 	env.fog_light_color = Color("#c8daec")
 	env.fog_light_energy = 0.78
 	env.fog_density = 0.00014
 	env.fog_height = 42.0
 	env.fog_height_density = 0.018
-	env.fog_aerial_perspective = 0.62
-	env.fog_sun_scatter = 0.34
+	env.fog_aerial_perspective = 0.64
+	env.fog_sun_scatter = 0.38
 	env.fog_sky_affect = 0.42
+	# Luz Volumétrica / Raios Crepusculares 3D reais (Forward+ Volumetric Fog com reprojeção temporal).
+	env.volumetric_fog_enabled = true
+	env.volumetric_fog_density = 0.0024
+	env.volumetric_fog_albedo = Color("#dce8f6")
+	env.volumetric_fog_emission = Color(0.0, 0.0, 0.0)
+	env.volumetric_fog_emission_energy = 0.0
+	env.volumetric_fog_gi_inject = 0.35
+	env.volumetric_fog_anisotropy = 0.78
+	env.volumetric_fog_length = 185.0
+	env.volumetric_fog_detail_spread = 1.65
+	env.volumetric_fog_ambient_inject = 0.28
+	env.volumetric_fog_sky_affect = 0.30
+	env.volumetric_fog_temporal_reprojection_enabled = true
+	env.volumetric_fog_temporal_reprojection_amount = 0.88
 	env.glow_enabled = true
 	env.glow_normalized = true
 	env.glow_hdr_threshold = 1.05
-	env.glow_hdr_scale = 1.6
-	env.glow_intensity = 0.42
-	env.glow_strength = 0.86
-	env.glow_bloom = 0.08
+	env.glow_hdr_scale = 1.65
+	env.glow_intensity = 0.44
+	env.glow_strength = 0.88
+	env.glow_bloom = 0.09
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.set_glow_level(1, 0.35)
-	env.set_glow_level(2, 0.65)
-	env.set_glow_level(3, 0.55)
-	env.set_glow_level(4, 0.30)
+	env.set_glow_level(2, 0.68)
+	env.set_glow_level(3, 0.56)
+	env.set_glow_level(4, 0.32)
+	# Oclusão de Ambiente (SSAO) calibrada para profundidade rica sem halo escuro.
 	env.ssao_enabled = true
-	env.ssao_radius = 1.35
-	env.ssao_intensity = 1.35
-	env.ssao_power = 1.35
-	env.ssao_detail = 0.35
-	env.ssao_light_affect = 0.25
+	env.ssao_radius = 1.65
+	env.ssao_intensity = 1.65
+	env.ssao_power = 1.45
+	env.ssao_detail = 0.55
+	env.ssao_horizon = 0.08
+	env.ssao_light_affect = 0.30
+	# Correção de Cor cinematográfica com LUT 3D próprio!
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 1.10
-	env.adjustment_contrast = 1.06
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 1.08
+	env.adjustment_color_correction = _build_filmic_lut()
 	we.environment = env
 	_environment = env
 	add_child(we)
@@ -358,13 +518,20 @@ func _build_environment() -> void:
 	_sun.rotation_degrees = Vector3(-52, 38, 0)
 	_sun.light_color = Color("#fff0d4")
 	_sun.light_energy = 1.48
+	_sun.light_volumetric_fog_energy = 1.75
+	_sun.light_angular_distance = 0.85
 	_sun.shadow_enabled = true
 	_sun.shadow_bias = 0.03
 	_sun.shadow_normal_bias = 1.6
-	_sun.directional_shadow_max_distance = 240.0
+	_sun.shadow_blur = 1.85
+	_sun.directional_shadow_max_distance = 260.0
 	_sun.directional_shadow_fade_start = 0.82
 	_sun.directional_shadow_blend_splits = true
-	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_sun.directional_shadow_split_1 = 0.08
+	_sun.directional_shadow_split_2 = 0.22
+	_sun.directional_shadow_split_3 = 0.52
+	_sun.directional_shadow_pancake_size = 24.0
 	add_child(_sun)
 
 func _build_camera() -> void:
@@ -565,6 +732,14 @@ func _build_waterways() -> void:
 	waterways_builder.name = "Rios"
 	add_child(waterways_builder)
 	waterways_builder.setup(world_map, _water_mat, _magma_mat, _swamp_mat, camera_rig)
+	if waterways_builder.lake_material != null:
+		planar_reflection = PlanarReflectionScript.new()
+		planar_reflection.name = "ReflexoPlanarLago"
+		add_child(planar_reflection)
+		planar_reflection.setup(
+			world_map.lake.get("centro", Vector2(0.0, -150.0)) as Vector2,
+			float(world_map.lake.get("nivel", 2.0)),
+			waterways_builder.lake_material)
 
 func _build_ocean() -> void:
 	# Camada próxima detalhada (2400×2400 m, células de 25 m) acompanha a câmera para ondas nítidas na costa.
@@ -577,6 +752,7 @@ func _build_ocean() -> void:
 	_ocean_near.mesh = near_plane
 	_ocean_near.material_override = _water_mat
 	_ocean_near.position.y = 0.0
+	_ocean_near.layers = 2
 	_ocean_near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ocean_near.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(_ocean_near)
@@ -593,6 +769,7 @@ func _build_ocean() -> void:
 	far_mi.mesh = far_plane
 	far_mi.material_override = _ocean_far_mat
 	far_mi.position.y = -0.45
+	far_mi.layers = 2
 	far_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	far_mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	add_child(far_mi)
@@ -669,6 +846,11 @@ func _build_effects() -> void:
 	world_effects.name = "EfeitosSolo"
 	add_child(world_effects)
 	world_effects.setup(world_map, camera_rig, world_atmosphere)
+
+func _build_postfx() -> void:
+	camera_postfx = CameraPostFXScript.new()
+	camera_postfx.name = "CameraPostFX"
+	add_child(camera_postfx)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()

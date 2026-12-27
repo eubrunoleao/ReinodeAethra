@@ -101,9 +101,11 @@ void fragment() {
 	ALBEDO = clamp(col, vec3(0.0), vec3(1.0));
 	ALPHA = tex.a;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cutoff;
-	ROUGHNESS = mix(0.86, 0.58, frost);
+	AO = mix(0.62, 1.0, smoothstep(0.0, 0.85, v_top_mask));
+	AO_LIGHT_AFFECT = 0.45;
+	ROUGHNESS = mix(0.82, 0.52, frost);
 	METALLIC = 0.0;
-	SPECULAR = mix(0.08, 0.24, frost);
-	// Translucidez solar quente nas folhas e relvas quando iluminadas por trás!
-	BACKLIGHT = col * vec3(0.40, 0.48, 0.22) * leaf_mask * (1.0 - frost * 0.65);
+	SPECULAR = mix(0.10, 0.28, frost);
+	// Dispersão subsuperficial (translucidez solar dourada atravessando folhas e pétalas).
+	BACKLIGHT = col * vec3(0.52, 0.62, 0.26) * leaf_mask * (1.0 - frost * 0.60);
 }

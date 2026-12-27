@@ -23,6 +23,9 @@ var _ambient_life: GPUParticles3D
 var _life_pmat: ParticleProcessMaterial
 var _life_mat: StandardMaterial3D
 
+var _sun_motes: GPUParticles3D
+var _sun_motes_mat: StandardMaterial3D
+
 var _last_pos: Vector3 = Vector3.ZERO
 var _had_pos: bool = false
 var _was_in_water: bool = false
@@ -38,6 +41,7 @@ func setup(p_map: WorldMap, p_target: Node3D, p_atmo = null) -> void:
 	_build_splash_emitter()
 	_build_ground_mist()
 	_build_ambient_life()
+	_build_sun_motes()
 
 static func _get_soft_tex() -> Texture2D:
 	if _soft_tex != null:
@@ -185,6 +189,46 @@ func _build_ambient_life() -> void:
 	_ambient_life.draw_pass_1 = quad
 	add_child(_ambient_life)
 
+## Partículas luminosas finas dançando nos raios de sol (poeira dourada atmosférica).
+func _build_sun_motes() -> void:
+	_sun_motes = GPUParticles3D.new()
+	_sun_motes.name = "PoeiraRaiosSol"
+	_sun_motes.amount = maxi(20, int(60.0 * Graphics.particle_scale))
+	_sun_motes.lifetime = 6.5
+	_sun_motes.preprocess = 2.8
+	_sun_motes.emitting = true
+	_sun_motes.visibility_aabb = AABB(Vector3(-24, -6, -24), Vector3(48, 22, 48))
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	pm.emission_box_extents = Vector3(18.0, 7.5, 18.0)
+	pm.direction = Vector3(0.2, 0.35, 0.1)
+	pm.spread = 80.0
+	pm.initial_velocity_min = 0.08
+	pm.initial_velocity_max = 0.32
+	pm.gravity = Vector3(0.06, 0.04, 0.04)
+	pm.turbulence_enabled = true
+	pm.turbulence_noise_strength = 0.55
+	pm.turbulence_noise_scale = 3.2
+	pm.scale_min = 0.14
+	pm.scale_max = 0.34
+	_sun_motes.process_material = pm
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.24, 0.24)
+	_sun_motes_mat = StandardMaterial3D.new()
+	_sun_motes_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_sun_motes_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	_sun_motes_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_sun_motes_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_sun_motes_mat.albedo_texture = _get_soft_tex()
+	_sun_motes_mat.albedo_color = Color(1.0, 0.94, 0.72, 0.34)
+	_sun_motes_mat.emission_enabled = true
+	_sun_motes_mat.emission = Color(1.0, 0.90, 0.62)
+	_sun_motes_mat.emission_energy_multiplier = 1.45
+	quad.material = _sun_motes_mat
+	_sun_motes.draw_pass_1 = quad
+	add_child(_sun_motes)
+
 func _process(delta: float) -> void:
 	if target == null or world_map == null or delta <= 0.0001:
 		return
@@ -321,3 +365,24 @@ func _process(delta: float) -> void:
 							_life_mat.emission = Color(1.0, 0.92, 0.56)
 							_life_mat.emission_energy_multiplier = 0.75
 							_life_pmat.gravity = Vector3(0.28, -0.14, 0.15)
+
+		# 5. Poeira luminosa nos raios de sol (mais intensa ao amanhecer/entardecer e clareiras ensolaradas).
+		if _sun_motes != null:
+			var base_m_y := maxf(gh, wl if wl != -INF else 0.0)
+			_sun_motes.global_position = Vector3(pos.x, base_m_y + 5.5, pos.z)
+			var is_rain := WorldAtmosphere.global_is_raining
+			var night_f := WorldAtmosphere.global_night_factor
+			_sun_motes.emitting = (not is_rain) and (night_f < 0.72)
+			if _sun_motes.emitting:
+				var tod := WorldAtmosphere.global_time_of_day
+				var golden := clampf(1.0 - minf(absf(tod - 0.26), absf(tod - 0.74)) / 0.12, 0.0, 1.0)
+				var mcol := Color(1.0, 0.94, 0.74, 0.28 + golden * 0.22)
+				if bid == &"elfo":
+					mcol = Color(0.56, 1.0, 0.84, 0.34 + golden * 0.18)
+				elif bid == &"draconiano":
+					mcol = Color(1.0, 0.54, 0.20, 0.36)
+				elif bid == &"sombrio":
+					mcol = Color(0.76, 0.52, 1.0, 0.30)
+				_sun_motes_mat.albedo_color = mcol
+				_sun_motes_mat.emission = Color(mcol.r, mcol.g, mcol.b)
+				_sun_motes_mat.emission_energy_multiplier = 1.35 + golden * 0.95

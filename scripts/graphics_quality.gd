@@ -48,6 +48,9 @@ func register_world(env: Environment, sun: DirectionalLight3D,
 		"ssao_intensity": env.ssao_intensity,
 		"glow_intensity": env.glow_intensity,
 		"glow_bloom": env.glow_bloom,
+		"contrast": env.adjustment_contrast,
+		"saturation": env.adjustment_saturation,
+		"lut": env.adjustment_color_correction,
 	}
 	_auto_step = 0
 	_apply_world()
@@ -86,28 +89,44 @@ func _apply_sun() -> void:
 	_sun.shadow_enabled = quality > 0
 	if quality <= 0:
 		return
-	# 2 splits para Baixo/Médio; 4 splits em Alto/Ultra. Blend ativo a partir do Médio para transições limpas.
+	# 4 splits a partir do Médio com blend suave + penumbra física (light_angular_distance) para sombras suaves!
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
-		if quality >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		if quality >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_blend_splits = quality >= 2
+	_sun.directional_shadow_split_1 = 0.08
+	_sun.directional_shadow_split_2 = 0.22
+	_sun.directional_shadow_split_3 = 0.52
+	_sun.directional_shadow_pancake_size = 24.0
 	_sun.directional_shadow_max_distance = Settings.shadow_distance * _auto_factor(AUTO_SHADOW)
 	match quality:
-		1: _sun.shadow_blur = 0.8
-		2: _sun.shadow_blur = 1.15
-		3: _sun.shadow_blur = 1.5
-		_: _sun.shadow_blur = 2.0
+		1:
+			_sun.shadow_blur = 1.25
+			_sun.light_angular_distance = 0.45
+		2:
+			_sun.shadow_blur = 1.85
+			_sun.light_angular_distance = 0.85
+		3:
+			_sun.shadow_blur = 2.35
+			_sun.light_angular_distance = 1.10
+		_:
+			_sun.shadow_blur = 2.85
+			_sun.light_angular_distance = 1.35
 
 func _apply_environment() -> void:
 	if _env == null:
 		return
 	_env.ssao_enabled = Settings.ssao
-	_env.ssil_enabled = (Settings.quality_preset == "ultra")
+	_env.ssil_enabled = (Settings.quality_preset == "alto" or Settings.quality_preset == "ultra") and Settings.ssao
 	_env.glow_enabled = Settings.glow
 	_env.fog_enabled = Settings.fog
-	# 1.0 é neutro: o Mínimo mantém exatamente o brilho original.
-	if _env.adjustment_enabled or Settings.brightness != 1.0:
-		_env.adjustment_enabled = true
-		_env.adjustment_brightness = Settings.brightness
+	_env.volumetric_fog_enabled = Settings.volumetric_fog and Settings.fog
+	var want_grade := Settings.color_grading
+	_env.adjustment_enabled = want_grade or (not is_equal_approx(Settings.brightness, 1.0))
+	_env.adjustment_brightness = Settings.brightness
+	if not _base.is_empty():
+		_env.adjustment_color_correction = _base["lut"] if want_grade else null
+		_env.adjustment_contrast = float(_base["contrast"]) if want_grade else 1.0
+		_env.adjustment_saturation = float(_base["saturation"]) if want_grade else 1.0
 	if _base.is_empty():
 		return
 	var boost := 1.0
