@@ -310,6 +310,21 @@ func _update_caravan_visual(c: Dictionary, delta: float, blocked: bool,
 	var spd := 0.0 if blocked else float(c["speed"])
 	var ph_off: float = float(c["phase"])
 
+	# Frustum Culling de animação: caravanas fora do frustum (ou > 140 m) pausam skinning/articulação fina!
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	var in_frustum := (cam == null) or (d_player < 28.0) or cam.is_position_in_frustum(Vector3(p2.x, gh + 1.5, p2.y))
+	var anim_active := in_frustum and d_player < 155.0
+	for akey in ["driver_anim", "passenger_anim", "escort_anim"]:
+		var ap: AnimationPlayer = rig.get(akey)
+		if ap != null and ap.active != anim_active:
+			ap.active = anim_active
+	if not in_frustum:
+		var dust_p: GPUParticles3D = rig.get("dust")
+		if dust_p != null:
+			dust_p.emitting = false
+		return
+
 	# 1. Eixo dianteiro esterça suavemente acompanhando as curvas + rodas giram na velocidade real!
 	var front_axle: Node3D = rig.get("front_axle")
 	if front_axle != null:
@@ -601,13 +616,20 @@ func _update_riders(delta: float, tp: Vector2, is_night: bool) -> void:
 		var gait_t := float(r["gait_t"]) + delta * (clampf(spd * 1.32, 5.5, 9.2) if spd > 0.1 else 0.0)
 		r["gait_t"] = gait_t
 		var rig: Dictionary = r["rig"]
-		_animate_horse(rig, gait_t, _time + float(r["id"]), spd, delta)
-		var lantern: Node3D = rig.get("lantern")
-		if lantern != null:
-			lantern.visible = is_night
+		var vp := get_viewport()
+		var cam := vp.get_camera_3d() if vp != null else null
+		var in_frustum := (cam == null) or (d_player < 22.0) or cam.is_position_in_frustum(Vector3(wp2.x, gh + 1.4, wp2.y))
 		var r_anim: AnimationPlayer = rig.get("rider_anim")
-		if r_anim != null:
-			_ensure_anim(r_anim, "UAL1/Sitting_Idle", 1.05 if spd > 0.2 else 0.85)
+		var want_anim := in_frustum and d_player < 135.0
+		if r_anim != null and r_anim.active != want_anim:
+			r_anim.active = want_anim
+		if in_frustum:
+			_animate_horse(rig, gait_t, _time + float(r["id"]), spd, delta)
+			var lantern: Node3D = rig.get("lantern")
+			if lantern != null:
+				lantern.visible = is_night
+			if r_anim != null and want_anim:
+				_ensure_anim(r_anim, "UAL1/Sitting_Idle", 1.05 if spd > 0.2 else 0.85)
 		_tick_road_greeting(r, rig, d_player, 11.5, delta, RIDER_LINES)
 
 func _spawn_rider_visual(r: Dictionary) -> void:
@@ -719,11 +741,17 @@ func _update_travelers(delta: float, tp: Vector2, is_night: bool) -> void:
 		node.rotation = Vector3(0.0, cur_yaw, 0.0)
 
 		var rig: Dictionary = tr_item["rig"]
+		var vp := get_viewport()
+		var cam := vp.get_camera_3d() if vp != null else null
+		var in_frustum := (cam == null) or (d_player < 20.0) or cam.is_position_in_frustum(Vector3(wp2.x, gh + 1.0, wp2.y))
+		var anim: AnimationPlayer = rig.get("anim")
+		var want_anim := in_frustum and d_player < 125.0
+		if anim != null and anim.active != want_anim:
+			anim.active = want_anim
 		var lan: Node3D = rig.get("lantern")
 		if lan != null:
 			lan.visible = is_night
-		var anim: AnimationPlayer = rig.get("anim")
-		if anim != null:
+		if anim != null and want_anim:
 			if blocked:
 				_ensure_anim(anim, "UAL2/Idle_Lantern" if is_night else "UAL1/Idle", 1.0)
 			else:

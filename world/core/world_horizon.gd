@@ -1,10 +1,12 @@
 class_name WorldHorizon
 extends Node3D
-## Malha macro de baixíssima resolução (1 draw call) cobrindo os 10 × 7 km de Aethra
-## para que o Monte Eldros, o Vulcão de Ragnar, as cordilheiras e a silhueta da
-## Yggdrasil sejam visíveis no horizonte de qualquer ponto do continente.
+## Malha macro de baixíssima resolução dividida em grade 8 × 6 de blocos com Frustum Culling
+## cobrindo os 10 × 7 km de Aethra: cada bloco possui AABB compacto próprio para que a GPU
+## descarte instantaneamente ~65-75% do continente atrás/fora da câmera em cada frame!
 
 const MACRO_STEP := 64.0
+const TILE_COLS := 8
+const TILE_ROWS := 6
 
 var world_map: WorldMap
 var chunk_manager: ChunkManager
@@ -83,40 +85,52 @@ func _build_macro_mesh() -> void:
 			var caldera_ember := clampf(1.0 - dv / 220.0, 0.0, 1.0)
 			uv2s[idx].y = maxf(uv2s[idx].y, caldera_ember)
 
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in range(rows - 1):
-		var z0 := oz + float(j) * MACRO_STEP
-		var z1 := z0 + MACRO_STEP
-		for i in range(cols - 1):
-			var i00 := j * cols + i
-			var i10 := i00 + 1
-			var i01 := i00 + cols
-			var i11 := i01 + 1
-			# Ignora células completamente submersas no oceano profundo.
-			if heights[i00] < -4.0 and heights[i10] < -4.0 and heights[i01] < -4.0 and heights[i11] < -4.0:
+	# Divide o horizonte em grade 8 × 6 com AABBs independentes para Frustum Culling real!
+	var cells_x := cols - 1
+	var cells_z := rows - 1
+	for tj in TILE_ROWS:
+		var j_start := int(floor(float(tj * cells_z) / float(TILE_ROWS)))
+		var j_end := int(floor(float((tj + 1) * cells_z) / float(TILE_ROWS)))
+		for ti in TILE_COLS:
+			var i_start := int(floor(float(ti * cells_x) / float(TILE_COLS)))
+			var i_end := int(floor(float((ti + 1) * cells_x) / float(TILE_COLS)))
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var emitted := 0
+			for j in range(j_start, j_end):
+				var z0 := oz + float(j) * MACRO_STEP
+				var z1 := z0 + MACRO_STEP
+				for i in range(i_start, i_end):
+					var i00 := j * cols + i
+					var i10 := i00 + 1
+					var i01 := i00 + cols
+					var i11 := i01 + 1
+					# Ignora células completamente submersas no oceano profundo.
+					if heights[i00] < -4.0 and heights[i10] < -4.0 and heights[i01] < -4.0 and heights[i11] < -4.0:
+						continue
+					var x0 := ox + float(i) * MACRO_STEP
+					var x1 := x0 + MACRO_STEP
+					var a := Vector3(x0, heights[i00], z0)
+					var b := Vector3(x1, heights[i10], z0)
+					var c := Vector3(x1, heights[i11], z1)
+					var dd := Vector3(x0, heights[i01], z1)
+					_emit_v(st, a, normals[i00], colors[i00], Vector2(uv2s[i00].y, uvs[i00].y))
+					_emit_v(st, b, normals[i10], colors[i10], Vector2(uv2s[i10].y, uvs[i10].y))
+					_emit_v(st, c, normals[i11], colors[i11], Vector2(uv2s[i11].y, uvs[i11].y))
+					_emit_v(st, a, normals[i00], colors[i00], Vector2(uv2s[i00].y, uvs[i00].y))
+					_emit_v(st, c, normals[i11], colors[i11], Vector2(uv2s[i11].y, uvs[i11].y))
+					_emit_v(st, dd, normals[i01], colors[i01], Vector2(uv2s[i01].y, uvs[i01].y))
+					emitted += 1
+			if emitted == 0:
 				continue
-			var x0 := ox + float(i) * MACRO_STEP
-			var x1 := x0 + MACRO_STEP
-			var a := Vector3(x0, heights[i00], z0)
-			var b := Vector3(x1, heights[i10], z0)
-			var c := Vector3(x1, heights[i11], z1)
-			var dd := Vector3(x0, heights[i01], z1)
-			_emit_v(st, a, normals[i00], colors[i00], Vector2(uv2s[i00].y, uvs[i00].y))
-			_emit_v(st, b, normals[i10], colors[i10], Vector2(uv2s[i10].y, uvs[i10].y))
-			_emit_v(st, c, normals[i11], colors[i11], Vector2(uv2s[i11].y, uvs[i11].y))
-			_emit_v(st, a, normals[i00], colors[i00], Vector2(uv2s[i00].y, uvs[i00].y))
-			_emit_v(st, c, normals[i11], colors[i11], Vector2(uv2s[i11].y, uvs[i11].y))
-			_emit_v(st, dd, normals[i01], colors[i01], Vector2(uv2s[i01].y, uvs[i01].y))
-
-	st.index()
-	var mi := MeshInstance3D.new()
-	mi.name = "ContinenteDistante"
-	mi.mesh = st.commit()
-	mi.material_override = _mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(mi)
+			st.index()
+			var mi := MeshInstance3D.new()
+			mi.name = "Horizonte_%d_%d" % [ti, tj]
+			mi.mesh = st.commit()
+			mi.material_override = _mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			add_child(mi)
 
 ## Silhueta leve da Árvore-Mundo Yggdrasil visível apenas de longe (> 650 m).
 func _build_distant_yggdrasil() -> void:

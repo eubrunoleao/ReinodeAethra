@@ -1356,7 +1356,32 @@ func _add_collider(root: Node3D, c: Dictionary) -> void:
 	shape.position = c["pos"]
 	_collision_body.add_child(shape)
 
-## Agrupa colocações em MultiMesh: 1 draw call por (peça, submalha).
+## Define o alcance de LOD por categoria de peça (Detalhes <= 155 m, Médio <= 295 m, Estrutura <= 440 m).
+static func _piece_lod_range(base_file: String, max_range: float) -> float:
+	if base_file.begins_with("Prop_") or base_file.begins_with("Grass") or base_file.begins_with("Flower") \
+			or base_file.begins_with("Fern") or base_file.begins_with("Clover") or base_file.begins_with("Plant") \
+			or base_file.begins_with("Pebble") or base_file.begins_with("Mushroom") \
+			or base_file.begins_with("WindowShutters") or base_file.begins_with("RockPath"):
+		return minf(160.0, max_range)
+	if base_file.begins_with("Window_") or base_file.begins_with("Door") or base_file.begins_with("Balcony") \
+			or base_file.begins_with("Stairs") or base_file.begins_with("Fence") or base_file.begins_with("Bush") \
+			or base_file.begins_with("Corner_Exterior_Wood"):
+		return minf(300.0, max_range)
+	return max_range
+
+static func _compute_batch_aabb(xfs: Array, mesh: Mesh) -> AABB:
+	var m_aabb := mesh.get_aabb() if mesh != null else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	var rad := maxf(m_aabb.size.length() * 0.5, 1.5)
+	var p0: Vector3 = (xfs[0] as Transform3D).origin
+	var min_v := p0
+	var max_v := p0
+	for i in range(1, xfs.size()):
+		var p: Vector3 = (xfs[i] as Transform3D).origin
+		min_v.x = minf(min_v.x, p.x); min_v.y = minf(min_v.y, p.y); min_v.z = minf(min_v.z, p.z)
+		max_v.x = maxf(max_v.x, p.x); max_v.y = maxf(max_v.y, p.y); max_v.z = maxf(max_v.z, p.z)
+	return AABB(min_v - Vector3(rad, 1.0, rad), (max_v - min_v) + Vector3(rad * 2.0, rad * 2.2, rad * 2.0))
+
+## Agrupa colocações em MultiMesh: 1 draw call por (peça, submalha), com LOD em 3 faixas e AABB exato.
 func _batch(root: Node3D, placements: Array, biome_id: StringName = &"") -> void:
 	var groups: Dictionary = {}
 	for p in placements:
@@ -1371,19 +1396,23 @@ func _batch(root: Node3D, placements: Array, biome_id: StringName = &"") -> void
 	for key in groups:
 		var g: Dictionary = groups[key]
 		var xfs: Array = g["xfs"]
+		if xfs.is_empty():
+			continue
+		var g_mesh: Mesh = g["mesh"] as Mesh
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = g["mesh"]
+		mm.mesh = g_mesh
 		mm.instance_count = xfs.size()
 		for i in xfs.size():
 			mm.set_instance_transform(i, xfs[i])
+		var base_file := String(key).get_file()
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		mmi.custom_aabb = _compute_batch_aabb(xfs, g_mesh)
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = 440.0
+		mmi.visibility_range_end = _piece_lod_range(base_file, 440.0)
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		# Janelas das casas: recebem cópia emissiva controlada à noite pelo WorldAtmosphere (0 draw calls extras).
-		var base_file := String(key).get_file()
 		if base_file.begins_with("Window_") and not base_file.begins_with("WindowShutters") and (mm.mesh is ArrayMesh):
 			var wmesh := (mm.mesh as ArrayMesh).duplicate() as ArrayMesh
 			var win_col := _race_light(biome_id).lerp(Color(1.0, 0.84, 0.52), 0.45)
@@ -1639,6 +1668,8 @@ func _build_settlement_occluder(root: Node3D, colliders: Array) -> void:
 	var oi := OccluderInstance3D.new()
 	oi.name = "OclusorAssentamento"
 	oi.occluder = occ
+	oi.visible = Settings.occlusion_culling
+	oi.add_to_group("world_occluder")
 	root.add_child(oi)
 
 func _biome_foliage_tint(biome_id: StringName) -> Color:

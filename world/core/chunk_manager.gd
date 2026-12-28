@@ -30,9 +30,11 @@ var _pending: Dictionary = {}       # Vector2i -> {lod, dist}
 var _in_flight: Dictionary = {}     # Vector2i -> {task_id, result_box, lod, dist}
 var _sorted_coords: Array[Vector2i] = []
 var _last_center := Vector2i(1 << 30, 1 << 30)
+var _last_cam_fwd := Vector2(0.0, -1.0)
 var _loaded_count := 0
-var _mesh_cache: Dictionary = {}    # path|biome -> {mesh, xf}
+var _mesh_cache: Dictionary = {}    # path|biome -> {mesh, xf, lod_mesh, is_tree}
 var _force_refresh := false
+var _frustum_resort_cd := 0.0
 
 func setup(p_map: WorldMap, p_config: WorldConfig, p_target: Node3D, p_material: Material) -> void:
 	world_map = p_map
@@ -50,7 +52,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(int(job["task_id"]))
 	_in_flight.clear()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if target == null or world_map == null:
 		return
 	var center := _chunk_of(target.global_position)
@@ -58,8 +60,28 @@ func _process(_delta: float) -> void:
 		_last_center = center
 		_queue_visible(center)
 		_unload_far(center)
+	elif not _sorted_coords.is_empty():
+		# Reordena a fila quando o jogador gira a câmera, priorizando chunks dentro do frustum!
+		_frustum_resort_cd -= delta
+		if _frustum_resort_cd <= 0.0:
+			_frustum_resort_cd = 0.45
+			var fwd := _camera_forward_xz()
+			if fwd.dot(_last_cam_fwd) < 0.88:
+				_last_cam_fwd = fwd
+				_rebuild_sorted()
 	_collect_completed_tasks(center)
 	_dispatch_pending_tasks()
+
+func _camera_forward_xz() -> Vector2:
+	var vp := get_viewport()
+	if vp != null:
+		var cam := vp.get_camera_3d()
+		if cam != null:
+			var f := -cam.global_transform.basis.z
+			var v := Vector2(f.x, f.z)
+			if v.length_squared() > 0.0001:
+				return v.normalized()
+	return _last_cam_fwd
 
 func _chunk_of(pos: Vector3) -> Vector2i:
 	return Vector2i(floori(pos.x / config.chunk_size), floori(pos.z / config.chunk_size))
@@ -88,9 +110,23 @@ func _queue_visible(center: Vector2i) -> void:
 
 func _rebuild_sorted() -> void:
 	_sorted_coords.clear()
+	if _pending.is_empty():
+		return
+	var cam_fwd := _camera_forward_xz()
+	_last_cam_fwd = cam_fwd
+	var origin_xz := Vector2(target.global_position.x, target.global_position.z) if target != null else Vector2.ZERO
+	var chunk_sz := config.chunk_size
 	for c in _pending.keys():
+		var info: Dictionary = _pending[c]
+		var dist := float(info["dist"])
+		var cc := Vector2((float(c.x) + 0.5) * chunk_sz, (float(c.y) + 0.5) * chunk_sz)
+		var to_c := cc - origin_xz
+		var align := to_c.normalized().dot(cam_fwd) if to_c.length_squared() > 1.0 else 1.0
+		# Prioridade de Frustum: chunks à frente da câmera carregam ~2,4x antes dos que estão atrás!
+		var frustum_weight := 0.42 if align >= 0.25 else (0.78 if align >= -0.25 else 1.18)
+		info["prio"] = dist * frustum_weight
 		_sorted_coords.append(c)
-	_sorted_coords.sort_custom(func(a, b): return _pending[a]["dist"] < _pending[b]["dist"])
+	_sorted_coords.sort_custom(func(a, b): return float(_pending[a]["prio"]) < float(_pending[b]["prio"]))
 
 func _unload_far(center: Vector2i) -> void:
 	var to_remove: Array[Vector2i] = []
@@ -228,6 +264,8 @@ func _prepare_scatter_job(c: Vector2i, lod: int, dist: float) -> Dictionary:
 			specs.append({
 				"biome_id": biome_id,
 				"mesh": part["mesh"] as Mesh,
+				"lod_mesh": part.get("lod_mesh", null),
+				"is_tree": bool(part.get("is_tree", false)),
 				"local_xf": part["xf"] as Transform3D,
 				"count": int(float(entry["density"]) * count_mult * scatter_density),
 				"align_k": _align_strength_for(fname),
@@ -289,7 +327,10 @@ func _load_mesh_part(path: String, biome_id: StringName = &"humano") -> Dictiona
 		var is_windy := is_ground_flora or is_bush or is_tree
 		var canopy_mode := 2 if is_tree else (1 if is_bush else 0)
 		var tint := _biome_flora_tint(biome_id, fname)
-		part["mesh"] = AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint, canopy_mode)
+		var sanitized := AssetLoader.sanitize_foliage_mesh(part["mesh"] as Mesh, is_grass, is_windy, tint, canopy_mode)
+		part["mesh"] = sanitized
+		part["is_tree"] = is_tree
+		part["lod_mesh"] = AssetLoader.build_tree_lod_mesh(sanitized, biome_id, fname) if is_tree else null
 	return part
 
 func _biome_flora_tint(biome_id: StringName, fname: String) -> Color:
@@ -313,19 +354,21 @@ func _biome_flora_tint(biome_id: StringName, fname: String) -> Color:
 		_:
 			return Color.WHITE
 
-## Aplica distância de visão, densidade de vegetação e sombras de vegetação
+## Aplica distância de visão, densidade de vegetação, sombras e escala de LOD
 ## vindas do sistema de qualidade. Reprocessa o streaming no próximo frame.
-func apply_graphics_quality(p_view: float, p_density: float, p_shadows: bool) -> void:
+func apply_graphics_quality(p_view: float, p_density: float, p_shadows: bool, p_lod_bias: float = 1.0) -> void:
 	if config == null:
 		return
 	var view := clampf(p_view, 512.0, 4096.0)
 	var density := clampf(p_density, 0.1, 3.0)
+	var new_lod_scale := clampf((view / 1024.0) * clampf(p_lod_bias, 0.5, 1.6), 0.55, 1.85)
 	var changed := absf(view - config.view_distance) >= 16.0 \
 		or absf(density - scatter_density) >= 0.05 \
+		or absf(new_lod_scale - lod_scale) >= 0.04 \
 		or p_shadows != vegetation_shadows
 	config.view_distance = view
 	config.unload_distance = maxf(view * 1.18, view + 128.0)
-	lod_scale = clampf(view / 1024.0, 0.70, 1.50)
+	lod_scale = new_lod_scale
 	scatter_distance = minf(view * 0.52, SCATTER_DISTANCE * lod_scale)
 	scatter_density = density
 	vegetation_shadows = p_shadows
@@ -358,5 +401,55 @@ func ensure_chunk_loaded(wx: float, wz: float) -> void:
 			_commit_chunk_data(cc, data)
 	_last_center = Vector2i(1 << 30, 1 << 30)
 
+func set_occluders_enabled(enabled: bool) -> void:
+	for c in _chunks:
+		var chunk: TerrainChunk = _chunks[c]
+		if is_instance_valid(chunk):
+			chunk.set_occluder_enabled(enabled)
+
 func loaded_chunks() -> int:
 	return _loaded_count
+
+## Estatísticas reais de LOD, Frustum Culling e Occlusion Culling (exibidas no painel F3).
+func culling_stats() -> Dictionary:
+	var lods: Array[int] = [0, 0, 0, 0]
+	var occ_count := 0
+	var frustum_vis := 0
+	var cam: Camera3D = null
+	var vp := get_viewport()
+	if vp != null:
+		cam = vp.get_camera_3d()
+	var planes: Array[Plane] = cam.get_frustum() if cam != null else ([] as Array[Plane])
+	for c in _chunks:
+		var ch: TerrainChunk = _chunks[c]
+		if not is_instance_valid(ch):
+			continue
+		lods[clampi(ch.lod, 0, 3)] += 1
+		if ch.has_occluder and Settings.occlusion_culling:
+			occ_count += 1
+		if planes.size() == 6 and ch.world_aabb.size.x > 0.0:
+			if _aabb_in_frustum(ch.world_aabb, planes):
+				frustum_vis += 1
+		else:
+			frustum_vis += 1
+	return {
+		"total": _loaded_count,
+		"frustum_visible": frustum_vis,
+		"frustum_culled": maxi(_loaded_count - frustum_vis, 0),
+		"occluders": occ_count,
+		"lods": lods,
+	}
+
+static func _aabb_in_frustum(aabb: AABB, planes: Array[Plane]) -> bool:
+	var p_min := aabb.position
+	var p_max := aabb.end
+	for pl in planes:
+		var n := pl.normal
+		var pos_v := Vector3(
+			p_max.x if n.x >= 0.0 else p_min.x,
+			p_max.y if n.y >= 0.0 else p_min.y,
+			p_max.z if n.z >= 0.0 else p_min.z
+		)
+		if pl.distance_to(pos_v) < 0.0:
+			return false
+	return true

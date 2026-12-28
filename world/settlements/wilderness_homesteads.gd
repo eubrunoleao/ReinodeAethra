@@ -245,6 +245,7 @@ func _spawn_homestead(entry: Dictionary) -> void:
 	_add_chimney_smoke(root, Vector3(0.0, main_box.end.y + 0.2, 0.0), raca)
 	_batch(root, placements, raca)
 	_build_colliders(root, colliders)
+	_build_homestead_occluder(root, colliders)
 
 	# Moradores NPC animados com papéis vivos (lavrador, lenhador, casal de fazendeiros)!
 	var raca_str := String(raca)
@@ -465,17 +466,20 @@ func _batch(root: Node3D, placements: Array, biome_id: StringName) -> void:
 		var xfs: Array = g["xfs"]
 		if xfs.is_empty():
 			continue
+		var g_mesh: Mesh = g["mesh"] as Mesh
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = g["mesh"] as Mesh
+		mm.mesh = g_mesh
 		mm.instance_count = xfs.size()
 		for i in xfs.size():
 			mm.set_instance_transform(i, xfs[i] as Transform3D)
+		var base_file := String(key).get_file()
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		mmi.custom_aabb = _compute_batch_aabb(xfs, g_mesh)
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = 420.0
-		var base_file := String(key).get_file()
+		mmi.visibility_range_end = _piece_lod_range(base_file, 420.0)
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if base_file.begins_with("Window_") and not base_file.begins_with("WindowShutters") and (mm.mesh is ArrayMesh):
 			var wmesh := (mm.mesh as ArrayMesh).duplicate() as ArrayMesh
 			var win_col := _race_light(biome_id).lerp(Color(1.0, 0.84, 0.50), 0.45)
@@ -536,3 +540,62 @@ func _build_colliders(root: Node3D, colliders: Array) -> void:
 		shape.position = c["pos"] as Vector3
 		shape.rotation = Vector3(float(c.get("pitch", 0.0)), float(c.get("rot", 0.0)), 0.0)
 		body.add_child(shape)
+
+static func _piece_lod_range(base_file: String, max_range: float) -> float:
+	if base_file.begins_with("Prop_") or base_file.begins_with("RockPath") or base_file.begins_with("WindowShutters"):
+		return minf(155.0, max_range)
+	if base_file.begins_with("Window_") or base_file.begins_with("Door") or base_file.begins_with("Fence") \
+			or base_file.begins_with("Stairs") or base_file.begins_with("Corner_Exterior_Wood"):
+		return minf(285.0, max_range)
+	return max_range
+
+static func _compute_batch_aabb(xfs: Array, mesh: Mesh) -> AABB:
+	var m_aabb := mesh.get_aabb() if mesh != null else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	var rad := maxf(m_aabb.size.length() * 0.5, 1.5)
+	var p0: Vector3 = (xfs[0] as Transform3D).origin
+	var min_v := p0
+	var max_v := p0
+	for i in range(1, xfs.size()):
+		var p: Vector3 = (xfs[i] as Transform3D).origin
+		min_v.x = minf(min_v.x, p.x); min_v.y = minf(min_v.y, p.y); min_v.z = minf(min_v.z, p.z)
+		max_v.x = maxf(max_v.x, p.x); max_v.y = maxf(max_v.y, p.y); max_v.z = maxf(max_v.z, p.z)
+	return AABB(min_v - Vector3(rad, 1.0, rad), (max_v - min_v) + Vector3(rad * 2.0, rad * 2.2, rad * 2.0))
+
+## Gera ArrayOccluder3D conservador (encolhido 14%) para cada cabana e casarão do mundo aberto!
+func _build_homestead_occluder(root: Node3D, colliders: Array) -> void:
+	var verts := PackedVector3Array()
+	var indices := PackedInt32Array()
+	const BOX_TRIS := [
+		0, 1, 2, 0, 2, 3,   5, 4, 7, 5, 7, 6,
+		4, 0, 3, 4, 3, 7,   1, 5, 6, 1, 6, 2,
+		3, 2, 6, 3, 6, 7,   4, 5, 1, 4, 1, 0,
+	]
+	for c_any in colliders:
+		var c: Dictionary = c_any as Dictionary
+		var sz: Vector3 = c["size"] as Vector3
+		if sz.y < 2.4 or maxf(sz.x, sz.z) < 3.0:
+			continue
+		var pos: Vector3 = c["pos"] as Vector3
+		var rot := Basis.from_euler(Vector3(float(c.get("pitch", 0.0)), float(c.get("rot", 0.0)), 0.0))
+		var h := sz * 0.43
+		var base_v := verts.size()
+		var corners := [
+			Vector3(-h.x, -h.y,  h.z), Vector3( h.x, -h.y,  h.z),
+			Vector3( h.x,  h.y,  h.z), Vector3(-h.x,  h.y,  h.z),
+			Vector3(-h.x, -h.y, -h.z), Vector3( h.x, -h.y, -h.z),
+			Vector3( h.x,  h.y, -h.z), Vector3(-h.x,  h.y, -h.z),
+		]
+		for k in 8:
+			verts.append(pos + rot * (corners[k] as Vector3))
+		for ti in BOX_TRIS:
+			indices.append(base_v + int(ti))
+	if verts.is_empty():
+		return
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(verts, indices)
+	var oi := OccluderInstance3D.new()
+	oi.name = "OclusorCabana"
+	oi.occluder = occ
+	oi.visible = Settings.occlusion_culling
+	oi.add_to_group("world_occluder")
+	root.add_child(oi)

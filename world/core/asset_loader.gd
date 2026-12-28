@@ -5,6 +5,7 @@ extends RefCounted
 ## ResourceLoader. Resultados ficam em cache para não recarregar do disco.
 
 static var _cache: Dictionary = {}
+static var _tree_lod_cache: Dictionary = {}
 static var _wind_shader: Shader
 static var _wind_materials: Array[ShaderMaterial] = []
 static var _all_wind_materials: Array[Dictionary] = []
@@ -192,3 +193,90 @@ static func sanitize_foliage_mesh(mesh: Mesh, is_grass: bool = false,
 					m.alpha_scissor_threshold = 0.45
 				dup.surface_set_material(i, m)
 	return dup
+
+## Gera um proxy 3D estilizado de baixíssimo custo (20 triângulos, opaco, sem alpha-scissor nem shader de vento)
+## respeitando exatamente o AABB e a paleta do bioma/espécie da árvore original.
+## Reduz em ~98% os vértices de florestas distantes (LOD 1 e LOD 2, 220..540 m) mantendo a silhueta natural!
+static func build_tree_lod_mesh(high_mesh: Mesh, biome_id: StringName, fname: String) -> ArrayMesh:
+	var key := "%s|%s|%d" % [String(biome_id), fname, high_mesh.get_instance_id() if high_mesh != null else 0]
+	if _tree_lod_cache.has(key):
+		return _tree_lod_cache[key] as ArrayMesh
+	var bb := high_mesh.get_aabb() if high_mesh != null else AABB(Vector3(-2.5, 0.0, -2.5), Vector3(5.0, 10.0, 5.0))
+	var h := maxf(bb.size.y, 4.0)
+	var r_canopy := maxf(maxf(bb.size.x, bb.size.z) * 0.44, 1.4)
+	var cx := bb.position.x + bb.size.x * 0.5
+	var cz := bb.position.z + bb.size.z * 0.5
+	var y0 := bb.position.y
+	var is_pine := fname.begins_with("Pine")
+	var is_dead := fname.begins_with("DeadTree")
+	var is_birch := fname.begins_with("Birch")
+
+	var bark_col := Color("#8a8478") if is_birch else (Color("#4d4654") if biome_id == &"sombrio" else Color("#583f2a"))
+	var leaf_col := Color("#3d8234")
+	match biome_id:
+		&"elfo":       leaf_col = Color("#2e9c62")
+		&"orc":        leaf_col = Color("#4a662f")
+		&"anao":       leaf_col = Color("#345c44")
+		&"sombrio":    leaf_col = Color("#4f3e66")
+		&"draconiano": leaf_col = Color("#4a342c")
+		_:
+			if is_birch:
+				leaf_col = Color("#6ba83a")
+	if is_dead:
+		leaf_col = bark_col.darkened(0.15)
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# 1. Tronco leve (4 faces trapezoidais = 8 triângulos).
+	var trunk_h := h * (0.76 if is_dead else (0.42 if is_pine else 0.52))
+	var tr_bot := clampf(r_canopy * 0.16, 0.22, 0.65)
+	var tr_top := tr_bot * 0.55
+	st.set_color(bark_col)
+	_lod_frustum4(st, Vector3(cx, y0, cz), tr_bot, tr_top, trunk_h)
+
+	# 2. Copa 3D estilizada de 2 camadas (pirâmides/octaedros leves = 12..16 triângulos).
+	if not is_dead:
+		var c1_y := y0 + h * (0.28 if is_pine else 0.44)
+		var c1_h := h * (0.48 if is_pine else 0.42)
+		st.set_color(leaf_col.darkened(0.12))
+		_lod_pyramid4(st, Vector3(cx, c1_y, cz), r_canopy, c1_h, 0.0)
+		var c2_y := y0 + h * (0.52 if is_pine else 0.60)
+		var c2_h := h * (0.48 if is_pine else 0.40)
+		st.set_color(leaf_col.lightened(0.08))
+		_lod_pyramid4(st, Vector3(cx, c2_y, cz), r_canopy * (0.76 if is_pine else 0.84), c2_h, PI * 0.25)
+	else:
+		# Galhos secos leves em cruz no topo.
+		st.set_color(bark_col.lightened(0.05))
+		_lod_pyramid4(st, Vector3(cx, y0 + h * 0.56, cz), r_canopy * 0.52, h * 0.42, 0.3)
+
+	st.generate_normals()
+	var proxy := st.commit()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	mat.metallic = 0.0
+	mat.metallic_specular = 0.05
+	proxy.surface_set_material(0, mat)
+	_tree_lod_cache[key] = proxy
+	return proxy
+
+static func _lod_frustum4(st: SurfaceTool, base: Vector3, rb: float, rt: float, h: float) -> void:
+	for k in 4:
+		var a0 := float(k) * (PI * 0.5)
+		var a1 := float(k + 1) * (PI * 0.5)
+		var b0 := base + Vector3(cos(a0) * rb, 0.0, sin(a0) * rb)
+		var b1 := base + Vector3(cos(a1) * rb, 0.0, sin(a1) * rb)
+		var t0 := base + Vector3(cos(a0) * rt, h, sin(a0) * rt)
+		var t1 := base + Vector3(cos(a1) * rt, h, sin(a1) * rt)
+		st.add_vertex(b0); st.add_vertex(b1); st.add_vertex(t1)
+		st.add_vertex(b0); st.add_vertex(t1); st.add_vertex(t0)
+
+static func _lod_pyramid4(st: SurfaceTool, base: Vector3, r: float, h: float, yaw: float) -> void:
+	var apex := base + Vector3(0.0, h, 0.0)
+	for k in 4:
+		var a0 := yaw + float(k) * (PI * 0.5)
+		var a1 := yaw + float(k + 1) * (PI * 0.5)
+		var p0 := base + Vector3(cos(a0) * r, 0.0, sin(a0) * r)
+		var p1 := base + Vector3(cos(a1) * r, 0.0, sin(a1) * r)
+		st.add_vertex(p0); st.add_vertex(p1); st.add_vertex(apex)

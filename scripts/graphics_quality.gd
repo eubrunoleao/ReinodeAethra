@@ -78,7 +78,13 @@ func _apply_world() -> void:
 		_chunks.apply_graphics_quality(
 			Settings.view_distance * _auto_factor(AUTO_VIEW),
 			Settings.vegetation * _auto_factor(AUTO_VEGETATION),
-			Settings.vegetation_shadows)
+			Settings.vegetation_shadows,
+			Settings.mesh_lod_bias)
+		_chunks.set_occluders_enabled(Settings.occlusion_culling)
+	if is_inside_tree():
+		for occ in get_tree().get_nodes_in_group("world_occluder"):
+			if is_instance_valid(occ) and occ is Node3D:
+				(occ as Node3D).visible = Settings.occlusion_culling
 	if _settlements != null:
 		_settlements.apply_shadow_quality(Settings.shadow_quality)
 
@@ -216,15 +222,27 @@ func reset_auto() -> void:
 
 func stats() -> Dictionary:
 	var fps := Engine.get_frames_per_second()
+	var cull: Dictionary = _chunks.culling_stats() if _chunks != null else {
+		"total": 0, "frustum_visible": 0, "frustum_culled": 0, "occluders": 0, "lods": [0, 0, 0, 0],
+	}
+	var world_occ := 0
+	if is_inside_tree() and Settings.occlusion_culling:
+		world_occ = get_tree().get_nodes_in_group("world_occluder").size()
+	var vp := get_viewport()
 	return {
 		"fps": fps,
 		"frame_ms": 1000.0 / maxf(float(fps), 1.0),
 		"process_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		"memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
-		"render_scale": get_viewport().scaling_3d_scale,
+		"render_scale": vp.scaling_3d_scale if vp != null else 1.0,
+		"mesh_lod_threshold": vp.mesh_lod_threshold if vp != null else 1.0,
+		"occlusion_on": Settings.occlusion_culling,
+		"culling": cull,
+		"total_occluders": int(cull.get("occluders", 0)) + world_occ,
 		"auto_step": _auto_step,
 	}

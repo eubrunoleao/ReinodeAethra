@@ -54,3 +54,5 @@ lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
 environment/volumetric_fog/volume_size=64
 environment/volumetric_fog/volume_depth=64
 occlusion_culling/use_occlusion_culling=true
+occlusion_culling/bvh_build_quality=2
+mesh_lod/lod_change/threshold_pixels=1.6

@@ -64,6 +64,9 @@ var _anim_phase := 0.0
 var _hit_flash := 0.0
 var _lunge_t := 0.0
 var _respawn_timer := 0.0
+var _lod_check_t := 0.0
+var _lod_accum := 0.0
+var _lod_throttled := false
 var _rng := RandomNumberGenerator.new()
 
 # Ataque pesado telegrafado no chão (para Chefes / Monstros Antigos).
@@ -606,6 +609,35 @@ func _physics_process(delta: float) -> void:
 		if _respawn_timer <= 0.0:
 			_respawn()
 		return
+
+	# Frustum & Distance LOD: fora de combate/aggro e fora do frustum (ou > 95 m), pausa skinning e reduz IA p/ ~7 Hz!
+	if _attack_state == ATK_IDLE and _provoked_timer <= 0.0 and _telegraph_t <= 0.0:
+		_lod_check_t -= delta
+		if _lod_check_t <= 0.0:
+			_lod_check_t = 0.35
+			var vp := get_viewport()
+			var cam := vp.get_camera_3d() if vp != null else null
+			if cam != null:
+				var d_cam := global_position.distance_to(cam.global_position)
+				var safe_d := maxf(aggro_radius + 18.0, 46.0)
+				var in_frustum := (d_cam <= safe_d) or cam.is_position_in_frustum(global_position + Vector3(0.0, 1.0, 0.0))
+				_lod_throttled = (d_cam > safe_d) and ((not in_frustum) or d_cam > 96.0)
+				if _anim != null:
+					var want_anim := not _lod_throttled
+					if _anim.active != want_anim:
+						_anim.active = want_anim
+			else:
+				_lod_throttled = false
+		if _lod_throttled:
+			_lod_accum += delta
+			if _lod_accum < 0.15:
+				return
+			delta = _lod_accum
+			_lod_accum = 0.0
+	elif _lod_throttled:
+		_lod_throttled = false
+		if _anim != null and not _anim.active:
+			_anim.active = true
 
 	_attack_cd = maxf(_attack_cd - delta, 0.0)
 	_hit_flash = maxf(_hit_flash - delta, 0.0)

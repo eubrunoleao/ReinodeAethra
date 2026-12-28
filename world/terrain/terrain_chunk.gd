@@ -10,8 +10,11 @@ var lod: int = 0
 var world_map: WorldMap
 var config: WorldConfig
 var material: Material
+var world_aabb: AABB = AABB()
+var has_occluder: bool = false
 
 var _mesh_instance: MeshInstance3D
+var _occluder: OccluderInstance3D
 var _body: StaticBody3D
 var _collision: CollisionShape3D
 var _built_lod: int = -1
@@ -20,6 +23,7 @@ var _scatter_nodes: Array[Node] = []
 var _scatter_signature: String = ""
 
 const LOD_SEGMENTS := [32, 16, 8, 4]
+const OCC_GRID := 4 # Grade 4×4 = 32 triângulos conservadores por chunk montanhoso/ondulado
 
 func setup(p_coord: Vector2i, p_map: WorldMap, p_config: WorldConfig, p_material: Material) -> void:
 	coord = p_coord
@@ -47,6 +51,8 @@ func set_lod(p_lod: int) -> void:
 func apply_baked_data(data: Dictionary, update_scatter: bool = true) -> void:
 	var target_lod := clampi(int(data["lod"]), 0, LOD_SEGMENTS.size() - 1)
 	lod = target_lod
+	if data.has("world_aabb"):
+		world_aabb = data["world_aabb"] as AABB
 	if target_lod != _built_lod:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, data["arrays"] as Array)
@@ -57,6 +63,10 @@ func apply_baked_data(data: Dictionary, update_scatter: bool = true) -> void:
 		_mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		_mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if lod <= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+		# Occlusion Culling conservador de terreno (bloqueia florestas/vilas ocultas atrás de colinas e montanhas!).
+		_apply_terrain_occluder(data.get("occ_verts", PackedVector3Array()) as PackedVector3Array,
+			data.get("occ_indices", PackedInt32Array()) as PackedInt32Array)
 
 		var col_segs: int = int(data.get("col_segs", 0))
 		if col_segs > 0:
@@ -72,6 +82,27 @@ func apply_baked_data(data: Dictionary, update_scatter: bool = true) -> void:
 		else:
 			_collision.shape = null
 		_built_lod = target_lod
+
+func _apply_terrain_occluder(occ_verts: PackedVector3Array, occ_indices: PackedInt32Array) -> void:
+	if occ_verts.is_empty() or occ_indices.is_empty():
+		has_occluder = false
+		if _occluder != null and is_instance_valid(_occluder):
+			_occluder.queue_free()
+			_occluder = null
+		return
+	var occ := ArrayOccluder3D.new()
+	occ.set_arrays(occ_verts, occ_indices)
+	if _occluder == null or not is_instance_valid(_occluder):
+		_occluder = OccluderInstance3D.new()
+		_occluder.name = "OclusorTerreno"
+		add_child(_occluder)
+	_occluder.occluder = occ
+	_occluder.visible = Settings.occlusion_culling
+	has_occluder = true
+
+func set_occluder_enabled(enabled: bool) -> void:
+	if _occluder != null and is_instance_valid(_occluder):
+		_occluder.visible = enabled
 
 	if not update_scatter:
 		return
@@ -129,6 +160,8 @@ static func compute_chunk_data(p_coord: Vector2i, p_lod: int, p_map: WorldMap, p
 	uv2s.resize(total_verts)
 
 	var two_cell := 2.0 * cell
+	var min_h := INF
+	var max_h := -INF
 	for j in stride:
 		var wz := origin_z + float(j) * cell
 		var z_local := float(j) * cell
@@ -140,6 +173,10 @@ static func compute_chunk_data(p_coord: Vector2i, p_lod: int, p_map: WorldMap, p
 			var pi := i + 1
 			var idx := row + i
 			var h := padded[p_row + pi]
+			if h < min_h:
+				min_h = h
+			if h > max_h:
+				max_h = h
 			verts[idx] = Vector3(float(i) * cell, h, z_local)
 			var hx := padded[p_row + pi + 1] - padded[p_row + pi - 1]
 			var hz := padded[(pj + 1) * p_stride + pi] - padded[(pj - 1) * p_stride + pi]
@@ -147,6 +184,39 @@ static func compute_chunk_data(p_coord: Vector2i, p_lod: int, p_map: WorldMap, p
 			normals[idx] = n
 			var slope := clampf((1.0 - n.y) * 2.2, 0.0, 1.0)
 			p_map.sample_terrain_vertex(wx, wz, h, slope, colors, uvs, uv2s, idx)
+
+	# 1b. Malha conservadora de Occlusion Culling (4×4 = 32 triângulos, afundada sob a superfície)
+	#     para chunks com relevo significativo (colinas, montanhas, cânions e encostas).
+	var occ_verts := PackedVector3Array()
+	var occ_indices := PackedInt32Array()
+	if clamped_lod <= 1 and (max_h - min_h) >= 5.5 and max_h > 4.0:
+		var o_stride := OCC_GRID + 1
+		occ_verts.resize(o_stride * o_stride)
+		var o_step := chunk_sz / float(OCC_GRID)
+		var step_cells := maxi(int(float(segs) / float(OCC_GRID)), 1)
+		for oj in o_stride:
+			var gj := mini(oj * step_cells, segs)
+			for oi in o_stride:
+				var gi := mini(oi * step_cells, segs)
+				# Usa o mínimo da vizinhança local menos 1,8 m para nunca causar oclusão falsa!
+				var h_min := verts[gj * stride + gi].y
+				for dj in range(-1, 2):
+					var nj := clampi(gj + dj, 0, segs)
+					for di in range(-1, 2):
+						var ni := clampi(gi + di, 0, segs)
+						h_min = minf(h_min, verts[nj * stride + ni].y)
+				occ_verts[oj * o_stride + oi] = Vector3(float(oi) * o_step, h_min - 1.8, float(oj) * o_step)
+		occ_indices.resize(OCC_GRID * OCC_GRID * 6)
+		var oc := 0
+		for oj in OCC_GRID:
+			for oi in OCC_GRID:
+				var o00 := oj * o_stride + oi
+				var o10 := o00 + 1
+				var o01 := o00 + o_stride
+				var o11 := o01 + 1
+				occ_indices[oc] = o00; occ_indices[oc + 1] = o10; occ_indices[oc + 2] = o11
+				occ_indices[oc + 3] = o00; occ_indices[oc + 4] = o11; occ_indices[oc + 5] = o01
+				oc += 6
 
 	# Vértices inferiores das 4 saias (skirts) para eliminar frestas T-junction entre LODs.
 	var skirt_drop := 12.0
@@ -314,11 +384,29 @@ static func compute_chunk_data(p_coord: Vector2i, p_lod: int, p_map: WorldMap, p
 						"yaw": yaw,
 					})
 			if not xfs.is_empty():
-				scatter_groups.append({"mesh": mesh, "xfs": xfs, "shadow": cast_sh, "vis_end": vis_end})
+				var use_mesh: Mesh = mesh
+				var lod_proxy: Mesh = spec.get("lod_mesh", null)
+				if clamped_lod >= 1 and lod_proxy != null:
+					use_mesh = lod_proxy
+				scatter_groups.append({
+					"mesh": use_mesh,
+					"lod_mesh": lod_proxy if clamped_lod == 0 else null,
+					"xfs": xfs,
+					"shadow": cast_sh,
+					"vis_end": vis_end,
+					"is_tree": bool(spec.get("is_tree", false)),
+				})
 
+	var chunk_aabb := AABB(
+		Vector3(origin_x, min_h - 4.0, origin_z),
+		Vector3(chunk_sz, maxf(max_h - min_h + 24.0, 28.0), chunk_sz)
+	)
 	return {
 		"lod": clamped_lod,
 		"arrays": arrays,
+		"world_aabb": chunk_aabb,
+		"occ_verts": occ_verts,
+		"occ_indices": occ_indices,
 		"col_segs": col_segs,
 		"col_data": col_data,
 		"scatter_sig": scatter_sig if do_scatter else "",
@@ -356,21 +444,61 @@ func _apply_precomputed_scatter(groups: Array, solids: Array) -> void:
 		var transforms: Array = group["xfs"]
 		if transforms.is_empty():
 			continue
+		var g_mesh: Mesh = group["mesh"] as Mesh
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = group["mesh"] as Mesh
+		mm.mesh = g_mesh
 		mm.instance_count = transforms.size()
+		var tight_aabb := _compute_multimesh_aabb(transforms, g_mesh)
 		for i in transforms.size():
 			mm.set_instance_transform(i, transforms[i] as Transform3D)
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
+		mmi.custom_aabb = tight_aabb
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(group["shadow"]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		mmi.visibility_range_end = float(group["vis_end"])
-		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		var vis_end := float(group["vis_end"])
+		var lod_proxy: Mesh = group.get("lod_mesh", null)
+		if lod_proxy != null and bool(group.get("is_tree", false)):
+			# Árvores em LOD 0: malha detalhada até ~240 m + proxy 3D leve (20 tris) de 225 m até vis_end!
+			var handoff := minf(245.0, vis_end * 0.58)
+			mmi.visibility_range_end = handoff
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			var pmm := MultiMesh.new()
+			pmm.transform_format = MultiMesh.TRANSFORM_3D
+			pmm.mesh = lod_proxy
+			pmm.instance_count = transforms.size()
+			for i in transforms.size():
+				pmm.set_instance_transform(i, transforms[i] as Transform3D)
+			var pmmi := MultiMeshInstance3D.new()
+			pmmi.multimesh = pmm
+			pmmi.custom_aabb = tight_aabb
+			pmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pmmi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			pmmi.visibility_range_begin = maxf(handoff - 18.0, 60.0)
+			pmmi.visibility_range_end = vis_end
+			pmmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+			_scatter_root.add_child(pmmi)
+			_scatter_nodes.append(pmmi)
+		else:
+			mmi.visibility_range_end = vis_end
+			mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_scatter_root.add_child(mmi)
 		_scatter_nodes.append(mmi)
 	_apply_scatter_collision(solids)
+
+## Calcula o AABB exato do MultiMesh para Frustum Culling e Occlusion Culling cirúrgicos na GPU.
+static func _compute_multimesh_aabb(transforms: Array, mesh: Mesh) -> AABB:
+	var m_aabb := mesh.get_aabb() if mesh != null else AABB(Vector3(-1, 0, -1), Vector3(2, 2, 2))
+	var rad := maxf(m_aabb.size.length() * 0.5, 1.0)
+	var p0: Vector3 = (transforms[0] as Transform3D).origin
+	var min_v := p0
+	var max_v := p0
+	for i in range(1, transforms.size()):
+		var p: Vector3 = (transforms[i] as Transform3D).origin
+		min_v.x = minf(min_v.x, p.x); min_v.y = minf(min_v.y, p.y); min_v.z = minf(min_v.z, p.z)
+		max_v.x = maxf(max_v.x, p.x); max_v.y = maxf(max_v.y, p.y); max_v.z = maxf(max_v.z, p.z)
+	return AABB(min_v - Vector3(rad, 1.0, rad), (max_v - min_v) + Vector3(rad * 2.0, rad * 2.2, rad * 2.0))
 
 ## Troncos (cilindro no raio real do tronco) e rochas (caixa rotacionada no AABB real);
 ## arbustos, grama e flores continuam atravessáveis.
@@ -411,6 +539,10 @@ func clear_scatter() -> void:
 
 func dispose() -> void:
 	clear_scatter()
+	if _occluder != null and is_instance_valid(_occluder):
+		_occluder.queue_free()
+		_occluder = null
+	has_occluder = false
 	_mesh_instance.mesh = null
 	if _collision.shape:
 		_collision.shape = null

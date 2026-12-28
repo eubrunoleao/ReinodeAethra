@@ -59,6 +59,9 @@ var _greet_check := 0.0
 var _greeting_player := false
 var _greet_yaw := 0.0
 var _carry_walk := false
+var _lod_tier := 0
+var _lod_check_t := 0.0
+var _lod_accum := 0.0
 var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -68,9 +71,11 @@ func _ready() -> void:
 	walk_speed = _rng.randf_range(1.45, 2.25)
 	_speech_cd = _rng.randf_range(2.5, 8.0)
 	_greet_check = _rng.randf_range(0.1, 0.7)
+	_lod_check_t = _rng.randf_range(0.05, 0.35)
 	_anim = _find_anim(self)
 	if _anim and _anim.has_animation("UAL1/Idle"):
 		_anim.play("UAL1/Idle")
+	_apply_mesh_vis_range(self, 165.0)
 	add_to_group("npc")
 	if is_guard:
 		rotation.y = guard_facing
@@ -106,6 +111,40 @@ func _find_anim(node: Node) -> AnimationPlayer:
 		if a:
 			return a
 	return null
+
+static func _apply_mesh_vis_range(node: Node, max_dist: float) -> void:
+	if node is GeometryInstance3D and not (node is Label3D):
+		var g := node as GeometryInstance3D
+		if g.visibility_range_end <= 0.0 or g.visibility_range_end > max_dist:
+			g.visibility_range_end = max_dist
+			g.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	for c in node.get_children():
+		_apply_mesh_vis_range(c, max_dist)
+
+func _update_frustum_lod(delta: float) -> void:
+	_lod_check_t -= delta
+	if _lod_check_t > 0.0:
+		return
+	_lod_check_t = 0.32
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam == null:
+		_lod_tier = 0
+		if _anim != null and not _anim.active:
+			_anim.active = true
+		return
+	var dist := global_position.distance_to(cam.global_position)
+	var in_frustum := (dist < 14.0) or cam.is_position_in_frustum(global_position + Vector3(0.0, 1.0, 0.0))
+	if in_frustum and dist <= 45.0:
+		_lod_tier = 0
+	elif in_frustum and dist <= 105.0:
+		_lod_tier = 1
+	else:
+		_lod_tier = 2
+	if _anim != null:
+		var want_anim := (_lod_tier < 2)
+		if _anim.active != want_anim:
+			_anim.active = want_anim
 
 func _pick_guard_idle() -> void:
 	_guard_patrolling = false
@@ -431,8 +470,22 @@ func _pick_contextual_line(p: Node3D) -> String:
 	return pool[_rng.randi() % pool.size()]
 
 func _physics_process(delta: float) -> void:
+	_update_frustum_lod(delta)
+	if _lod_tier > 0:
+		_lod_accum += delta
+		var step_interval := 0.05 if _lod_tier == 1 else 0.18
+		if _lod_accum < step_interval:
+			return
+		delta = _lod_accum
+		_lod_accum = 0.0
+
 	_sync_world_routine(delta)
-	_update_speech(delta)
+	if _lod_tier == 0:
+		_update_speech(delta)
+	elif _speech_timer > 0.0:
+		_speech_timer -= delta
+		if _speech_timer <= 0.0 and _speech_lbl != null:
+			_speech_lbl.visible = false
 
 	if _lantern_light != null and _night_mode:
 		_lantern_light.light_energy = 1.35 + sin(float(Time.get_ticks_msec()) * 0.009) * 0.16

@@ -767,6 +767,17 @@ func _build_yggdrasil() -> void:
 	trunk_col.position.y = 28.0
 	body.add_child(trunk_col)
 
+	# Oclusor conservador inscrito no tronco colossal (oclui florestas e prédios atrás da Yggdrasil!).
+	var trunk_occ := BoxOccluder3D.new()
+	trunk_occ.size = Vector3(5.4, 54.0, 5.4)
+	var occ_inst := OccluderInstance3D.new()
+	occ_inst.name = "OclusorYggdrasil"
+	occ_inst.occluder = trunk_occ
+	occ_inst.position.y = 27.0
+	occ_inst.visible = Settings.occlusion_culling
+	occ_inst.add_to_group("world_occluder")
+	root.add_child(occ_inst)
+
 	# 1b. Base alargada (sapopema) integrando o tronco ao solo (y = -1,6..+4,8 m, raio 7,0 -> 5,95 m).
 	var collar_mesh := CylinderMesh.new()
 	collar_mesh.bottom_radius = 7.0

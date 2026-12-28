@@ -57,6 +57,7 @@ var _waterfowl: Array[Dictionary] = []
 var _eagles_mmi: MultiMeshInstance3D
 var _eagles: Array[Dictionary] = []
 var _firefly_mode: bool = false
+var _aabb_sync_cd: float = 0.0
 
 const BUTTERFLY_COUNT := 84
 const CRITTER_COUNT := 36
@@ -379,6 +380,10 @@ func _process(delta: float) -> void:
 	if bid != _cur_biome:
 		_cur_biome = bid
 		_apply_biome_palette(bid)
+	_aabb_sync_cd -= delta
+	if _aabb_sync_cd <= 0.0:
+		_aabb_sync_cd = 0.55
+		_sync_dynamic_aabbs(tp)
 	_update_butterflies(tp)
 	_update_critters(tp, delta)
 	_update_deer(tp, delta)
@@ -388,6 +393,23 @@ func _process(delta: float) -> void:
 	_update_bird_flocks(tp)
 	_update_waterfowl(tp, delta)
 	_update_eagles(tp)
+
+## Atualiza custom_aabb ao redor do jogador para que o Frustum Culling da GPU funcione com precisão.
+func _sync_dynamic_aabbs(tp: Vector3) -> void:
+	_set_local_aabb(_butterflies_mmi, tp, 52.0, 35.0)
+	_set_local_aabb(_critters_mmi, tp, 74.0, 45.0)
+	_set_local_aabb(_fish_mmi, tp, 78.0, 45.0)
+	_set_local_aabb(_herd_mmi, tp, 118.0, 55.0)
+	_set_local_aabb(_chickens_mmi, tp, 102.0, 45.0)
+	_set_local_aabb(_flocks_mmi, tp, 195.0, 120.0)
+	_set_local_aabb(_waterfowl_mmi, tp, 115.0, 45.0)
+
+static func _set_local_aabb(mmi: MultiMeshInstance3D, tp: Vector3, rad_xz: float, rad_y: float) -> void:
+	if mmi != null:
+		mmi.custom_aabb = AABB(
+			Vector3(tp.x - rad_xz, tp.y - rad_y, tp.z - rad_xz),
+			Vector3(rad_xz * 2.0, rad_y * 2.0, rad_xz * 2.0)
+		)
 
 func _apply_biome_palette(bid: StringName) -> void:
 	# Reseta emissões opcionais antes de aplicar o tema do bioma atual.
@@ -693,6 +715,8 @@ func _update_critters(tp: Vector3, delta: float) -> void:
 
 func _update_deer(tp: Vector3, delta: float) -> void:
 	var tp2 := Vector2(tp.x, tp.z)
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
 	for i in _deer.size():
 		var ag: Dictionary = _deer[i]
 		var node: Node3D = ag["node"]
@@ -713,7 +737,7 @@ func _update_deer(tp: Vector3, delta: float) -> void:
 			ag["grazing"] = false
 			cur_spd = 7.4
 
-		var gh := world_map.get_height(pos.x, pos.y)
+		var gh := world_map.get_height_fast(pos.x, pos.y) if d_player > 36.0 else world_map.get_height(pos.x, pos.y)
 		var wait_t: float = float(ag["wait"])
 		if wait_t > 0.0:
 			ag["wait"] = wait_t - delta
@@ -729,7 +753,7 @@ func _update_deer(tp: Vector3, delta: float) -> void:
 				var dir := to.normalized()
 				var ray_cd := float(ag["ray_cd"]) - delta
 				if ray_cd <= 0.0:
-					ray_cd = 0.16
+					ray_cd = 0.24 if d_player > 36.0 else 0.16
 					var check_dist := 3.6 if bool(ag["fleeing"]) else 2.8
 					if _obstacle_ahead(pos, gh, dir, check_dist, 0.75):
 						dir = _steer_around_obstacle(pos, gh, dir, check_dist, 0.75)
@@ -746,13 +770,20 @@ func _update_deer(tp: Vector3, delta: float) -> void:
 					ag["yaw"] = lerp_angle(float(ag["yaw"]), atan2(dir.x, dir.y), clampf(delta * 6.5, 0.0, 1.0))
 					moving = true
 
-		gh = world_map.get_height(pos.x, pos.y)
+		gh = world_map.get_height_fast(pos.x, pos.y) if d_player > 36.0 else world_map.get_height(pos.x, pos.y)
 		if gh < 2.2:
 			node.visible = false
 			continue
 		node.visible = true
 
 		var yaw := float(ag["yaw"])
+		node.position = Vector3(pos.x, gh, pos.y)
+
+		# Frustum Culling de animação: cervos fora do campo de visão da câmera pulam a articulação das patas/pescoço!
+		var in_frustum := (cam == null) or (d_player < 18.0) or cam.is_position_in_frustum(Vector3(pos.x, gh + 1.0, pos.y))
+		if not in_frustum:
+			node.rotation = Vector3(0.0, yaw, 0.0)
+			continue
 		var fwd := Vector2(sin(yaw), cos(yaw))
 		var h_front := world_map.get_height_fast(pos.x + fwd.x * 0.65, pos.y + fwd.y * 0.65)
 		var h_back := world_map.get_height_fast(pos.x - fwd.x * 0.65, pos.y - fwd.y * 0.65)

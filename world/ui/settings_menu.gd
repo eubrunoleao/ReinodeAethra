@@ -57,6 +57,8 @@ var _volumetric_check: CheckButton
 var _planar_check: CheckButton
 var _motion_blur_check: CheckButton
 var _color_grading_check: CheckButton
+var _occlusion_check: CheckButton
+var _lod_bias_slider: HSlider
 var _dynamic_resolution: CheckButton
 var _smart_performance: CheckButton
 var _target_fps_option: OptionButton
@@ -288,6 +290,8 @@ func _build_graphics_tab() -> void:
 	_planar_check = _add_check(box, "Reflexo planar nos lagos", true, _on_planar_reflections)
 	_motion_blur_check = _add_check(box, "Desfoque de movimento (Motion Blur)", true, _on_motion_blur)
 	_color_grading_check = _add_check(box, "Correção de cor cinematográfica (LUT)", true, _on_color_grading)
+	_occlusion_check = _add_check(box, "Occlusion Culling (ocultar atrás de montanhas/casas)", true, _on_occlusion_culling)
+	_lod_bias_slider = _add_slider(box, "Nível de detalhe à distância (LOD)", 1.0, 0.5, 1.6, 0.05, _on_mesh_lod_bias)
 
 	_section(box, "ACESSIBILIDADE")
 	var scale_labels_ui: Array = []
@@ -414,6 +418,12 @@ func _on_motion_blur(enabled: bool) -> void:
 func _on_color_grading(enabled: bool) -> void:
 	Settings.set_color_grading(enabled)
 
+func _on_occlusion_culling(enabled: bool) -> void:
+	Settings.set_occlusion_culling(enabled)
+
+func _on_mesh_lod_bias(value: float) -> void:
+	Settings.set_mesh_lod_bias(value)
+
 func _on_dynamic_resolution(enabled: bool) -> void:
 	Settings.set_dynamic_resolution(enabled)
 
@@ -481,6 +491,8 @@ func _refresh_graphics() -> void:
 	_planar_check.set_pressed_no_signal(Settings.planar_reflections)
 	_motion_blur_check.set_pressed_no_signal(Settings.motion_blur)
 	_color_grading_check.set_pressed_no_signal(Settings.color_grading)
+	_occlusion_check.set_pressed_no_signal(Settings.occlusion_culling)
+	_lod_bias_slider.set_value_no_signal(Settings.mesh_lod_bias)
 	_dynamic_resolution.set_pressed_no_signal(Settings.dynamic_resolution)
 	_smart_performance.set_pressed_no_signal(Settings.smart_performance)
 	_target_fps_option.select(maxi(TARGET_FPS_OPTIONS.find(Settings.target_fps), 0))
