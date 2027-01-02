@@ -24,6 +24,7 @@ const DEFAULT_POLICY := Policy.INDEPENDENTE
 const CHANCE := {
 	"monstro_comum": {"comum": 0.30, "epico": 0.10, "lendario": 0.00001},
 	"pvp": {"lendario": 0.00001},
+	"sub_chefe": {"epico": 0.85, "lendario": 0.25},
 	"monstro_antigo": {"lendario": 0.60},
 }
 

@@ -58,10 +58,10 @@ func _build_ui() -> void:
 	panel.anchor_right = 1.0
 	panel.anchor_top = 0.0
 	panel.anchor_bottom = 0.0
-	panel.offset_left = -348.0
+	panel.offset_left = -364.0
 	panel.offset_right = -12.0
 	panel.offset_top = 12.0
-	panel.offset_bottom = 232.0
+	panel.offset_bottom = 282.0
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.03, 0.045, 0.08, 0.82)
@@ -109,11 +109,20 @@ func _process(delta: float) -> void:
 
 func _update_text() -> void:
 	var s := Graphics.stats()
+	var cull: Dictionary = s.get("culling", {})
+	var lods: Array = cull.get("lods", [0, 0, 0, 0])
+	var occ_tag := "ON" if bool(s.get("occlusion_on", true)) else "OFF"
+	var tris_k := float(s.get("primitives", 0)) / 1000.0
 	_label.text = "AETHRA · DIAGNÓSTICO\n" \
 		+ "FPS %d  ·  frame %.1f ms\n" % [int(s["fps"]), float(s["frame_ms"])] \
 		+ "CPU %.1f ms  ·  Física %.1f ms\n" % [float(s["process_ms"]), float(s["physics_ms"])] \
 		+ "VRAM %.0f MB  ·  RAM %.0f MB\n" % [float(s["video_mem_mb"]), float(s["memory_mb"])] \
-		+ "Draw calls %d  ·  Objetos %d\n" % [int(s["draw_calls"]), int(s["objects"])] \
+		+ "Draw calls %d  ·  Tris %.0fk  ·  Obj %d\n" % [int(s["draw_calls"]), tris_k, int(s["objects"])] \
+		+ "Frustum: %d/%d chunks  ·  Oclusores: %d (%s)\n" % [
+			int(cull.get("frustum_visible", 0)), int(cull.get("total", 0)),
+			int(s.get("total_occluders", 0)), occ_tag] \
+		+ "LOD [0:%d 1:%d 2:%d 3:%d]  ·  MeshLOD %.1f\n" % [
+			int(lods[0]), int(lods[1]), int(lods[2]), int(lods[3]), float(s.get("mesh_lod_threshold", 1.0))] \
 		+ "Escala 3D %.0f%%  ·  Estabilidade %s" % [float(s["render_scale"]) * 100.0, _stability()]
 
 ## Instabilidade = picos de frame muito acima da média.

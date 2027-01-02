@@ -24,11 +24,11 @@ const TEXT := Color(0.85, 0.89, 0.96)
 const DIM := Color(0.62, 0.68, 0.78)
 
 const PRESET_DESCRIPTIONS := {
-	"minimo": "A aparência atual do jogo, preservada como referência.",
-	"baixo": "Pequenos ganhos de vegetação, alcance e partículas.",
-	"medio": "Sombras melhores, mais vegetação e partículas.",
-	"alto": "Resolução interna maior, sombras de alta qualidade e mais densidade.",
-	"ultra": "O máximo suportado pelo renderizador atual.",
+	"minimo": "Máximo FPS: sombras simples, sem SSAO/volumétrica/reflexo planar.",
+	"baixo": "Leve para GPUs de entrada: brilho suave, correção de cor e bom desempenho.",
+	"medio": "Recomendado: MSAA 2×, SSAO, luz volumétrica, reflexo planar no lago, LUT, sombras suaves e ótimo FPS.",
+	"alto": "Sombras suaves em 4 divisões, SSIL, luz volumétrica, reflexo planar nítido e alcance estendido.",
+	"ultra": "Qualidade cinematográfica máxima com alta resolução interna, SSIL, MSAA 4× e sombras longas.",
 	"personalizado": "Ajustes individuais fora dos presets.",
 }
 
@@ -53,6 +53,12 @@ var _particles: HSlider
 var _ssao_check: CheckButton
 var _glow_check: CheckButton
 var _fog_check: CheckButton
+var _volumetric_check: CheckButton
+var _planar_check: CheckButton
+var _motion_blur_check: CheckButton
+var _color_grading_check: CheckButton
+var _occlusion_check: CheckButton
+var _lod_bias_slider: HSlider
 var _dynamic_resolution: CheckButton
 var _smart_performance: CheckButton
 var _target_fps_option: OptionButton
@@ -272,14 +278,20 @@ func _build_graphics_tab() -> void:
 	_scale_option = _add_option(box, "Escala de resolução interna (3D)", scale_labels, 2, _on_scale_selected)
 	_msaa_option = _add_option(box, "Anti-aliasing (MSAA)", ["Desligado", "2×", "4×", "8×"], 0, _on_msaa_selected)
 	_shadow_option = _add_option(box, "Qualidade das sombras", SHADOW_LABELS, 2, _on_shadow_selected)
-	_shadow_distance = _add_slider(box, "Distância das sombras (m)", 320.0, 120.0, 1500.0, 20.0, _on_shadow_distance)
-	_view_distance = _add_slider(box, "Distância de visão do mundo (m)", 1536.0, 768.0, 3072.0, 64.0, _on_view_distance)
+	_shadow_distance = _add_slider(box, "Distância das sombras (m)", 180.0, 120.0, 1500.0, 20.0, _on_shadow_distance)
+	_view_distance = _add_slider(box, "Distância de visão do mundo (m)", 1024.0, 768.0, 3072.0, 64.0, _on_view_distance)
 	_vegetation = _add_slider(box, "Densidade da vegetação", 1.0, 0.2, 2.0, 0.05, _on_vegetation)
 	_vegetation_shadows = _add_check(box, "Sombras da vegetação", true, _on_vegetation_shadows)
 	_particles = _add_slider(box, "Densidade de partículas e efeitos", 1.0, 0.2, 2.0, 0.05, _on_particles)
 	_ssao_check = _add_check(box, "Oclusão ambiental (SSAO)", true, _on_ssao)
 	_glow_check = _add_check(box, "Brilho e bloom (Glow)", true, _on_glow)
 	_fog_check = _add_check(box, "Neblina atmosférica", true, _on_fog)
+	_volumetric_check = _add_check(box, "Luz volumétrica e raios de sol", true, _on_volumetric_fog)
+	_planar_check = _add_check(box, "Reflexo planar nos lagos", true, _on_planar_reflections)
+	_motion_blur_check = _add_check(box, "Desfoque de movimento (Motion Blur)", true, _on_motion_blur)
+	_color_grading_check = _add_check(box, "Correção de cor cinematográfica (LUT)", true, _on_color_grading)
+	_occlusion_check = _add_check(box, "Occlusion Culling (ocultar atrás de montanhas/casas)", true, _on_occlusion_culling)
+	_lod_bias_slider = _add_slider(box, "Nível de detalhe à distância (LOD)", 1.0, 0.5, 1.6, 0.05, _on_mesh_lod_bias)
 
 	_section(box, "ACESSIBILIDADE")
 	var scale_labels_ui: Array = []
@@ -311,7 +323,7 @@ func _build_graphics_tab() -> void:
 	_diagnostics_check = _add_check(box, "Mostrar diagnóstico de FPS (painel opcional)", false, _on_diagnostics)
 
 	var restore := Button.new()
-	restore.text = "Restaurar padrões gráficos (preset Mínimo)"
+	restore.text = "Restaurar padrões gráficos (preset Médio)"
 	restore.custom_minimum_size = Vector2(0, 34)
 	restore.pressed.connect(func() -> void:
 		Settings.restore_graphics_defaults()
@@ -394,6 +406,24 @@ func _on_glow(enabled: bool) -> void:
 func _on_fog(enabled: bool) -> void:
 	Settings.set_fog(enabled)
 
+func _on_volumetric_fog(enabled: bool) -> void:
+	Settings.set_volumetric_fog(enabled)
+
+func _on_planar_reflections(enabled: bool) -> void:
+	Settings.set_planar_reflections(enabled)
+
+func _on_motion_blur(enabled: bool) -> void:
+	Settings.set_motion_blur(enabled)
+
+func _on_color_grading(enabled: bool) -> void:
+	Settings.set_color_grading(enabled)
+
+func _on_occlusion_culling(enabled: bool) -> void:
+	Settings.set_occlusion_culling(enabled)
+
+func _on_mesh_lod_bias(value: float) -> void:
+	Settings.set_mesh_lod_bias(value)
+
 func _on_dynamic_resolution(enabled: bool) -> void:
 	Settings.set_dynamic_resolution(enabled)
 
@@ -457,6 +487,12 @@ func _refresh_graphics() -> void:
 	_ssao_check.set_pressed_no_signal(Settings.ssao)
 	_glow_check.set_pressed_no_signal(Settings.glow)
 	_fog_check.set_pressed_no_signal(Settings.fog)
+	_volumetric_check.set_pressed_no_signal(Settings.volumetric_fog)
+	_planar_check.set_pressed_no_signal(Settings.planar_reflections)
+	_motion_blur_check.set_pressed_no_signal(Settings.motion_blur)
+	_color_grading_check.set_pressed_no_signal(Settings.color_grading)
+	_occlusion_check.set_pressed_no_signal(Settings.occlusion_culling)
+	_lod_bias_slider.set_value_no_signal(Settings.mesh_lod_bias)
 	_dynamic_resolution.set_pressed_no_signal(Settings.dynamic_resolution)
 	_smart_performance.set_pressed_no_signal(Settings.smart_performance)
 	_target_fps_option.select(maxi(TARGET_FPS_OPTIONS.find(Settings.target_fps), 0))

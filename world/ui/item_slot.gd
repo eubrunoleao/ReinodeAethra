@@ -162,25 +162,25 @@ func _build() -> void:
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_theme_constant_override("margin_left", 5)
 	margin.add_theme_constant_override("margin_right", 5)
-	margin.add_theme_constant_override("margin_top", 4)
-	margin.add_theme_constant_override("margin_bottom", 4)
+	margin.add_theme_constant_override("margin_top", 3)
+	margin.add_theme_constant_override("margin_bottom", 3)
 	add_child(margin)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 1)
+	box.add_theme_constant_override("separation", 0)
 	margin.add_child(box)
 
 	_glyph = Glyph.new()
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glyph.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_glyph.custom_minimum_size = Vector2(0, 22)
+	_glyph.custom_minimum_size = Vector2(0, 18)
 	box.add_child(_glyph)
 
 	_icon = TextureRect.new()
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_icon.custom_minimum_size = Vector2(0, 22)
+	_icon.custom_minimum_size = Vector2(0, 18)
 	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_icon.visible = false
@@ -204,12 +204,12 @@ func _build() -> void:
 
 	_quantity = Label.new()
 	_quantity.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quantity.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_quantity.offset_left = -38
-	_quantity.offset_top = -20
-	_quantity.offset_right = -5
-	_quantity.offset_bottom = -2
-	_quantity.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_quantity.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	_quantity.offset_left = 5
+	_quantity.offset_top = 3
+	_quantity.offset_right = 44
+	_quantity.offset_bottom = 18
+	_quantity.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_quantity.add_theme_font_size_override("font_size", 10)
 	_quantity.add_theme_color_override("font_color", AethraTheme.GOLD_BRIGHT)
 	_quantity.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))

@@ -48,6 +48,9 @@ func register_world(env: Environment, sun: DirectionalLight3D,
 		"ssao_intensity": env.ssao_intensity,
 		"glow_intensity": env.glow_intensity,
 		"glow_bloom": env.glow_bloom,
+		"contrast": env.adjustment_contrast,
+		"saturation": env.adjustment_saturation,
+		"lut": env.adjustment_color_correction,
 	}
 	_auto_step = 0
 	_apply_world()
@@ -75,7 +78,13 @@ func _apply_world() -> void:
 		_chunks.apply_graphics_quality(
 			Settings.view_distance * _auto_factor(AUTO_VIEW),
 			Settings.vegetation * _auto_factor(AUTO_VEGETATION),
-			Settings.vegetation_shadows)
+			Settings.vegetation_shadows,
+			Settings.mesh_lod_bias)
+		_chunks.set_occluders_enabled(Settings.occlusion_culling)
+	if is_inside_tree():
+		for occ in get_tree().get_nodes_in_group("world_occluder"):
+			if is_instance_valid(occ) and occ is Node3D:
+				(occ as Node3D).visible = Settings.occlusion_culling
 	if _settlements != null:
 		_settlements.apply_shadow_quality(Settings.shadow_quality)
 
@@ -86,33 +95,51 @@ func _apply_sun() -> void:
 	_sun.shadow_enabled = quality > 0
 	if quality <= 0:
 		return
+	# 4 splits a partir do Médio com blend suave + penumbra física (light_angular_distance) para sombras suaves!
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS \
 		if quality >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	_sun.directional_shadow_blend_splits = quality >= 3
+	_sun.directional_shadow_blend_splits = quality >= 2
+	_sun.directional_shadow_split_1 = 0.08
+	_sun.directional_shadow_split_2 = 0.22
+	_sun.directional_shadow_split_3 = 0.52
+	_sun.directional_shadow_pancake_size = 24.0
 	_sun.directional_shadow_max_distance = Settings.shadow_distance * _auto_factor(AUTO_SHADOW)
 	match quality:
-		1: _sun.shadow_blur = 1.0
-		2: _sun.shadow_blur = 1.0   # valor original do projeto
-		3: _sun.shadow_blur = 1.6
-		_: _sun.shadow_blur = 2.2
+		1:
+			_sun.shadow_blur = 1.25
+			_sun.light_angular_distance = 0.45
+		2:
+			_sun.shadow_blur = 1.85
+			_sun.light_angular_distance = 0.85
+		3:
+			_sun.shadow_blur = 2.35
+			_sun.light_angular_distance = 1.10
+		_:
+			_sun.shadow_blur = 2.85
+			_sun.light_angular_distance = 1.35
 
 func _apply_environment() -> void:
 	if _env == null:
 		return
 	_env.ssao_enabled = Settings.ssao
+	_env.ssil_enabled = (Settings.quality_preset == "alto" or Settings.quality_preset == "ultra") and Settings.ssao
 	_env.glow_enabled = Settings.glow
 	_env.fog_enabled = Settings.fog
-	# 1.0 é neutro: o Mínimo mantém exatamente o brilho original.
-	if _env.adjustment_enabled or Settings.brightness != 1.0:
-		_env.adjustment_enabled = true
-		_env.adjustment_brightness = Settings.brightness
+	_env.volumetric_fog_enabled = Settings.volumetric_fog and Settings.fog
+	var want_grade := Settings.color_grading
+	_env.adjustment_enabled = want_grade or (not is_equal_approx(Settings.brightness, 1.0))
+	_env.adjustment_brightness = Settings.brightness
+	if not _base.is_empty():
+		_env.adjustment_color_correction = _base["lut"] if want_grade else null
+		_env.adjustment_contrast = float(_base["contrast"]) if want_grade else 1.0
+		_env.adjustment_saturation = float(_base["saturation"]) if want_grade else 1.0
 	if _base.is_empty():
 		return
 	var boost := 1.0
 	if Settings.quality_preset == "alto":
-		boost = 1.05
+		boost = 1.08
 	elif Settings.quality_preset == "ultra":
-		boost = 1.1
+		boost = 1.18
 	_env.ssao_intensity = float(_base["ssao_intensity"]) * boost
 	_env.glow_intensity = float(_base["glow_intensity"]) * boost
 	_env.glow_bloom = float(_base["glow_bloom"]) * boost
@@ -195,15 +222,27 @@ func reset_auto() -> void:
 
 func stats() -> Dictionary:
 	var fps := Engine.get_frames_per_second()
+	var cull: Dictionary = _chunks.culling_stats() if _chunks != null else {
+		"total": 0, "frustum_visible": 0, "frustum_culled": 0, "occluders": 0, "lods": [0, 0, 0, 0],
+	}
+	var world_occ := 0
+	if is_inside_tree() and Settings.occlusion_culling:
+		world_occ = get_tree().get_nodes_in_group("world_occluder").size()
+	var vp := get_viewport()
 	return {
 		"fps": fps,
 		"frame_ms": 1000.0 / maxf(float(fps), 1.0),
 		"process_ms": Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
 		"physics_ms": Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
 		"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
 		"objects": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
 		"memory_mb": Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0,
 		"video_mem_mb": Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
-		"render_scale": get_viewport().scaling_3d_scale,
+		"render_scale": vp.scaling_3d_scale if vp != null else 1.0,
+		"mesh_lod_threshold": vp.mesh_lod_threshold if vp != null else 1.0,
+		"occlusion_on": Settings.occlusion_culling,
+		"culling": cull,
+		"total_occluders": int(cull.get("occluders", 0)) + world_occ,
 		"auto_step": _auto_step,
 	}

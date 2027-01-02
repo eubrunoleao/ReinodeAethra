@@ -23,6 +23,8 @@ const ACTIONS := {
 	&"sprint": "Correr",
 	&"jog": "Trotar",
 	&"blink": "Teletransporte",
+	&"toggle_mount": "Montaria (Cavalo)",
+	&"toggle_wagon": "Engatar / Tirar Carroça",
 	&"attack": "Ataque",
 	&"block": "Bloquear",
 	&"dodge": "Esquivar",
@@ -49,6 +51,8 @@ const DEFAULT_BINDINGS := {
 	&"sprint": KEY_SHIFT,
 	&"jog": KEY_ALT,
 	&"blink": KEY_CTRL,
+	&"toggle_mount": KEY_H,
+	&"toggle_wagon": KEY_G,
 	&"attack": KEY_F,
 	&"block": KEY_V,
 	&"dodge": KEY_C,
@@ -91,62 +95,78 @@ const DEFAULT_MODIFIERS := {
 var bindings: Dictionary = {}
 var binding_modifiers: Dictionary = {}
 
-## Ordem crescente de qualidade. O MÍNIMO reproduz exatamente a qualidade
-## que o projeto já tinha antes deste sistema (referência obrigatória).
+## Ordem crescente de qualidade. Presets calibrados para visual rico e ótimo FPS.
+const GRAPHICS_CONFIG_VERSION := 5
 const PRESET_ORDER := ["minimo", "baixo", "medio", "alto", "ultra"]
 const PRESET_LABELS := {
-	"minimo": "Mínimo (referência atual)",
-	"baixo": "Baixo",
-	"medio": "Médio",
+	"minimo": "Mínimo (máximo FPS)",
+	"baixo": "Baixo (leve)",
+	"medio": "Médio (recomendado)",
 	"alto": "Alto",
 	"ultra": "Ultra",
 	"personalizado": "Personalizado",
 }
 const PRESETS := {
 	"minimo": {
-		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 320.0,
-		"view_distance": 1536.0, "vegetation": 1.0, "particles": 1.0,
-		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"render_scale": 1.0, "msaa": 0, "shadow_quality": 1, "shadow_distance": 140.0,
+		"view_distance": 896.0, "vegetation": 0.75, "particles": 0.75,
+		"ssao": false, "glow": false, "fog": true, "vegetation_shadows": false,
+		"volumetric_fog": false, "planar_reflections": false, "motion_blur": false, "color_grading": false,
+		"occlusion_culling": true, "mesh_lod_bias": 0.60,
 	},
 	"baixo": {
-		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 384.0,
-		"view_distance": 1664.0, "vegetation": 1.1, "particles": 1.1,
-		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"render_scale": 1.0, "msaa": 0, "shadow_quality": 2, "shadow_distance": 190.0,
+		"view_distance": 1024.0, "vegetation": 1.0, "particles": 1.0,
+		"ssao": false, "glow": true, "fog": true, "vegetation_shadows": true,
+		"volumetric_fog": false, "planar_reflections": false, "motion_blur": false, "color_grading": true,
+		"occlusion_culling": true, "mesh_lod_bias": 0.80,
 	},
 	"medio": {
-		"render_scale": 1.0, "msaa": 2, "shadow_quality": 3, "shadow_distance": 512.0,
-		"view_distance": 1792.0, "vegetation": 1.25, "particles": 1.25,
+		"render_scale": 1.0, "msaa": 2, "shadow_quality": 2, "shadow_distance": 260.0,
+		"view_distance": 1152.0, "vegetation": 1.15, "particles": 1.15,
 		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"volumetric_fog": true, "planar_reflections": true, "motion_blur": true, "color_grading": true,
+		"occlusion_culling": true, "mesh_lod_bias": 1.0,
 	},
 	"alto": {
-		"render_scale": 1.25, "msaa": 4, "shadow_quality": 4, "shadow_distance": 768.0,
-		"view_distance": 2048.0, "vegetation": 1.5, "particles": 1.5,
+		"render_scale": 1.0, "msaa": 2, "shadow_quality": 3, "shadow_distance": 340.0,
+		"view_distance": 1408.0, "vegetation": 1.35, "particles": 1.35,
 		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"volumetric_fog": true, "planar_reflections": true, "motion_blur": true, "color_grading": true,
+		"occlusion_culling": true, "mesh_lod_bias": 1.25,
 	},
 	"ultra": {
-		"render_scale": 1.5, "msaa": 4, "shadow_quality": 4, "shadow_distance": 1024.0,
-		"view_distance": 2304.0, "vegetation": 1.8, "particles": 1.8,
+		"render_scale": 1.15, "msaa": 4, "shadow_quality": 4, "shadow_distance": 460.0,
+		"view_distance": 1664.0, "vegetation": 1.6, "particles": 1.6,
 		"ssao": true, "glow": true, "fog": true, "vegetation_shadows": true,
+		"volumetric_fog": true, "planar_reflections": true, "motion_blur": true, "color_grading": true,
+		"occlusion_culling": true, "mesh_lod_bias": 1.60,
 	},
 }
 
 # --- Gráficos ---------------------------------------------------------------
-var quality_preset := "minimo"
+var quality_preset := "medio"
 var window_mode: int = DisplayServer.WINDOW_MODE_WINDOWED
 var resolution := Vector2i(1280, 720)
 var vsync := true
 var fps_limit := 0
 var render_scale := 1.0
-var msaa := 0
+var msaa := 2
 var shadow_quality := 2
-var shadow_distance := 320.0
-var view_distance := 1536.0
-var vegetation := 1.0
+var shadow_distance := 260.0
+var view_distance := 1152.0
+var vegetation := 1.15
 var vegetation_shadows := true
-var particles := 1.0
+var particles := 1.15
 var ssao := true
 var glow := true
 var fog := true
+var volumetric_fog := true
+var planar_reflections := true
+var motion_blur := true
+var color_grading := true
+var occlusion_culling := true
+var mesh_lod_bias := 1.0
 var dynamic_resolution := false
 var smart_performance := false
 var target_fps := 60
@@ -190,6 +210,7 @@ func load_settings() -> void:
 	for action in DEFAULT_MODIFIERS:
 		binding_modifiers[action] = int(cfg.get_value("bindings", "%s_mod" % String(action), DEFAULT_MODIFIERS[action]))
 
+	var cfg_ver := int(cfg.get_value("graphics", "config_version", 1))
 	quality_preset = String(cfg.get_value("graphics", "quality_preset", quality_preset))
 	window_mode = int(cfg.get_value("graphics", "window_mode", window_mode))
 	var saved_resolution: Variant = cfg.get_value("graphics", "resolution", resolution)
@@ -197,17 +218,46 @@ func load_settings() -> void:
 		resolution = saved_resolution
 	vsync = bool(cfg.get_value("graphics", "vsync", vsync))
 	fps_limit = int(cfg.get_value("graphics", "fps_limit", fps_limit))
-	render_scale = float(cfg.get_value("graphics", "render_scale", render_scale))
-	msaa = int(cfg.get_value("graphics", "msaa", msaa))
-	shadow_quality = int(cfg.get_value("graphics", "shadow_quality", shadow_quality))
-	shadow_distance = float(cfg.get_value("graphics", "shadow_distance", shadow_distance))
-	view_distance = float(cfg.get_value("graphics", "view_distance", view_distance))
-	vegetation = float(cfg.get_value("graphics", "vegetation", vegetation))
-	vegetation_shadows = bool(cfg.get_value("graphics", "vegetation_shadows", vegetation_shadows))
-	particles = float(cfg.get_value("graphics", "particles", particles))
-	ssao = bool(cfg.get_value("graphics", "ssao", ssao))
-	glow = bool(cfg.get_value("graphics", "glow", glow))
-	fog = bool(cfg.get_value("graphics", "fog", fog))
+	if cfg_ver < GRAPHICS_CONFIG_VERSION and PRESETS.has(quality_preset):
+		# Migra presets antigos para o novo perfil gráfico aprimorado (Médio padrão com MSAA 2×, SSAO e Glow).
+		var migrated_preset := "medio" if (quality_preset == "minimo" or quality_preset == "baixo") else quality_preset
+		var mv: Dictionary = PRESETS[migrated_preset]
+		quality_preset = migrated_preset
+		render_scale = float(mv["render_scale"])
+		msaa = int(mv["msaa"])
+		shadow_quality = int(mv["shadow_quality"])
+		shadow_distance = float(mv["shadow_distance"])
+		view_distance = float(mv["view_distance"])
+		vegetation = float(mv["vegetation"])
+		vegetation_shadows = bool(mv["vegetation_shadows"])
+		particles = float(mv["particles"])
+		ssao = bool(mv["ssao"])
+		glow = bool(mv["glow"])
+		fog = bool(mv["fog"])
+		volumetric_fog = bool(mv["volumetric_fog"])
+		planar_reflections = bool(mv["planar_reflections"])
+		motion_blur = bool(mv["motion_blur"])
+		color_grading = bool(mv["color_grading"])
+		occlusion_culling = bool(mv["occlusion_culling"])
+		mesh_lod_bias = float(mv["mesh_lod_bias"])
+	else:
+		render_scale = float(cfg.get_value("graphics", "render_scale", render_scale))
+		msaa = int(cfg.get_value("graphics", "msaa", msaa))
+		shadow_quality = int(cfg.get_value("graphics", "shadow_quality", shadow_quality))
+		shadow_distance = float(cfg.get_value("graphics", "shadow_distance", shadow_distance))
+		view_distance = float(cfg.get_value("graphics", "view_distance", view_distance))
+		vegetation = float(cfg.get_value("graphics", "vegetation", vegetation))
+		vegetation_shadows = bool(cfg.get_value("graphics", "vegetation_shadows", vegetation_shadows))
+		particles = float(cfg.get_value("graphics", "particles", particles))
+		ssao = bool(cfg.get_value("graphics", "ssao", ssao))
+		glow = bool(cfg.get_value("graphics", "glow", glow))
+		fog = bool(cfg.get_value("graphics", "fog", fog))
+		volumetric_fog = bool(cfg.get_value("graphics", "volumetric_fog", volumetric_fog))
+		planar_reflections = bool(cfg.get_value("graphics", "planar_reflections", planar_reflections))
+		motion_blur = bool(cfg.get_value("graphics", "motion_blur", motion_blur))
+		color_grading = bool(cfg.get_value("graphics", "color_grading", color_grading))
+		occlusion_culling = bool(cfg.get_value("graphics", "occlusion_culling", occlusion_culling))
+		mesh_lod_bias = float(cfg.get_value("graphics", "mesh_lod_bias", mesh_lod_bias))
 	dynamic_resolution = bool(cfg.get_value("graphics", "dynamic_resolution", dynamic_resolution))
 	smart_performance = bool(cfg.get_value("graphics", "smart_performance", smart_performance))
 	target_fps = int(cfg.get_value("graphics", "target_fps", target_fps))
@@ -225,6 +275,8 @@ func load_settings() -> void:
 
 	mouse_sensitivity = float(cfg.get_value("controls", "mouse_sensitivity", mouse_sensitivity))
 	player_name = String(cfg.get_value("account", "player_name", player_name))
+	if cfg_ver < GRAPHICS_CONFIG_VERSION:
+		save_settings()
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -233,6 +285,7 @@ func save_settings() -> void:
 	for action in binding_modifiers:
 		cfg.set_value("bindings", "%s_mod" % String(action), int(binding_modifiers[action]))
 
+	cfg.set_value("graphics", "config_version", GRAPHICS_CONFIG_VERSION)
 	cfg.set_value("graphics", "quality_preset", quality_preset)
 	cfg.set_value("graphics", "window_mode", window_mode)
 	cfg.set_value("graphics", "resolution", resolution)
@@ -249,6 +302,12 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "ssao", ssao)
 	cfg.set_value("graphics", "glow", glow)
 	cfg.set_value("graphics", "fog", fog)
+	cfg.set_value("graphics", "volumetric_fog", volumetric_fog)
+	cfg.set_value("graphics", "planar_reflections", planar_reflections)
+	cfg.set_value("graphics", "motion_blur", motion_blur)
+	cfg.set_value("graphics", "color_grading", color_grading)
+	cfg.set_value("graphics", "occlusion_culling", occlusion_culling)
+	cfg.set_value("graphics", "mesh_lod_bias", mesh_lod_bias)
 	cfg.set_value("graphics", "dynamic_resolution", dynamic_resolution)
 	cfg.set_value("graphics", "smart_performance", smart_performance)
 	cfg.set_value("graphics", "target_fps", target_fps)
@@ -428,6 +487,8 @@ func apply_display() -> void:
 	# Escala da interface: 1.0 é a referência (nenhuma mudança).
 	get_window().content_scale_factor = ui_scale
 	vp.use_taa = taa
+	vp.use_occlusion_culling = occlusion_culling
+	vp.mesh_lod_threshold = clampf(1.6 / maxf(mesh_lod_bias, 0.35), 0.5, 4.5)
 	match msaa:
 		2: vp.msaa_3d = Viewport.MSAA_2X
 		4: vp.msaa_3d = Viewport.MSAA_4X
@@ -454,6 +515,12 @@ func apply_preset(preset: String) -> void:
 	glow = bool(values["glow"])
 	fog = bool(values["fog"])
 	vegetation_shadows = bool(values["vegetation_shadows"])
+	volumetric_fog = bool(values["volumetric_fog"])
+	planar_reflections = bool(values["planar_reflections"])
+	motion_blur = bool(values["motion_blur"])
+	color_grading = bool(values["color_grading"])
+	occlusion_culling = bool(values["occlusion_culling"])
+	mesh_lod_bias = float(values["mesh_lod_bias"])
 	quality_preset = preset
 	apply_display()
 	save_settings()
@@ -462,10 +529,10 @@ func apply_preset(preset: String) -> void:
 func set_quality_preset(preset: String) -> void:
 	apply_preset(preset)
 
-## Restaura o preset MÍNIMO, que é a qualidade de referência atual.
+## Restaura o preset recomendado (Médio).
 func restore_graphics_defaults() -> void:
-	quality_preset = "minimo"
-	apply_preset("minimo")
+	quality_preset = "medio"
+	apply_preset("medio")
 
 func _mark_custom() -> void:
 	quality_preset = "personalizado"
@@ -545,6 +612,36 @@ func set_glow(enabled: bool) -> void:
 
 func set_fog(enabled: bool) -> void:
 	fog = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_volumetric_fog(enabled: bool) -> void:
+	volumetric_fog = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_planar_reflections(enabled: bool) -> void:
+	planar_reflections = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_motion_blur(enabled: bool) -> void:
+	motion_blur = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_color_grading(enabled: bool) -> void:
+	color_grading = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_occlusion_culling(enabled: bool) -> void:
+	occlusion_culling = enabled
+	_mark_custom()
+	_commit_graphics()
+
+func set_mesh_lod_bias(value: float) -> void:
+	mesh_lod_bias = clampf(value, 0.5, 1.6)
 	_mark_custom()
 	_commit_graphics()
 

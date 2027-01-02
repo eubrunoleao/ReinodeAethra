@@ -12,9 +12,9 @@ extends Resource
 ## Tamanho do chunk de terreno (m).
 @export var chunk_size: float = 128.0
 ## Distância máxima de carregamento (m).
-@export var view_distance: float = 1536.0
+@export var view_distance: float = 1024.0
 ## Distância em que o chunk é descarregado (m) (histerese).
-@export var unload_distance: float = 1792.0
+@export var unload_distance: float = 1216.0
 ## Resolução da grade de amostragem do mapa (m por amostra).
 @export var map_sample_step: float = 16.0
 ## Resolução máxima da malha por chunk (segmentos no LOD 0).

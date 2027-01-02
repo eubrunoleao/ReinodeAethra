@@ -113,6 +113,7 @@ func setup(p_id: String, p_ability: Dictionary, key_text: String) -> void:
 	ability_id = p_id
 	ability = p_ability
 	custom_minimum_size = Vector2(68, 68)
+	clip_contents = true
 	if not ability.is_empty():
 		mana_cost = int(CombatCalculator.ability_cost(ability))
 		_element_color = CombatData.element_color(str(ability.get("elemento", "fisico")))
@@ -126,6 +127,7 @@ func setup(p_id: String, p_ability: Dictionary, key_text: String) -> void:
 
 func _build(key_text: String) -> void:
 	var area := Control.new()
+	area.clip_contents = true
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(area)
 

@@ -36,6 +36,55 @@ const SLOT_LABELS := {
 @export var permanent_bonus: Dictionary = {}
 ## Ids dos livros aplicados, em ordem de uso (registro anti-duplicação).
 @export var applied_books: Array = []
+## Economia e embarcação do jogador (salvos em PlayerSave/Account).
+@export var gold: int = 150
+@export var materials: Dictionary = {
+	"madeira": 0, "pedra": 0, "tecido": 0, "ferro": 0,
+	"minerio": 0, "cristal": 0, "peixe": 0, "peixe_raro": 0, "erva": 0,
+	"ovo": 0, "leite": 0,
+}
+@export var potions: Dictionary = {"vida": 2, "mana": 2}
+@export var owns_sailboat: bool = false
+@export var sail_theme: String = "classico"
+@export var horse_theme: String = "real"
+@export var unlocked_themes: Array = ["sail:classico", "horse:real"]
+@export var talked_sages: Array = []
+@export var discovered_shrines: Array = []
+@export var synced_towers: Array = []
+@export var opened_secrets: Array = []
+@export var fog_explored: String = ""
+@export var fog_enabled: bool = true
+@export var map_pins: Array = []
+@export var minimap_rotate: bool = false
+@export var house_data: Dictionary = {}
+@export var house_stash: Array = []
+@export var house_weapon_rack: Array = []
+@export var defeated_bosses: Array = []
+@export var reputation: Dictionary = {
+	"humano": 0, "elfo": 0, "anao": 0, "orc": 0, "sombrio": 0, "draconiano": 0,
+}
+@export var active_title: String = ""
+## Estações do Ano: 0 = Primavera, 1 = Verão, 2 = Outono, 3 = Inverno.
+@export var season_idx: int = 0
+@export var season_day: int = 0
+## Vilas Dinâmicas: aldeias arruinadas, reconstruídas e progresso parcial de reconstrução.
+@export var ruined_villages: Array = []
+@export var rebuilt_villages: Array = []
+@export var village_rebuild_progress: Dictionary = {}
+## Montarias exóticas domadas, Companheiros NPC recrutados e Pratos cozinhados.
+@export var unlocked_mounts: Array = ["cavalo"]
+@export var active_mount: String = "cavalo"
+@export var hired_companions: Array = []
+@export var active_companion: String = ""
+@export var cooked_meals: Dictionary = {}
+
+const REPUTATION_TIERS := [
+	{"tier": 0, "min": 0,   "rank": "Forasteiro", "discount": 0.00, "color": Color(0.68, 0.72, 0.78)},
+	{"tier": 1, "min": 100, "rank": "Conhecido",  "discount": 0.05, "color": Color(0.56, 0.90, 0.64)},
+	{"tier": 2, "min": 250, "rank": "Aliado",     "discount": 0.12, "color": Color(0.45, 0.84, 1.00)},
+	{"tier": 3, "min": 500, "rank": "Campeão",    "discount": 0.20, "color": Color(0.84, 0.56, 1.00)},
+	{"tier": 4, "min": 900, "rank": "Lenda",      "discount": 0.28, "color": Color(1.00, 0.86, 0.36)},
+]
 
 func _init() -> void:
 	for slot in SLOT_IDS:
@@ -82,6 +131,100 @@ func add_xp(amount: int) -> int:
 func set_level(value: int) -> void:
 	level = maxi(value, 1)
 	xp = 0
+
+# --- Ouro, materiais e barco à vela -----------------------------------------
+
+func add_gold(amount: int) -> void:
+	gold = maxi(gold + amount, 0)
+
+func spend_gold(amount: int) -> bool:
+	if amount < 0 or gold < amount:
+		return false
+	gold -= amount
+	return true
+
+func material_count(mat_id: String) -> int:
+	return int(materials.get(mat_id, 0))
+
+func add_material(mat_id: String, amount: int) -> void:
+	materials[mat_id] = maxi(material_count(mat_id) + amount, 0)
+
+func has_materials(cost: Dictionary) -> bool:
+	for k in cost:
+		if material_count(String(k)) < int(cost[k]):
+			return false
+	return true
+
+func consume_materials(cost: Dictionary) -> bool:
+	if not has_materials(cost):
+		return false
+	for k in cost:
+		var ks := String(k)
+		materials[ks] = maxi(material_count(ks) - int(cost[k]), 0)
+	return true
+
+func potion_count(kind: String) -> int:
+	return int(potions.get(kind, 0))
+
+func add_potion(kind: String, amount: int) -> void:
+	potions[kind] = maxi(potion_count(kind) + amount, 0)
+
+func consume_potion(kind: String) -> bool:
+	if potion_count(kind) <= 0:
+		return false
+	potions[kind] = potion_count(kind) - 1
+	return true
+
+func has_theme(theme_key: String) -> bool:
+	return unlocked_themes.has(theme_key)
+
+func unlock_theme(theme_key: String) -> void:
+	if not unlocked_themes.has(theme_key):
+		unlocked_themes.append(theme_key)
+
+# --- Reputação por Reino (6 Facções de Aethra) -------------------------------
+
+func reputation_of(realm_id: String) -> int:
+	var k := realm_id.strip_edges().to_lower()
+	return int(reputation.get(k, 0))
+
+func reputation_rank_info(realm_id: String) -> Dictionary:
+	var val := reputation_of(realm_id)
+	var cur: Dictionary = REPUTATION_TIERS[0]
+	var next_min := -1
+	for i in REPUTATION_TIERS.size():
+		var t: Dictionary = REPUTATION_TIERS[i]
+		if val >= int(t["min"]):
+			cur = t
+			next_min = int((REPUTATION_TIERS[i + 1] as Dictionary)["min"]) if i + 1 < REPUTATION_TIERS.size() else -1
+	return {
+		"points": val,
+		"tier": int(cur["tier"]),
+		"rank": String(cur["rank"]),
+		"discount": float(cur["discount"]),
+		"color": cur["color"] as Color,
+		"min": int(cur["min"]),
+		"next_min": next_min,
+	}
+
+func reputation_discount(realm_id: String) -> float:
+	return float(reputation_rank_info(realm_id)["discount"])
+
+func add_reputation(realm_id: String, amount: int) -> Dictionary:
+	var k := realm_id.strip_edges().to_lower()
+	if not reputation.has(k) or amount == 0:
+		return {"promoted": false, "old_rank": "", "new_rank": "", "total": reputation_of(k)}
+	var old_info := reputation_rank_info(k)
+	reputation[k] = maxi(int(reputation[k]) + amount, 0)
+	var new_info := reputation_rank_info(k)
+	var promoted := int(new_info["tier"]) > int(old_info["tier"])
+	return {
+		"promoted": promoted,
+		"old_rank": String(old_info["rank"]),
+		"new_rank": String(new_info["rank"]),
+		"tier": int(new_info["tier"]),
+		"total": int(reputation[k]),
+	}
 
 # --- Classe e subclasse ------------------------------------------------------
 

@@ -10,7 +10,7 @@ signal equipment_changed
 signal inventory_changed
 
 const COLUMNS := 5
-const SLOT_SIZE := Vector2(80, 80)
+const SLOT_SIZE := Vector2(82, 82)
 const FILTER_ALL := -1
 
 const FILTERS := [
@@ -128,6 +128,7 @@ func _build_ui() -> void:
 
 	var details_scroll := ScrollContainer.new()
 	details_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	details_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	details_panel.add_child(details_scroll)
 
 	_details_box = VBoxContainer.new()

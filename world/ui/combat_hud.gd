@@ -45,8 +45,11 @@ var _root: Control
 var _arc: CombatArcGauge
 var _name_label: Label
 var _level_label: Label
+var _vitals_label: Label
 var _status_row: HBoxContainer
 var _lock_label: Label
+var _damage_flash: ColorRect
+var _damage_flash_tween: Tween
 var _weapon_slots: Array = []
 var _skill_slots: Array = []
 var _target_panel: PanelContainer
@@ -54,11 +57,11 @@ var _target_name: Label
 var _target_level: Label
 var _target_health: ProgressBar
 var _target_health_text: Label
-var _lock_label: Label
 var _feed: VBoxContainer
 var _status_timer := 0.0
+var _portrait_render_frames := 0
 
-var _portrait_container: SubViewportContainer
+var _portrait_rect: TextureRect
 var _portrait_viewport: SubViewport
 var _portrait_model: Node3D
 
@@ -105,6 +108,11 @@ func _build_ui() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_damage_flash = ColorRect.new()
+	_damage_flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_damage_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_damage_flash.color = Color(0.86, 0.10, 0.12, 0.0)
+	_root.add_child(_damage_flash)
 	_build_portrait_panel()
 	_build_action_bar()
 	_build_target_frame()
@@ -113,8 +121,11 @@ func _build_ui() -> void:
 func _build_portrait_panel() -> void:
 	var panel := _panel()
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.position = Vector2(20, -286)
-	panel.custom_minimum_size = Vector2(236, 266)
+	panel.offset_left = 14
+	panel.offset_right = 214
+	panel.offset_bottom = -40
+	panel.offset_top = -290
+	panel.custom_minimum_size = Vector2(200, 250)
 	_root.add_child(panel)
 
 	var vb := VBoxContainer.new()
@@ -122,43 +133,67 @@ func _build_portrait_panel() -> void:
 	panel.add_child(vb)
 
 	var stack := Control.new()
-	stack.custom_minimum_size = Vector2(200, 200)
+	stack.custom_minimum_size = Vector2(156, 156)
 	stack.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(stack)
 
-	_portrait_container = SubViewportContainer.new()
-	_portrait_container.custom_minimum_size = Vector2(172, 172)
-	_portrait_container.size = Vector2(172, 172)
-	_portrait_container.position = Vector2(14, 14)
-	_portrait_container.stretch = true
-	_portrait_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stack.add_child(_portrait_container)
-
 	_portrait_viewport = SubViewport.new()
-	_portrait_viewport.size = Vector2i(172, 172)
+	_portrait_viewport.size = Vector2i(128, 128)
 	_portrait_viewport.own_world_3d = true
 	_portrait_viewport.transparent_bg = true
-	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_portrait_viewport.msaa_3d = Viewport.MSAA_4X
-	_portrait_container.add_child(_portrait_viewport)
+	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_portrait_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	stack.add_child(_portrait_viewport)
+
+	_portrait_rect = TextureRect.new()
+	_portrait_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_portrait_rect.offset_left = 12
+	_portrait_rect.offset_top = 12
+	_portrait_rect.offset_right = -12
+	_portrait_rect.offset_bottom = -12
+	_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_portrait_rect.texture = _portrait_viewport.get_texture()
+	var mask_mat := ShaderMaterial.new()
+	var mask_shader := Shader.new()
+	mask_shader.code = """
+shader_type canvas_item;
+void fragment() {
+	vec2 p = UV - vec2(0.5);
+	if (length(p) > 0.5) {
+		discard;
+	}
+	COLOR = texture(TEXTURE, UV);
+}
+"""
+	mask_mat.shader = mask_shader
+	_portrait_rect.material = mask_mat
+	stack.add_child(_portrait_rect)
 
 	_arc = CombatArcGauge.new()
-	_arc.custom_minimum_size = Vector2(200, 200)
-	_arc.size = Vector2(200, 200)
+	_arc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_arc.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_arc.stroke = 8.0
+	_arc.stroke = 7.0
 	stack.add_child(_arc)
 
 	_name_label = Label.new()
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_name_label.add_theme_font_size_override("font_size", 17)
+	_name_label.add_theme_font_size_override("font_size", 15)
+	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(_name_label)
 
 	_level_label = Label.new()
 	_level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_level_label.add_theme_font_size_override("font_size", 12)
+	_level_label.add_theme_font_size_override("font_size", 11)
 	_level_label.add_theme_color_override("font_color", TEXT_DIM)
 	vb.add_child(_level_label)
+
+	_vitals_label = Label.new()
+	_vitals_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_vitals_label.add_theme_font_size_override("font_size", 11)
+	_vitals_label.add_theme_color_override("font_color", Color(0.95, 0.84, 0.84))
+	vb.add_child(_vitals_label)
 
 	_status_row = HBoxContainer.new()
 	_status_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -172,12 +207,22 @@ func _build_portrait_panel() -> void:
 	vb.add_child(_lock_label)
 
 func _build_action_bar() -> void:
+	# CenterContainer em faixa inferior inteira garante centralização real em qualquer
+	# resolução sem nunca sobrepor o retrato à esquerda nem a barra de status abaixo.
+	var holder := CenterContainer.new()
+	holder.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	holder.offset_left = 0
+	holder.offset_right = 0
+	holder.offset_bottom = -40
+	holder.offset_top = -134
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(holder)
+
 	var bar := HBoxContainer.new()
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.position = Vector2(-352, -116)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	bar.add_theme_constant_override("separation", 6)
-	_root.add_child(bar)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(bar)
 
 	for index in 2:
 		_weapon_slots.append(_make_weapon_slot(index))
@@ -193,18 +238,20 @@ func _build_action_bar() -> void:
 
 func _make_weapon_slot(index: int) -> Dictionary:
 	var panel := _slot_panel()
+	panel.custom_minimum_size = Vector2(72, 92)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 0)
+	vb.add_theme_constant_override("separation", 1)
 	panel.add_child(vb)
 	var icon := TextureRect.new()
 	icon.custom_minimum_size = Vector2(44, 44)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vb.add_child(icon)
 	var name_label := Label.new()
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_label.add_theme_font_size_override("font_size", 10)
-	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vb.add_child(name_label)
 	var key_label := Label.new()
 	key_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -217,14 +264,16 @@ func _make_weapon_slot(index: int) -> Dictionary:
 func _make_skill_slot(index: int) -> Dictionary:
 	var panel := _slot_panel()
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 0)
+	vb.add_theme_constant_override("separation", 1)
 	panel.add_child(vb)
 	var icon_box := Control.new()
-	icon_box.custom_minimum_size = Vector2(50, 50)
+	icon_box.custom_minimum_size = Vector2(48, 48)
 	icon_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon_box.clip_contents = true
 	vb.add_child(icon_box)
 	var icon := TextureRect.new()
 	icon.set_anchors_preset(Control.PRESET_FULL_RECT)
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon_box.add_child(icon)
@@ -251,6 +300,7 @@ func _make_skill_slot(index: int) -> Dictionary:
 func _slot_panel() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(68, 92)
+	panel.clip_contents = true
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel.add_theme_stylebox_override("panel", _slot_style(false))
 	return panel
@@ -285,7 +335,10 @@ func _panel() -> PanelContainer:
 func _build_target_frame() -> void:
 	_target_panel = _panel()
 	_target_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_target_panel.position = Vector2(-300, 20)
+	_target_panel.offset_left = -296
+	_target_panel.offset_right = -16
+	_target_panel.offset_top = 16
+	_target_panel.offset_bottom = 108
 	_target_panel.custom_minimum_size = Vector2(280, 92)
 	_target_panel.visible = false
 	_root.add_child(_target_panel)
@@ -328,9 +381,13 @@ func _make_bar(color: Color) -> ProgressBar:
 func _build_feed() -> void:
 	_feed = VBoxContainer.new()
 	_feed.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_feed.position = Vector2(-300, 128)
+	_feed.offset_left = -296
+	_feed.offset_right = -16
+	_feed.offset_top = 118
+	_feed.offset_bottom = 340
 	_feed.custom_minimum_size = Vector2(280, 0)
 	_feed.add_theme_constant_override("separation", 2)
+	_feed.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_feed)
 
 # --- Retrato 3D -------------------------------------------------------------
@@ -390,6 +447,9 @@ func _build_portrait() -> void:
 	var anim := _find_anim(_portrait_model)
 	if anim != null and anim.has_animation("UAL1/Idle"):
 		anim.play("UAL1/Idle")
+	# Renderiza 6 frames para assentar a pose de Idle e depois congela (custo zero de GPU por frame).
+	_portrait_render_frames = 6
+	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 
 func _model_bounds(root: Node) -> AABB:
 	var result := AABB()
@@ -421,9 +481,11 @@ func _find_anim(node: Node) -> AnimationPlayer:
 # --- Atualização ------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if _portrait_model != null:
-		_portrait_model.rotate_y(delta * 0.5)
-	_update_skills()
+	if _portrait_render_frames > 0:
+		_portrait_render_frames -= 1
+		if _portrait_render_frames == 0 and _portrait_viewport != null:
+			_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_update_skill_cooldowns()
 	_update_target()
 	_status_timer -= delta
 	if _status_timer <= 0.0:
@@ -444,10 +506,20 @@ func _refresh_all() -> void:
 func _on_health_changed(current: float, maximum: float) -> void:
 	if _arc != null:
 		_arc.health_ratio = current / maxf(maximum, 1.0)
+	_update_vitals_label()
 
 func _on_mana_changed(current: float, maximum: float) -> void:
 	if _arc != null:
 		_arc.mana_ratio = current / maxf(maximum, 1.0)
+	_update_vitals_label()
+
+func _update_vitals_label() -> void:
+	if _vitals_label == null or fighter == null:
+		return
+	_vitals_label.text = "HP %d/%d  ·  MP %d/%d" % [
+		roundi(fighter.health), roundi(fighter.max_health),
+		roundi(fighter.mana), roundi(fighter.max_mana),
+	]
 
 func _update_statuses() -> void:
 	if _status_row == null or fighter == null or fighter.status_manager == null:
@@ -474,7 +546,7 @@ func _update_weapon_slots() -> void:
 		(entry["panel"] as PanelContainer).add_theme_stylebox_override("panel", _slot_style(active))
 		(entry["name"] as Label).text = WeaponData.name_of(weapon_id) if weapon_id != "" else "vazio"
 		(entry["icon"] as TextureRect).texture = _weapon_icon(weapon_id)
-		(entry["key"] as Label).text = "%d · %s" % [index + 1, Settings.key_label(StringName("weapon_slot_%d" % (index + 1)))]
+		(entry["key"] as Label).text = Settings.key_label(StringName("weapon_slot_%d" % (index + 1)))
 
 func _on_skill_slots_changed(_ids: Array) -> void:
 	_update_skill_slots()
@@ -496,6 +568,18 @@ func _update_skill_slots() -> void:
 		var definition := CombatData.ability(id)
 		icon.texture = _skill_icon(id)
 		icon.modulate = CombatData.element_color(str(definition.get("elemento", "fisico")))
+	_update_skill_cooldowns()
+
+func _update_skill_cooldowns() -> void:
+	if skill_manager == null:
+		return
+	for index in _skill_slots.size():
+		var entry: Dictionary = _skill_slots[index]
+		var id := str(skill_manager.slots[index])
+		if id == "":
+			(entry["cooldown"] as Label).text = ""
+			(entry["overlay"] as ColorRect).visible = false
+			continue
 		var remaining := skill_manager.cooldown_remaining(index)
 		var total := skill_manager.cooldown_total(index)
 		var ratio := remaining / maxf(total, 0.01) if total > 0.0 else 0.0
@@ -532,8 +616,11 @@ func _update_target() -> void:
 
 func _on_damage_taken(amount: float, element: String, critical: bool, blocked: bool,
 		dodged: bool, part: String) -> void:
+	get_tree().call_group("combat_music_listener", "notify_combat")
 	if dodged:
 		_add_feed("ESQUIVA", Color(0.65, 0.70, 0.80))
+		if fighter != null and fighter.actor != null:
+			_spawn_floating_text(fighter.actor, "ESQUIVA!", Color(0.55, 0.92, 1.0), false)
 		return
 	var color := HEALTH_COLOR
 	var prefix := ""
@@ -543,17 +630,71 @@ func _on_damage_taken(amount: float, element: String, critical: bool, blocked: b
 	elif critical:
 		color = Color(1.0, 0.70, 0.25)
 		prefix = "CRÍTICO "
+	if amount > 0.0 and fighter != null and fighter.actor != null:
+		var float_txt := ("BLOQ -%d" % roundi(amount)) if blocked else (("★ -%d!" % roundi(amount)) if critical else ("-%d" % roundi(amount)))
+		_spawn_floating_text(fighter.actor, float_txt, color, critical)
+		_trigger_damage_flash(critical, blocked)
+		if fighter.actor.has_method("trigger_camera_shake"):
+			var shake_amp := 0.24 if critical else (0.06 if blocked else 0.13)
+			fighter.actor.call("trigger_camera_shake", shake_amp, 0.18)
 	_add_feed("%s%d %s%s" % [prefix, roundi(amount), element.capitalize(),
 		" (%s)" % part if part != "" else ""], color)
 
-func _on_hit_landed(target: Node, result: Dictionary, _payload: Dictionary) -> void:
+func _trigger_damage_flash(critical: bool, blocked: bool) -> void:
+	if _damage_flash == null:
+		return
+	if _damage_flash_tween != null and _damage_flash_tween.is_valid():
+		_damage_flash_tween.kill()
+	var tint := Color(0.32, 0.56, 0.96, 0.14) if blocked else (
+		Color(0.95, 0.18, 0.12, 0.30) if critical else Color(0.86, 0.10, 0.12, 0.20))
+	_damage_flash.color = tint
+	_damage_flash_tween = create_tween()
+	_damage_flash_tween.tween_property(_damage_flash, "color:a", 0.0, 0.28)
+
+func _on_hit_landed(target: Node, result: Dictionary, payload: Dictionary) -> void:
+	get_tree().call_group("combat_music_listener", "notify_combat")
+	if bool(result.get("esquivado", false)):
+		_spawn_floating_text(target, "ESQUIVA", Color(0.70, 0.78, 0.88), false)
+		return
 	var amount := float(result.get("dano", 0.0))
 	if amount <= 0.0:
 		return
-	var color := Color(1.0, 0.88, 0.55)
-	if bool(result.get("bloqueado", false)):
-		color = Color(0.55, 0.72, 1.0)
-	_spawn_floating_text(target, roundi(amount), color)
+	var is_crit := bool(payload.get("critico", false))
+	var is_blocked := bool(result.get("bloqueado", false))
+	var elem := str(payload.get("elemento", "fisico"))
+	var color := _element_damage_color(elem)
+	var text := str(roundi(amount))
+	if is_blocked:
+		color = Color(0.55, 0.76, 1.0)
+		text = "BLOQ %d" % roundi(amount)
+	elif is_crit:
+		color = Color(1.0, 0.88, 0.24)
+		text = "★ %d!" % roundi(amount)
+	_spawn_floating_text(target, text, color, is_crit)
+	# Impacto tátil: camera shake e leve hitstop em golpes críticos/pesados.
+	if fighter != null and fighter.actor != null and fighter.actor.has_method("trigger_camera_shake"):
+		fighter.actor.call("trigger_camera_shake", 0.20 if is_crit else 0.08, 0.16 if is_crit else 0.10)
+	if is_crit or amount >= 32.0:
+		_trigger_hitstop(0.038)
+
+func _trigger_hitstop(real_dur: float) -> void:
+	if Engine.time_scale < 0.9:
+		return
+	Engine.time_scale = 0.28
+	var t := get_tree().create_timer(real_dur, true, false, true)
+	t.timeout.connect(func() -> void:
+		Engine.time_scale = 1.0
+	)
+
+static func _element_damage_color(elem: String) -> Color:
+	match elem:
+		"fogo": return Color(1.0, 0.52, 0.22)
+		"gelo", "agua": return Color(0.45, 0.88, 1.0)
+		"raio", "vento": return Color(1.0, 0.94, 0.36)
+		"veneno": return Color(0.46, 0.95, 0.38)
+		"sombra", "sombrio": return Color(0.82, 0.48, 1.0)
+		"sagrado", "arcano", "luz": return Color(1.0, 0.96, 0.70)
+		_: return Color(1.0, 0.90, 0.62)
 
 func _on_healed(amount: float) -> void:
 	_add_feed("+%d vida" % roundi(amount), ALLY_COLOR)
@@ -571,8 +712,8 @@ func _on_ability_failed(id: String, reason: String) -> void:
 	_add_feed("%s: %s" % [str(CombatData.ability(id).get("nome", id)), reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_failed(id: String, _slot: int, reason: String) -> void:
-	var name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
-	_add_feed("%s: %s" % [name, reason], Color(0.80, 0.40, 0.40))
+	var skill_name := str(CombatData.ability(id).get("nome", "Habilidade")) if id != "" else "Habilidade"
+	_add_feed("%s: %s" % [skill_name, reason], Color(0.80, 0.40, 0.40))
 
 func _on_skill_used(_id: String, slot: int) -> void:
 	if slot < 0 or slot >= _skill_slots.size():
@@ -610,28 +751,35 @@ func _add_feed(text: String, color: Color) -> void:
 		_feed.remove_child(oldest)
 		oldest.queue_free()
 
-func _spawn_floating_text(target: Node, amount: int, color: Color) -> void:
+func _spawn_floating_text(target: Node, display_val, color: Color, is_crit: bool = false) -> void:
 	if not (target is Node3D):
 		return
-	var world := (target as Node3D).get_parent()
-	if world == null:
+	var host: Node = get_tree().current_scene
+	if host == null:
+		host = (target as Node3D).get_parent()
+	if host == null:
 		return
 	var label := Label3D.new()
-	label.text = str(amount)
-	label.font_size = 64
+	label.top_level = true
+	label.text = str(display_val)
+	label.font_size = 86 if is_crit else 64
 	label.pixel_size = 0.01
 	label.modulate = color
-	label.outline_size = 12
-	label.outline_modulate = Color(0, 0, 0, 0.8)
+	label.outline_size = 14 if is_crit else 12
+	label.outline_modulate = Color(0, 0, 0, 0.85)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
-	label.position = (target as Node3D).global_position + Vector3(
-		randf_range(-0.5, 0.5), 2.0, randf_range(-0.5, 0.5))
-	world.add_child(label)
+	var start_pos := (target as Node3D).global_position + Vector3(
+		randf_range(-0.55, 0.55), 2.15 if is_crit else 2.0, randf_range(-0.55, 0.55))
+	host.add_child(label)
+	label.global_position = start_pos
 	var tween := label.create_tween()
+	if is_crit:
+		label.scale = Vector3(1.5, 1.5, 1.5)
+		tween.tween_property(label, "scale", Vector3.ONE, 0.16)
 	tween.set_parallel(true)
-	tween.tween_property(label, "position:y", label.position.y + 1.4, 0.9)
-	tween.tween_property(label, "modulate:a", 0.0, 0.9)
+	tween.tween_property(label, "global_position:y", start_pos.y + (1.75 if is_crit else 1.4), 0.95)
+	tween.tween_property(label, "modulate:a", 0.0, 0.95)
 	tween.chain().tween_callback(label.queue_free)
 
 # --- Ícones -----------------------------------------------------------------
